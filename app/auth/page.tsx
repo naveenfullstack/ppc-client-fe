@@ -9,7 +9,6 @@ export default function LoginPage() {
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     if (page === "signup") {
@@ -19,43 +18,9 @@ export default function LoginPage() {
     }
   }, [page]);
 
-  useEffect(() => {
-    // Load dark mode preference from localStorage
-    const savedMode = localStorage.getItem("darkMode");
-    if (savedMode === "true") {
-      setDarkMode(true);
-    }
-  }, []);
-
-  const toggleDarkMode = () => {
-    const newMode = !darkMode;
-    setDarkMode(newMode);
-    localStorage.setItem("darkMode", newMode.toString());
-  };
-
   return (
-    <div className={`${darkMode ? "bg-gray-900" : "bg-white"} h-screen flex ${darkMode ? "text-white" : "text-black"} transition-colors duration-300`}>
-      {/* Dark Mode Toggle */}
-      <button
-        onClick={toggleDarkMode}
-        className={`fixed top-6 right-6 z-50 p-3 rounded-xl ${darkMode
-            ? "bg-gray-800 hover:bg-gray-700 text-yellow-400"
-            : "bg-gray-100 hover:bg-gray-200 text-gray-700"
-          } transition-all duration-200 shadow-lg`}
-        aria-label="Toggle dark mode"
-      >
-        {darkMode ? (
-          <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          </svg>
-        ) : (
-          <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-          </svg>
-        )}
-      </button>
-
-      <div className={`max-[1100px]:hidden w-full ${darkMode ? "bg-gray-800" : "bg-primary"} relative overflow-hidden flex justify-center items-center transition-colors duration-300`}>
+    <div className="bg-white h-screen flex text-black">
+      <div className="max-[1100px]:hidden w-full bg-primary relative overflow-hidden flex justify-center items-center">
         <div className="border-6 border-white rounded-full h-[400px] w-[400px] absolute bottom-[-180px] right-[-190px]"></div>
         <div className="border-6 border-white/30 rounded-full h-[400px] w-[400px] absolute top-[-250px] left-[-250px]"></div>
         <div className="h-full max-h-[700px] min-[700px]:pt-10 relative">
@@ -90,9 +55,9 @@ export default function LoginPage() {
       <div className="w-full flex justify-center items-center">
         <div className="space-y-8 w-full max-w-md px-6">
           <div className="space-y-2">
-            <p className={`text-center font-bold text-[42px] ${darkMode ? "text-white" : "text-black"}`}>{login ? "Login Pepcut" : "Sign Up Pepcut"}</p>
+            <p className="text-center font-bold text-[42px] text-black">{login ? "Login Pepcut" : "Sign Up Pepcut"}</p>
             <div className="flex justify-center">
-              <p className={`max-w-[400px] text-center w-full ${darkMode ? "text-gray-400" : "text-black/60"}`}>
+              <p className="max-w-[400px] text-center w-full text-black/60">
                 Pepcut gives you all the business tools that your brand needs to shine
               </p>
             </div>
@@ -104,31 +69,24 @@ export default function LoginPage() {
               <input
                 id="email"
                 type="email"
-                className={`w-full outline-hidden px-4 py-3 border ${darkMode
-                    ? "border-gray-700 bg-gray-800 text-white placeholder:text-gray-500"
-                    : "border-gray-200 bg-gray-50 text-black placeholder:text-gray-400"
-                  } rounded-lg text-sm transition-colors duration-200`}
+                className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                 placeholder="Email address"
               />
             </div>
 
             {/* Password Input */}
             <div>
-              <div className={`flex gap-2 px-4 py-3 border ${darkMode
-                  ? "border-gray-700 bg-gray-800"
-                  : "border-gray-200 bg-gray-50"
-                } rounded-lg text-sm transition-colors duration-200`}>
+              <div className="flex gap-2 px-4 py-3 border border-gray-200 bg-gray-50 rounded-lg text-sm">
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  className={`w-full outline-hidden bg-transparent ${darkMode ? "text-white placeholder:text-gray-500" : "text-black placeholder:text-gray-400"
-                    }`}
+                  className="w-full outline-hidden bg-transparent text-black placeholder:text-gray-400"
                   placeholder="Password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className={`${darkMode ? "text-gray-400 hover:text-gray-200" : "text-gray-500 hover:text-gray-700"} hover:cursor-pointer transition-colors`}
+                  className="text-gray-500 hover:text-gray-700 hover:cursor-pointer transition-colors"
                 >
                   {showPassword ? (
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -150,41 +108,35 @@ export default function LoginPage() {
                 <input
                   id="remember"
                   type="checkbox"
-                  className={`w-4 h-4 border-gray-300 rounded ${darkMode ? "bg-gray-800 border-gray-600" : ""}`}
+                  className="w-4 h-4 border-gray-300 rounded"
                 />
-                <label htmlFor="remember" className={`text-sm ${darkMode ? "text-gray-300" : "text-gray-700"}`}>
+                <label htmlFor="remember" className="text-sm text-gray-700">
                   Remember me
                 </label>
               </div>
-              <a href="#" className={`text-sm ${darkMode ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:underline"} transition-colors`}>
+              <a href="#" className="text-sm text-blue-600 hover:underline transition-colors">
                 Forgot password?
               </a>
             </div>
 
             {/* Login Button */}
-            <button className={`w-full ${darkMode
-                ? "bg-blue-600 hover:bg-blue-700"
-                : "bg-primary hover:bg-[#1e40af]"
-              } text-white font-medium py-3 rounded-lg transition-colors`}>
+            <button className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors">
               Login
             </button>
 
             {/* Divider */}
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
-                <div className={`w-full border-t ${darkMode ? "border-gray-700" : "border-gray-200"}`}></div>
+                <div className="w-full border-t border-gray-200"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className={`px-2 ${darkMode ? "bg-gray-900 text-gray-500" : "bg-white text-gray-500"}`}>or</span>
+                <span className="px-2 bg-white text-gray-500">or</span>
               </div>
             </div>
 
             {/* Social Login Buttons */}
             <div className="flex gap-4 justify-center">
-              <button className={`p-3 border ${darkMode
-                  ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                  : "border-gray-200 hover:bg-gray-50"
-                } rounded-lg transition-colors`}>
+              <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                 <svg className="w-6 h-6" viewBox="0 0 24 24">
                   <path
                     fill="#4285F4"
@@ -204,10 +156,7 @@ export default function LoginPage() {
                   />
                 </svg>
               </button>
-              <button className={`p-3 border ${darkMode
-                  ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                  : "border-gray-200 hover:bg-gray-50"
-                } rounded-lg transition-colors`}>
+              <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                 <svg
                   className="w-6 h-6"
                   viewBox="0 0 24 24"
@@ -219,10 +168,7 @@ export default function LoginPage() {
                   />
                 </svg>
               </button>
-              <button className={`p-3 border ${darkMode
-                  ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                  : "border-gray-200 hover:bg-gray-50"
-                } rounded-lg transition-colors`}>
+              <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                 <svg
                   className="w-6 h-6"
                   viewBox="0 0 24 24"
@@ -234,10 +180,9 @@ export default function LoginPage() {
             </div>
 
             {/* Create Account Link */}
-            <p className={`text-center text-sm ${darkMode ? "text-gray-400" : "text-gray-600"} flex justify-center gap-1`}>
+            <p className="text-center text-sm text-gray-600 flex justify-center gap-1">
               Don't have an account?{" "}
-              <p onClick={() => setLogin(false)} className={`${darkMode ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:underline"
-                } font-medium hover:cursor-pointer transition-colors`}>
+              <p onClick={() => setLogin(false)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
                 Create free account
               </p>
             </p>
@@ -250,10 +195,7 @@ export default function LoginPage() {
                   <input
                     id="firstName"
                     type="text"
-                    className={`w-full outline-hidden px-4 py-3 border ${darkMode
-                        ? "border-gray-700 bg-gray-800 text-white placeholder:text-gray-500"
-                        : "border-gray-200 bg-gray-50 text-black placeholder:text-gray-400"
-                      } rounded-lg text-sm transition-colors duration-200`}
+                    className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                     placeholder="First Name"
                   />
                 </div>
@@ -262,10 +204,7 @@ export default function LoginPage() {
                   <input
                     id="lastName"
                     type="text"
-                    className={`w-full outline-hidden px-4 py-3 border ${darkMode
-                        ? "border-gray-700 bg-gray-800 text-white placeholder:text-gray-500"
-                        : "border-gray-200 bg-gray-50 text-black placeholder:text-gray-400"
-                      } rounded-lg text-sm transition-colors duration-200`}
+                    className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                     placeholder="Last Name"
                   />
                 </div>
@@ -274,31 +213,24 @@ export default function LoginPage() {
                 <input
                   id="email"
                   type="email"
-                  className={`w-full outline-hidden px-4 py-3 border ${darkMode
-                      ? "border-gray-700 bg-gray-800 text-white placeholder:text-gray-500"
-                      : "border-gray-200 bg-gray-50 text-black placeholder:text-gray-400"
-                    } rounded-lg text-sm transition-colors duration-200`}
+                  className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                   placeholder="Email address"
                 />
               </div>
 
               {/* Password Input */}
               <div>
-                <div className={`flex gap-2 px-4 py-3 border ${darkMode
-                    ? "border-gray-700 bg-gray-800"
-                    : "border-gray-200 bg-gray-50"
-                  } rounded-lg transition-colors duration-200`}>
+                <div className="flex gap-2 px-4 py-3 border border-gray-200 bg-gray-50 rounded-lg">
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    className={`w-full outline-hidden text-sm bg-transparent ${darkMode ? "text-white placeholder:text-gray-500" : "text-black placeholder:text-gray-400"
-                      }`}
+                    className="w-full outline-hidden text-sm bg-transparent text-black placeholder:text-gray-400"
                     placeholder="Password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className={`${darkMode ? "text-gray-400 hover:text-gray-200" : "text-gray-500 hover:text-gray-700"} hover:cursor-pointer transition-colors`}
+                    className="text-gray-500 hover:text-gray-700 hover:cursor-pointer transition-colors"
                   >
                     {showPassword ? (
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -315,29 +247,23 @@ export default function LoginPage() {
               </div>
 
               {/* Sign Up Button */}
-              <button className={`w-full ${darkMode
-                  ? "bg-blue-600 hover:bg-blue-700"
-                  : "bg-primary hover:bg-[#1e40af]"
-                } text-white font-medium py-3 rounded-lg transition-colors`}>
+              <button className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors">
                 Sign Up
               </button>
 
               {/* Divider */}
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className={`w-full border-t ${darkMode ? "border-gray-700" : "border-gray-200"}`}></div>
+                  <div className="w-full border-t border-gray-200"></div>
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className={`px-2 ${darkMode ? "bg-gray-900 text-gray-500" : "bg-white text-gray-500"}`}>or</span>
+                  <span className="px-2 bg-white text-gray-500">or</span>
                 </div>
               </div>
 
               {/* Social Login Buttons */}
               <div className="flex gap-4 justify-center">
-                <button className={`p-3 border ${darkMode
-                    ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                    : "border-gray-200 hover:bg-gray-50"
-                  } rounded-lg transition-colors`}>
+                <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                   <svg className="w-6 h-6" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
@@ -357,10 +283,7 @@ export default function LoginPage() {
                     />
                   </svg>
                 </button>
-                <button className={`p-3 border ${darkMode
-                    ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                    : "border-gray-200 hover:bg-gray-50"
-                  } rounded-lg transition-colors`}>
+                <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                   <svg
                     className="w-6 h-6"
                     viewBox="0 0 24 24"
@@ -372,10 +295,7 @@ export default function LoginPage() {
                     />
                   </svg>
                 </button>
-                <button className={`p-3 border ${darkMode
-                    ? "border-gray-700 bg-gray-800 hover:bg-gray-700"
-                    : "border-gray-200 hover:bg-gray-50"
-                  } rounded-lg transition-colors`}>
+                <button className="p-3 border border-gray-200 hover:bg-gray-50 rounded-lg transition-colors">
                   <svg
                     className="w-6 h-6"
                     viewBox="0 0 24 24"
@@ -387,10 +307,9 @@ export default function LoginPage() {
               </div>
 
               {/* Login Link */}
-              <p className={`text-center text-sm ${darkMode ? "text-gray-400" : "text-gray-600"} flex justify-center gap-1`}>
+              <p className="text-center text-sm text-gray-600 flex justify-center gap-1">
                 Already have an account?{" "}
-                <p onClick={() => setLogin(true)} className={`${darkMode ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:underline"
-                  } font-medium hover:cursor-pointer transition-colors`}>
+                <p onClick={() => setLogin(true)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
                   Login
                 </p>
               </p>
