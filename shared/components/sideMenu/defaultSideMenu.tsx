@@ -78,13 +78,14 @@ export default function DefaultSideMenu() {
                         label="Finance"
                         subItems={[
                             { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Transactions", href: "/reporting/analytics" },
-                            { id: "3", label: "Budgets", href: "/reporting/statistics" },
-                            { id: "4", label: "Payroll", href: "/reporting/statistics" },
-                            { id: "5", label: "Taxes", href: "/finance/transactions" },
-                            { id: "6", label: "Cash Flow", href: "/finance/cashflow" },
-                            { id: "7", label: "Invoices", href: "/finance/invoices" },
-                            { id: "8", label: "Online Payments", href: "/finance/online-payments" },
+                            { id: "2", label: "Credits", href: "/reporting/analytics" },
+                            { id: "3", label: "Transactions", href: "/reporting/analytics" },
+                            { id: "4", label: "Budgets", href: "/reporting/statistics" },
+                            { id: "5", label: "Payroll", href: "/reporting/statistics" },
+                            { id: "6", label: "Taxes", href: "/finance/transactions" },
+                            { id: "7", label: "Cash Flow", href: "/finance/cashflow" },
+                            { id: "8", label: "Invoices", href: "/finance/invoices" },
+                            { id: "9", label: "Online Payments", href: "/finance/online-payments" },
                         ]}
                     />
 

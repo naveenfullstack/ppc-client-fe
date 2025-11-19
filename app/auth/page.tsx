@@ -211,6 +211,14 @@ export default function LoginPage() {
               </div>
               <div>
                 <input
+                  id="username"
+                  type="text"
+                  className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
+                  placeholder="Username"
+                />
+              </div>
+              <div>
+                <input
                   id="email"
                   type="email"
                   className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
