@@ -5,9 +5,12 @@ import { LuUser, LuDollarSign } from "react-icons/lu";
 import { FiUsers } from "react-icons/fi";
 import { FaRegQuestionCircle } from "react-icons/fa";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
+import { logout } from "@/shared/utils/auth";
 
 export default function DefaultHeader() {
+  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -21,6 +24,11 @@ export default function DefaultHeader() {
 
   const handleClick = () => {
     setIsMenuOpen(!isMenuOpen);
+  };
+
+  const handleLogout = () => {
+    logout();
+    router.push("/auth");
   };
 
   useEffect(() => {
@@ -138,12 +146,10 @@ export default function DefaultHeader() {
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
-                      <div className="flex items-center gap-2 hover:cursor-pointer">
-                        <IoLogOutOutline className="text-lg" />
-                        <p className="text-sm">Log Out</p>
-                      </div>
-                    </Link>
+                    <div onClick={handleLogout} className="flex items-center gap-2 hover:cursor-pointer">
+                      <IoLogOutOutline className="text-lg" />
+                      <p className="text-sm">Log Out</p>
+                    </div>
                   </div>
                 </div>
               </div>

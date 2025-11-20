@@ -1,14 +1,41 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
+import { apiClient, API_ENDPOINTS, LoginRequest, SignupRequest, AuthResponse } from "@/api";
+import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
+import Loader from "@/shared/components/loaders/Loader";
 
 export default function LoginPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const page = searchParams.get("page");
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(true);
+
+  // Login form state
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // Signup form state
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+
+  // Check if user is already authenticated
+  useEffect(() => {
+    if (isAuthenticated()) {
+      router.push("/dashboard");
+    } else {
+      setChecking(false);
+    }
+  }, [router]);
 
   useEffect(() => {
     if (page === "signup") {
@@ -17,6 +44,79 @@ export default function LoginPage() {
       setLogin(true);
     }
   }, [page]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await apiClient.post<AuthResponse>(
+        API_ENDPOINTS.LOGIN,
+        {
+          email: loginEmail,
+          password: loginPassword,
+        } as LoginRequest
+      );
+
+      // Decode token and check expiration
+      const decoded = validateToken(response.data.token);
+      if (decoded) {
+        // Store token and user data
+        setAuthToken(response.data.token);
+        setUser(response.data.user);
+
+        // Navigate to dashboard
+        router.push("/dashboard");
+      } else {
+        setError("Token is expired");
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.message || "Login failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await apiClient.post<AuthResponse>(
+        API_ENDPOINTS.SIGNUP,
+        {
+          firstName,
+          lastName,
+          email: signupEmail,
+          username,
+          password: signupPassword,
+        } as SignupRequest
+      );
+
+      // Decode token and check expiration
+      const decoded = validateToken(response.data.token);
+      if (decoded) {
+        // Store token and user data
+        setAuthToken(response.data.token);
+        setUser(response.data.user);
+
+        // Navigate to dashboard
+        router.push("/dashboard");
+      } else {
+        setError("Token is expired");
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || err.message || "Signup failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (checking) {
+    return <Loader message="Checking authentication..." />;
+  }
 
   return (
     <div className="bg-white h-screen flex text-black">
@@ -61,16 +161,24 @@ export default function LoginPage() {
                 Pepcut gives you all the business tools that your brand needs to shine
               </p>
             </div>
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+                {error}
+              </div>
+            )}
           </div>
 
-          {login ? (<div className="space-y-6">
+          {login ? (<form onSubmit={handleLogin} className="space-y-6">
             {/* Email Input */}
             <div>
               <input
                 id="email"
                 type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
                 className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                 placeholder="Email address"
+                required
               />
             </div>
 
@@ -80,8 +188,11 @@ export default function LoginPage() {
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
                   className="w-full outline-hidden bg-transparent text-black placeholder:text-gray-400"
                   placeholder="Password"
+                  required
                 />
                 <button
                   type="button"
@@ -103,8 +214,8 @@ export default function LoginPage() {
             </div>
 
             {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end">
+              {/* <div className="flex items-center gap-2">
                 <input
                   id="remember"
                   type="checkbox"
@@ -113,15 +224,19 @@ export default function LoginPage() {
                 <label htmlFor="remember" className="text-sm text-gray-700">
                   Remember me
                 </label>
-              </div>
+              </div> */}
               <a href="#" className="text-sm text-blue-600 hover:underline transition-colors">
                 Forgot password?
               </a>
             </div>
 
             {/* Login Button */}
-            <button className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors">
-              Login
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? "Logging in..." : "Login"}
             </button>
 
             {/* Divider */}
@@ -182,21 +297,24 @@ export default function LoginPage() {
             {/* Create Account Link */}
             <p className="text-center text-sm text-gray-600 flex justify-center gap-1">
               Don't have an account?{" "}
-              <p onClick={() => setLogin(false)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
+              <span onClick={() => setLogin(false)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
                 Create free account
-              </p>
+              </span>
             </p>
-          </div>) : (
+          </form>) : (
 
             // Sign Up Form
-            <div className="space-y-6">
+            <form onSubmit={handleSignup} className="space-y-6">
               <div className="flex gap-4">
                 <div className="flex-1">
                   <input
                     id="firstName"
                     type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
                     className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                     placeholder="First Name"
+                    required
                   />
                 </div>
 
@@ -204,8 +322,11 @@ export default function LoginPage() {
                   <input
                     id="lastName"
                     type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
                     className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                     placeholder="Last Name"
+                    required
                   />
                 </div>
               </div>
@@ -213,16 +334,22 @@ export default function LoginPage() {
                 <input
                   id="username"
                   type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                   placeholder="Username"
+                  required
                 />
               </div>
               <div>
                 <input
                   id="email"
                   type="email"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
                   className="w-full outline-hidden px-4 py-3 border border-gray-200 bg-gray-50 text-black placeholder:text-gray-400 rounded-lg text-sm"
                   placeholder="Email address"
+                  required
                 />
               </div>
 
@@ -232,8 +359,11 @@ export default function LoginPage() {
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
                     className="w-full outline-hidden text-sm bg-transparent text-black placeholder:text-gray-400"
                     placeholder="Password"
+                    required
                   />
                   <button
                     type="button"
@@ -255,8 +385,12 @@ export default function LoginPage() {
               </div>
 
               {/* Sign Up Button */}
-              <button className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors">
-                Sign Up
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? "Signing up..." : "Sign Up"}
               </button>
 
               {/* Divider */}
@@ -317,11 +451,11 @@ export default function LoginPage() {
               {/* Login Link */}
               <p className="text-center text-sm text-gray-600 flex justify-center gap-1">
                 Already have an account?{" "}
-                <p onClick={() => setLogin(true)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
+                <span onClick={() => setLogin(true)} className="text-blue-600 hover:underline font-medium hover:cursor-pointer transition-colors">
                   Login
-                </p>
+                </span>
               </p>
-            </div>
+            </form>
           )}
         </div>
       </div>
