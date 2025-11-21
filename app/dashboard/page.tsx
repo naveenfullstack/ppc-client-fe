@@ -25,11 +25,22 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen bg-white text-black">
-      <DefaultSideMenu />
-      <div className="w-full">
-        <DefaultHeader/>
-        <p>dd</p>
+    <div>
+      {/* Mobile */}
+      <div className="min-[769px]:hidden bg-white overflow-y-auto text-black">
+        <div className="fixed top-0 w-full">
+          <DefaultHeader />
+        </div>
+
+      </div>
+
+      {/* Desktop */}
+      <div className="max-[769px]:hidden flex min-h-screen bg-white text-black">
+        <DefaultSideMenu />
+        <div className="w-full">
+          <DefaultHeader />
+          <p>dd</p>
+        </div>
       </div>
     </div>
   );

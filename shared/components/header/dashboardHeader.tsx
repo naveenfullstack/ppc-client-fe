@@ -8,11 +8,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { logout } from "@/shared/utils/auth";
+import { RiMenu2Fill, RiMenuUnfold4Line } from "react-icons/ri";
+import { IoMdAdd } from "react-icons/io";
 
 export default function DefaultHeader() {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const handleMouseEnter = () => {
     setIsMenuOpen(true);
@@ -36,19 +40,50 @@ export default function DefaultHeader() {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
     };
 
-    if (isMenuOpen) {
+    if (isMenuOpen || isMobileMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isMenuOpen]);
+  }, [isMenuOpen, isMobileMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center justify-end">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end">
+
+      <div
+        ref={mobileMenuRef}
+        className={`text-gray-700 px-2 space-y-4 min-[769px]:hidden absolute top-0 bg-white border-r border-black/15 h-screen w-full max-w-[80px] py-4 transition-all duration-300 ease-in-out ${isMobileMenuOpen ? 'left-0' : 'left-[-150px]'
+          }`}
+      >
+        <div className="w-full flex justify-center">
+          <RiMenuUnfold4Line
+            className="text-2xl hover:cursor-pointer"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+        </div>
+
+        <div className="bg-black/10 w-full h-[60px] rounded"></div>
+        <div className="bg-black/10 w-full h-[60px] rounded"></div>
+
+        <div className="flex w-full justify-center items-center h-[60px]">
+          <IoMdAdd className="text-2xl" />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 min-[769px]:hidden">
+        <RiMenu2Fill
+          className="text-2xl text-gray-400 hover:cursor-pointer"
+          onClick={() => setIsMobileMenuOpen(true)}
+        />
+        <img src="/images/logo/logo.svg" alt="dashboard-logo" />
+      </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
         <IoNotificationsOutline className="text-xl hover:cursor-pointer z-10 relative" />
