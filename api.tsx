@@ -1,12 +1,24 @@
 import axios from 'axios';
 
-// API Base URLs for microservices
-export const API_BASE_URLS = {
-  AUTH: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
-  // Add more microservice base URLs as needed
-  // USER: process.env.NEXT_PUBLIC_USER_API_URL || '',
-  // PAYMENT: process.env.NEXT_PUBLIC_PAYMENT_API_URL || '',
+// Environment selector - change this to switch between environments
+type Environment = 'production' | 'local' | 'dev';
+const ACTIVE_ENV: Environment = 'production'; // Change this to 'local' or 'dev' as needed
+
+// API Base URLs for different environments
+const ENV_URLS = {
+  production: {
+    AUTH: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+  },
+  local: {
+    AUTH: 'http://localhost:3000',
+  },
+  dev: {
+    AUTH: 'https://dev-api.pepcut.com', // Update with your dev URL
+  },
 };
+
+// Get active environment URLs
+export const API_BASE_URLS = ENV_URLS[ACTIVE_ENV];
 
 // API Headers
 export const API_HEADERS = {
@@ -19,7 +31,7 @@ export const API_HEADERS = {
 export const API_ENDPOINTS = {
   LOGIN: `${API_BASE_URLS.AUTH}/auth/login`,
   SIGNUP: `${API_BASE_URLS.AUTH}/auth/signup`,
-  GOOGLE_AUTH: `http://localhost:3000/auth/google`,
+  GOOGLE_AUTH: `${API_BASE_URLS.AUTH}/auth/google`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

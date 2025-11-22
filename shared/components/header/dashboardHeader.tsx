@@ -25,9 +25,9 @@ export default function DefaultHeader() {
     setUser(userData);
   }, []);
 
-  const handleMouseEnter = () => {
-    setIsMenuOpen(true);
-  };
+  // const handleMouseEnter = () => {
+  //   setIsMenuOpen(true);
+  // };
 
   const handleMouseLeave = () => {
     setIsMenuOpen(false);
@@ -104,7 +104,7 @@ export default function DefaultHeader() {
             className="rounded-full w-8 h-8 object-cover hover:cursor-pointer relative z-10"
             src={user?.profileImage || "https://ui-avatars.com/api/?name=" + encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`) + "&background=182E91&color=fff"}
             alt="profile-img"
-            onMouseEnter={handleMouseEnter}
+            // onMouseEnter={handleMouseEnter}
             onClick={handleClick}
           />
 
@@ -125,7 +125,7 @@ export default function DefaultHeader() {
                     <Link href="/dashboard/profile">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <LuUser className="text-lg" />
-                        <p className="text-sm">View Profile</p>
+                        <p className="text-sm">Account</p>
                       </div>
                     </Link>
                   </div>
@@ -143,8 +143,8 @@ export default function DefaultHeader() {
                   <div>
                     <Link href="/dashboard/profile">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
-                        <IoHomeOutline className="text-lg" />
-                        <p className="text-sm">Company Profile</p>
+                        <IoSettingsOutline className="text-lg" />
+                        <p className="text-sm">Workspace Settings</p>
                       </div>
                     </Link>
                   </div>
