@@ -7,7 +7,8 @@ import { FaRegQuestionCircle } from "react-icons/fa";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import { logout } from "@/shared/utils/auth";
+import { logout, getUser } from "@/shared/utils/auth";
+import { User } from "@/api";
 import { RiMenu2Fill, RiMenuUnfold4Line } from "react-icons/ri";
 import { IoMdAdd } from "react-icons/io";
 
@@ -15,8 +16,14 @@ export default function DefaultHeader() {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const userData = getUser();
+    setUser(userData);
+  }, []);
 
   const handleMouseEnter = () => {
     setIsMenuOpen(true);
@@ -95,7 +102,7 @@ export default function DefaultHeader() {
         >
           <img
             className="rounded-full w-8 h-8 object-cover hover:cursor-pointer relative z-10"
-            src="https://media.istockphoto.com/id/1682296067/photo/happy-studio-portrait-or-professional-man-real-estate-agent-or-asian-businessman-smile-for.jpg?s=612x612&w=0&k=20&c=9zbG2-9fl741fbTWw5fNgcEEe4ll-JegrGlQQ6m54rg="
+            src={user?.profileImage || "https://ui-avatars.com/api/?name=" + encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`) + "&background=182E91&color=fff"}
             alt="profile-img"
             onMouseEnter={handleMouseEnter}
             onClick={handleClick}
@@ -106,10 +113,10 @@ export default function DefaultHeader() {
             <div onMouseLeave={handleMouseLeave} className="absolute min-w-[250px] top-14 right-0 z-[5]">
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
                 <div className="flex gap-2 px-4">
-                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src="https://media.istockphoto.com/id/1682296067/photo/happy-studio-portrait-or-professional-man-real-estate-agent-or-asian-businessman-smile-for.jpg?s=612x612&w=0&k=20&c=9zbG2-9fl741fbTWw5fNgcEEe4ll-JegrGlQQ6m54rg=" alt="profile-img" />
+                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={user?.profileImage || "https://ui-avatars.com/api/?name=" + encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`) + "&background=182E91&color=fff&size=128"} alt="profile-img" />
                   <div className="w-full">
-                    <p className="break-normal">Naveen Dissanayaka</p>
-                    <p className="text-sm text-black/60 break-all">contact@naveend.com</p>
+                    <p className="break-normal">{user?.firstName} {user?.lastName}</p>
+                    <p className="text-sm text-black/60 break-all">{user?.email}</p>
                   </div>
                 </div>
                 <hr className="text-black/15" />

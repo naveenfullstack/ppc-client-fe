@@ -1,7 +1,12 @@
 import axios from 'axios';
 
-// API Base URL
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+// API Base URLs for microservices
+export const API_BASE_URLS = {
+  AUTH: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+  // Add more microservice base URLs as needed
+  // USER: process.env.NEXT_PUBLIC_USER_API_URL || '',
+  // PAYMENT: process.env.NEXT_PUBLIC_PAYMENT_API_URL || '',
+};
 
 // API Headers
 export const API_HEADERS = {
@@ -10,15 +15,15 @@ export const API_HEADERS = {
   'clientId': 'pepcut-console-client-web-app',
 };
 
-// API Endpoints
+// API Endpoints with full URLs
 export const API_ENDPOINTS = {
-  LOGIN: '/auth/login',
-  SIGNUP: '/auth/signup',
+  LOGIN: `${API_BASE_URLS.AUTH}/auth/login`,
+  SIGNUP: `${API_BASE_URLS.AUTH}/auth/signup`,
+  GOOGLE_AUTH: `http://localhost:3000/auth/google`,
 };
 
-// Create axios instance with default configuration
+// Create axios instance with default configuration (no baseURL since endpoints are full URLs)
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
   headers: API_HEADERS,
   withCredentials: false,
   timeout: 30000,
@@ -50,6 +55,14 @@ export interface SignupRequest {
   password: string;
 }
 
+export interface GoogleAuthRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  googleId: string;
+  profileImage?: string;
+}
+
 export interface User {
   userId: string;
   firstName: string;
@@ -59,6 +72,7 @@ export interface User {
   createdAt: string;
   lastUpdated: string;
   lastLogin?: string;
+  profileImage?: string;
 }
 
 export interface AuthResponse {
