@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'dev';
-const ACTIVE_ENV: Environment = 'production'; // Change this to 'local' or 'dev' as needed
+const ACTIVE_ENV: Environment = 'local'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {

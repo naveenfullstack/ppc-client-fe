@@ -5,11 +5,13 @@ import { LuCalendarCheck, LuShoppingCart, LuStore, LuDollarSign, LuShoppingBag, 
 import { RiServiceLine } from "react-icons/ri";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
+import { useRouter } from "next/navigation";
 
 
 export default function DefaultSideMenu() {
+    const router = useRouter();
     return (
-        <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full">
+        <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
                 <div className="flex items-center gap-4">
                     <img src="/images/logo/logo.svg" alt="dashboard-logo" />
@@ -22,7 +24,7 @@ export default function DefaultSideMenu() {
                         { id: "2", name: "FitPay" },
                         { id: "3", name: "FitPay" }
                     ]}
-                    onAddNew={() => console.log("Add new workspace")}
+                    onAddNew={() => router.push("/dashboard/create-a-workspace")}
                 />
 
                 <div className="text-gray-700 space-y-1">

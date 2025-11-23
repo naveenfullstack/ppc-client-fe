@@ -62,7 +62,7 @@ export default function DefaultHeader() {
   }, [isMenuOpen, isMobileMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white">
 
       <div
         ref={mobileMenuRef}
