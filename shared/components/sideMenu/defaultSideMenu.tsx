@@ -41,9 +41,9 @@ export default function DefaultSideMenu() {
                         label="Bookings"
                         badge="55"
                         subItems={[
-                            { id: "1", label: "All Bookings", href: "/booking/all", badge: "55" },
-                            { id: "2", label: "Appointments", href: "/booking/appointments", badge: "12" },
-                            { id: "3", label: "Reservations", href: "/booking/reservation", badge: "8" }
+                            { id: "1", label: "All Bookings", href: "/dashboard/bookings/all", badge: "55" },
+                            { id: "2", label: "Appointments", href: "/dashboard/bookings/appointments", badge: "12" },
+                            { id: "3", label: "Reservations", href: "/dashboard/bookings/reservation", badge: "8" }
                         ]}
                     />
                 </div>
@@ -79,7 +79,7 @@ export default function DefaultSideMenu() {
                     <MenuItem
                         icon={<LuAppWindow className="text-lg" />}
                         label="Marketplace"
-                        href="/dashboard"
+                        href="/dashboard/marketplace"
                     />
 
                     <MenuItem

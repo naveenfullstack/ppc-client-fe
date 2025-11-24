@@ -1,0 +1,90 @@
+[
+    {
+        "value": "technology",
+        "label": "Technology"
+    },
+    {
+        "value": "finance",
+        "label": "Finance"
+    },
+    {
+        "value": "healthcare",
+        "label": "Healthcare"
+    },
+    {
+        "value": "retail",
+        "label": "Retail"
+    },
+    {
+        "value": "education",
+        "label": "Education"
+    },
+    {
+        "value": "manufacturing",
+        "label": "Manufacturing"
+    },
+    {
+        "value": "real-estate",
+        "label": "Real Estate"
+    },
+    {
+        "value": "hospitality",
+        "label": "Hospitality"
+    },
+    {
+        "value": "transportation",
+        "label": "Transportation"
+    },
+    {
+        "value": "construction",
+        "label": "Construction"
+    },
+    {
+        "value": "agriculture",
+        "label": "Agriculture"
+    },
+    {
+        "value": "energy",
+        "label": "Energy"
+    },
+    {
+        "value": "media",
+        "label": "Media & Entertainment"
+    },
+    {
+        "value": "telecommunications",
+        "label": "Telecommunications"
+    },
+    {
+        "value": "legal",
+        "label": "Legal Services"
+    },
+    {
+        "value": "consulting",
+        "label": "Consulting"
+    },
+    {
+        "value": "marketing",
+        "label": "Marketing & Advertising"
+    },
+    {
+        "value": "insurance",
+        "label": "Insurance"
+    },
+    {
+        "value": "pharmaceutical",
+        "label": "Pharmaceutical"
+    },
+    {
+        "value": "non-profit",
+        "label": "Non-Profit"
+    },
+    {
+        "value": "government",
+        "label": "Government"
+    },
+    {
+        "value": "other",
+        "label": "Other"
+    }
+]
