@@ -1,11 +1,13 @@
 "use client";
 
 import { GoHome } from "react-icons/go";
-import { LuCalendarCheck, LuShoppingCart, LuStore, LuDollarSign, LuShoppingBag, LuUsers, LuAppWindow, LuPackage, LuHammer, LuMegaphone, LuPhone, LuMail } from "react-icons/lu";
+import { LuUsers, LuAppWindow, LuHammer } from "react-icons/lu";
+import { FiImage } from "react-icons/fi";
 import { RiServiceLine } from "react-icons/ri";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
 import { useRouter } from "next/navigation";
+import { AiTwotoneShop } from "react-icons/ai";
 
 
 export default function DefaultSideMenu() {
@@ -35,22 +37,6 @@ export default function DefaultSideMenu() {
                         href="/dashboard"
                     />
 
-                    {/* Booking - With dropdown */}
-                    <MenuItem
-                        icon={<LuCalendarCheck className="text-lg" />}
-                        label="Bookings"
-                        badge="55"
-                        subItems={[
-                            { id: "1", label: "All Bookings", href: "/dashboard/bookings/all", badge: "55" },
-                            { id: "2", label: "Appointments", href: "/dashboard/bookings/appointments", badge: "12" },
-                            { id: "3", label: "Reservations", href: "/dashboard/bookings/reservation", badge: "8" }
-                        ]}
-                    />
-                </div>
-
-                <p className="uppercase text-xs text-gray-400">Admin</p>
-
-                <div className="text-gray-700 space-y-1">
                     <MenuItem
                         icon={<RiServiceLine className="text-lg" />}
                         label="Services"
@@ -58,34 +44,26 @@ export default function DefaultSideMenu() {
                     />
 
                     <MenuItem
-                        icon={<LuDollarSign className="text-lg" />}
-                        label="Finance"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Credits", href: "/reporting/analytics" },
-                        ]}
-                    />
-
-                    <MenuItem
                         icon={<LuUsers className="text-lg" />}
                         label="Custormers"
                         href="/settings"
                     />
+
                 </div>
 
                 <p className="uppercase text-xs text-gray-400">Advanced</p>
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<LuAppWindow className="text-lg" />}
-                        label="Marketplace"
+                        icon={<FiImage className="text-lg" />}
+                        label="Media"
                         href="/dashboard/marketplace"
                     />
 
                     <MenuItem
-                        icon={<LuPackage className="text-lg" />}
-                        label="Installed Apps"
-                        href="/dashboard"
+                        icon={<LuAppWindow className="text-lg" />}
+                        label="Marketplace"
+                        href="/dashboard/marketplace"
                     />
 
                     <MenuItem
@@ -97,6 +75,23 @@ export default function DefaultSideMenu() {
                         ]}
                     />
                 </div>
+
+                <p className="uppercase text-xs text-gray-400">Apps</p>
+
+                <div className="text-gray-700 space-y-1">
+                    <MenuItem
+                        icon={<AiTwotoneShop className="text-lg" />}
+                        label="E - Commerce"
+                        href="/dashboard/marketplace"
+                    />
+
+                    <MenuItem
+                        icon={<LuAppWindow className="text-lg" />}
+                        label="Inventory Management"
+                        href="/dashboard/marketplace"
+                    />
+                </div>
+
             </div>
         </div>
     )

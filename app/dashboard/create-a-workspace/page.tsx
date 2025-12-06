@@ -113,11 +113,12 @@ export default function CreateAWorkspacePage() {
     }
 
     return (
-        <div className="max-[769px]:hidden flex min-h-screen text-black">
-            <DefaultSideMenu />
+        <div className="flex min-h-screen text-black">
+            <div className="min-[769px]:block hidden"><DefaultSideMenu /></div>
+            
             <div className="w-full">
                 <DefaultHeader />
-                <div className="p-8 space-y-8 overflow-y-auto max-h-[calc(100vh-64px)]">
+                <div className="max-[769px]:p-4 p-8 space-y-8 overflow-y-auto max-h-[calc(100vh-64px)]">
                     {/* Header Section */}
                     <div className="space-y-2">
                         <h1 className="font-bold text-3xl text-gray-900">Create A Workspace</h1>
