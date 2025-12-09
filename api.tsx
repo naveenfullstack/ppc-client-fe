@@ -7,13 +7,13 @@ const ACTIVE_ENV: Environment = 'local'; // Change this to 'local' or 'dev' as n
 // API Base URLs for different environments
 const ENV_URLS = {
   production: {
-    AUTH: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+    MAIN: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
   },
   local: {
-    AUTH: 'http://localhost:3000',
+    MAIN: 'http://localhost:3001',
   },
   dev: {
-    AUTH: 'https://dev-api.pepcut.com', // Update with your dev URL
+    MAIN: 'https://dev.api.pepcut.com', // Update with your dev URL
   },
 };
 
@@ -29,9 +29,9 @@ export const API_HEADERS = {
 
 // API Endpoints with full URLs
 export const API_ENDPOINTS = {
-  LOGIN: `${API_BASE_URLS.AUTH}/auth/login`,
-  SIGNUP: `${API_BASE_URLS.AUTH}/auth/signup`,
-  GOOGLE_AUTH: `${API_BASE_URLS.AUTH}/auth/google`,
+  LOGIN: `${API_BASE_URLS.MAIN}/auth/login`,
+  SIGNUP: `${API_BASE_URLS.MAIN}/auth/signup`,
+  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/auth/google`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

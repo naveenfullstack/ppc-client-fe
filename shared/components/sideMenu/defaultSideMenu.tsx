@@ -37,18 +37,6 @@ export default function DefaultSideMenu() {
                         href="/dashboard"
                     />
 
-                    <MenuItem
-                        icon={<RiServiceLine className="text-lg" />}
-                        label="Services"
-                        href="/dashboard"
-                    />
-
-                    <MenuItem
-                        icon={<LuUsers className="text-lg" />}
-                        label="Custormers"
-                        href="/settings"
-                    />
-
                 </div>
 
                 <p className="uppercase text-xs text-gray-400">Advanced</p>
@@ -57,7 +45,7 @@ export default function DefaultSideMenu() {
                     <MenuItem
                         icon={<FiImage className="text-lg" />}
                         label="Media"
-                        href="/dashboard/marketplace"
+                        href="/dashboard/media"
                     />
 
                     <MenuItem
@@ -71,7 +59,6 @@ export default function DefaultSideMenu() {
                         label="Build Hub"
                         subItems={[
                             { id: "1", label: "Web Builder", href: "/reporting/analytics" },
-                            { id: "5", label: "Storage", href: "/orders/refunds" },
                         ]}
                     />
                 </div>
@@ -82,13 +69,26 @@ export default function DefaultSideMenu() {
                     <MenuItem
                         icon={<AiTwotoneShop className="text-lg" />}
                         label="E - Commerce"
-                        href="/dashboard/marketplace"
+                        subItems={[
+                            { id: "1", label: "Overview", href: "/reporting/analytics" },
+                            { id: "2", label: "Template", href: "/reporting/analytics" },
+                            { id: "3", label: "Products", href: "/reporting/analytics" },
+                            { id: "4", label: "Categories", href: "/reporting/analytics" },
+                            { id: "5", label: "Coupons", href: "/reporting/analytics" },
+                            { id: "6", label: "Customers", href: "/reporting/analytics" },
+                        ]}
                     />
 
                     <MenuItem
                         icon={<LuAppWindow className="text-lg" />}
                         label="Inventory Management"
-                        href="/dashboard/marketplace"
+                        subItems={[
+                            { id: "1", label: "Overview", href: "/reporting/analytics" },
+                            { id: "2", label: "Products", href: "/reporting/analytics" },
+                            { id: "3", label: "Suppliers", href: "/reporting/analytics" },
+                            { id: "4", label: "Stock Moves", href: "/reporting/analytics" },
+                            { id: "5", label: "Locations", href: "/reporting/analytics" }
+                        ]}
                     />
                 </div>
 

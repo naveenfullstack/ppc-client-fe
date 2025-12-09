@@ -114,7 +114,7 @@ export default function CreateAWorkspacePage() {
 
     return (
         <div className="flex min-h-screen text-black">
-            <div className="min-[769px]:block hidden"><DefaultSideMenu /></div>
+           <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
             
             <div className="w-full">
                 <DefaultHeader />
@@ -345,121 +345,6 @@ export default function CreateAWorkspacePage() {
                                         placeholder="https://maps.google.com/..."
                                     />
                                 </div>
-                            </div>
-                        </div>
-
-                        {/* Branch Details Card */}
-                        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <h2 className="text-lg font-semibold text-gray-900">Branch Details</h2>
-                                    <p className="text-sm text-gray-500 mt-1">Add your business branches and locations</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={addBranch}
-                                    className="px-4 py-2 text-sm font-medium text-primary border border-primary rounded-lg hover:bg-primary hover:text-white transition-colors"
-                                >
-                                    + Add Branch
-                                </button>
-                            </div>
-
-                            <div className="space-y-6">
-                                {branches.map((branch, index) => (
-                                    <div key={branch.id} className="border border-gray-200 rounded-lg p-4 space-y-4">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-sm font-semibold text-gray-900">Branch {index + 1}</h3>
-                                            {branches.length > 1 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => removeBranch(branch.id)}
-                                                    className="text-red-500 hover:text-red-700 text-sm font-medium"
-                                                >
-                                                    Remove
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <label htmlFor={`branchName-${branch.id}`} className="block text-sm font-medium text-gray-700">
-                                                    Branch Name <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    id={`branchName-${branch.id}`}
-                                                    value={branch.branchName}
-                                                    onChange={(e) => handleBranchChange(branch.id, "branchName", e.target.value)}
-                                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm bg-white"
-                                                    placeholder="Enter branch name"
-                                                    required
-                                                />
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <label htmlFor={`country-${branch.id}`} className="block text-sm font-medium text-gray-700">
-                                                    Country <span className="text-red-500">*</span>
-                                                </label>
-                                                <CountrySelector
-                                                    value={branch.country}
-                                                    onChange={(country) => handleBranchChange(branch.id, "country", country.code)}
-                                                    placeholder="Select country"
-                                                    required={true}
-                                                />
-                                            </div>
-
-                                            <div className="space-y-2 max-[980px]:col-span-2">
-                                                <label htmlFor={`location-${branch.id}`} className="block text-sm font-medium text-gray-700">
-                                                    Location <span className="text-red-500">*</span>
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    id={`location-${branch.id}`}
-                                                    value={branch.location}
-                                                    onChange={(e) => handleBranchChange(branch.id, "location", e.target.value)}
-                                                    disabled={branch.noPhysicalLocation}
-                                                    className={`w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm ${branch.noPhysicalLocation ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
-                                                    placeholder="Enter branch location"
-                                                    required={!branch.noPhysicalLocation}
-                                                />
-                                                <div className="flex items-center gap-2 mt-2">
-                                                    <input
-                                                        type="checkbox"
-                                                        id={`noPhysicalLocation-${branch.id}`}
-                                                        checked={branch.noPhysicalLocation || false}
-                                                        onChange={(e) => {
-                                                            const checked = e.target.checked;
-                                                            setBranches(prev => prev.map(b =>
-                                                                b.id === branch.id
-                                                                    ? { ...b, noPhysicalLocation: checked, location: checked ? "" : b.location, googleMapsUrl: checked ? "" : b.googleMapsUrl }
-                                                                    : b
-                                                            ));
-                                                        }}
-                                                        className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary cursor-pointer"
-                                                    />
-                                                    <label htmlFor={`noPhysicalLocation-${branch.id}`} className="text-sm text-gray-600 cursor-pointer">
-                                                        I don't have a physical location
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-2 max-[980px]:col-span-2">
-                                                <label htmlFor={`branchGoogleMapsUrl-${branch.id}`} className="block text-sm font-medium text-gray-700">
-                                                    Google Maps URL
-                                                </label>
-                                                <input
-                                                    type="url"
-                                                    id={`branchGoogleMapsUrl-${branch.id}`}
-                                                    value={branch.googleMapsUrl}
-                                                    onChange={(e) => handleBranchChange(branch.id, "googleMapsUrl", e.target.value)}
-                                                    disabled={branch.noPhysicalLocation}
-                                                    className={`w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm ${branch.noPhysicalLocation ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
-                                                    placeholder="https://maps.google.com/..."
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
                             </div>
                         </div>
 

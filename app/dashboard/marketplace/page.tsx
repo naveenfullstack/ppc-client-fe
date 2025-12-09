@@ -73,7 +73,7 @@ export default function Marketplace() {
                     </div>
                 </div>
 
-                <div className="grid max-w-[1400px] mx-auto grid-cols-4 mt-12 gap-8">
+                <div className="grid max-w-[1600px] max-[1600px]:px-4 mx-auto grid-cols-4 max-[1600px]:mt-8 mt-8 gap-8 min-[1080px]:max-[1600px]:grid-cols-3 min-[400px]:max-[1080px]:grid-cols-2 max-[550px]:grid-cols-1">
 
                     {/* Card One */}
                     <div className="flex gap-4">
