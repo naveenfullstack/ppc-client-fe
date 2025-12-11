@@ -29,9 +29,9 @@ export const API_HEADERS = {
 
 // API Endpoints with full URLs
 export const API_ENDPOINTS = {
-  LOGIN: `${API_BASE_URLS.MAIN}/auth/login`,
-  SIGNUP: `${API_BASE_URLS.MAIN}/auth/signup`,
-  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/auth/google`,
+  LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
+  SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
+  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

@@ -5,27 +5,83 @@ import { isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
-import CountrySelector from "@/shared/components/CountrySelector";
-import industries from "@/shared/json/industries.json";
 
 export default function CreateAWorkspacePage() {
     const router = useRouter();
     const [checking, setChecking] = useState(true);
-    const [noDomain, setNoDomain] = useState(false);
-    const [noPhysicalLocation, setNoPhysicalLocation] = useState(false);
+    const [currentStep, setCurrentStep] = useState(1);
+    const [selectedPlan, setSelectedPlan] = useState("premium");
+    const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [logoPreview, setLogoPreview] = useState("");
+    const [isDragging, setIsDragging] = useState(false);
     const [formData, setFormData] = useState({
-        companyName: "",
-        businessType: "",
-        industry: "",
-        country: "",
-        website: "",
-        address: "",
-        contactNumber1: "",
-        contactNumber2: "",
-        googleMapsUrl: "",
-        phoneCountryCode1: "",
-        phoneCountryCode2: ""
+        companyName: ""
     });
+
+    const steps = [
+        { number: 1, title: "Workspace Info", description: "Logo & name" },
+        { number: 2, title: "Choose Plan", description: "Select pricing" }
+    ];
+
+    const pricingPlans = [
+        {
+            id: "starter",
+            name: "Starter",
+            price: "Free",
+            period: "",
+            description: "Perfect for trying out",
+            features: [
+                "Up to 5 team members",
+                "1 GB storage",
+                "Basic support",
+                "Core features"
+            ]
+        },
+        {
+            id: "basic",
+            name: "Basic",
+            price: "$29",
+            period: "/month",
+            description: "For growing teams",
+            features: [
+                "Up to 50 team members",
+                "100 GB storage",
+                "Priority support",
+                "Advanced features",
+                "Custom integrations"
+            ],
+        },
+        {
+            id: "premium",
+            name: "Premium",
+            price: "$49.90",
+            period: "/month",
+            description: "For large organizations",
+            popular: true,
+            features: [
+                "Unlimited team members",
+                "Unlimited storage",
+                "24/7 dedicated support",
+                "All features",
+                "Custom integrations",
+                "SLA guarantee"
+            ]
+        },
+        {
+            id: "payg",
+            name: "Enterprise",
+            price: "Pay as you go",
+            period: "",
+            description: "Flexible pricing for variable needs",
+            features: [
+                "Unlimited team members",
+                "50 GB storage",
+                "Email support",
+                "Pay only for active users",
+                "No monthly commitment"
+            ]
+        }
+    ];
 
     const [branches, setBranches] = useState([
         { id: 1, branchName: "", location: "", country: "", googleMapsUrl: "", noPhysicalLocation: false }
@@ -40,47 +96,46 @@ export default function CreateAWorkspacePage() {
         }
     }, [router]);
 
-    useEffect(() => {
-        // Fetch user's country based on IP address
-        const fetchUserCountry = async () => {
-            try {
-                const response = await fetch('https://ipapi.co/json/');
-                const data = await response.json();
-                if (data.country_code) {
-                    setFormData(prev => ({
-                        ...prev,
-                        country: data.country_code,
-                        phoneCountryCode1: data.country_code,
-                        phoneCountryCode2: data.country_code
-                    }));
-                    // Set default country for first branch
-                    setBranches(prev => prev.map((branch, index) =>
-                        index === 0 ? { ...branch, country: data.country_code } : branch
-                    ));
-                }
-            } catch (error) {
-                console.error('Failed to fetch user country:', error);
-                // Default to US if fetch fails
-                setFormData(prev => ({
-                    ...prev,
-                    country: 'US',
-                    phoneCountryCode1: 'US',
-                    phoneCountryCode2: 'US'
-                }));
-                setBranches(prev => prev.map((branch, index) =>
-                    index === 0 ? { ...branch, country: 'US' } : branch
-                ));
-            }
-        };
-
-        if (!checking) {
-            fetchUserCountry();
-        }
-    }, [checking]);
-
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleLogoFile = (file: File) => {
+        if (file && file.type.startsWith('image/')) {
+            setLogoFile(file);
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setLogoPreview(reader.result as string);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            handleLogoFile(file);
+        }
+    };
+
+    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragging(false);
+    };
+
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            handleLogoFile(file);
+        }
     };
 
     const handleBranchChange = (id: number, field: string, value: string) => {
@@ -91,8 +146,7 @@ export default function CreateAWorkspacePage() {
 
     const addBranch = () => {
         const newId = branches.length > 0 ? Math.max(...branches.map(b => b.id)) + 1 : 1;
-        // Set default country to user's country from formData
-        setBranches(prev => [...prev, { id: newId, branchName: "", location: "", country: formData.country || "", googleMapsUrl: "", noPhysicalLocation: false }]);
+        setBranches(prev => [...prev, { id: newId, branchName: "", location: "", country: "", googleMapsUrl: "", noPhysicalLocation: false }]);
     };
 
     const removeBranch = (id: number) => {
@@ -103,9 +157,20 @@ export default function CreateAWorkspacePage() {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        console.log("Workspace data:", formData);
-        console.log("Branches:", branches);
-        // Add API call here
+        if (currentStep < 2) {
+            setCurrentStep(prev => prev + 1);
+        } else {
+            console.log("Workspace data:", formData);
+            console.log("Selected plan:", selectedPlan);
+            console.log("Logo file:", logoFile);
+            // Add API call here
+        }
+    };
+
+    const goToPreviousStep = () => {
+        if (currentStep > 1) {
+            setCurrentStep(prev => prev - 1);
+        }
     };
 
     if (checking) {
@@ -114,8 +179,8 @@ export default function CreateAWorkspacePage() {
 
     return (
         <div className="flex min-h-screen text-black">
-           <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
-            
+            <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
+
             <div className="w-full">
                 <DefaultHeader />
                 <div className="max-[769px]:p-4 p-8 space-y-8 overflow-y-auto max-h-[calc(100vh-64px)]">
@@ -126,242 +191,159 @@ export default function CreateAWorkspacePage() {
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-8">
-                        {/* Company Details Card */}
-                        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-6">
-                            <div>
-                                <h2 className="text-lg font-semibold text-gray-900">Company Details</h2>
-                                <p className="text-sm text-gray-500 mt-1">Basic information about your company</p>
-                            </div>
-
-                            <div className="flex items-center gap-8">
-                                <img src="https://img.freepik.com/free-vector/colorful-company-logo-template-with-tagline_23-2148802643.jpg?semt=ais_incoming&w=740&q=80" alt="company-logo" className="w-40 rounded" />
-                                <p className="font-bold text-blue-600">Upload</p>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <label htmlFor="companyName" className="block text-sm font-medium text-gray-700">
-                                        Company Name <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="companyName"
-                                        name="companyName"
-                                        value={formData.companyName}
-                                        onChange={handleInputChange}
-                                        className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm bg-white"
-                                        placeholder="Enter your company name"
-                                        required
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="businessType" className="block text-sm font-medium text-gray-700">
-                                        Business Type <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        id="businessType"
-                                        name="businessType"
-                                        value={formData.businessType}
-                                        onChange={handleInputChange}
-                                        className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm bg-white appearance-none bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22%236b7280%22%3E%3Cpath%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M19%209l-7%207-7-7%22%2F%3E%3C%2Fsvg%3E')] bg-[length:16px_16px] bg-[right_1rem_center] bg-no-repeat pr-10"
-                                        required
-                                    >
-                                        <option value="">Select business type</option>
-                                        <option value="sole-proprietorship">Sole Proprietorship</option>
-                                        <option value="partnership">Partnership</option>
-                                        <option value="corporation">Corporation</option>
-                                        <option value="llc">LLC</option>
-                                        <option value="non-profit">Non-Profit</option>
-                                    </select>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="industry" className="block text-sm font-medium text-gray-700">
-                                        Industry <span className="text-red-500">*</span>
-                                    </label>
-                                    <select
-                                        id="industry"
-                                        name="industry"
-                                        value={formData.industry}
-                                        onChange={handleInputChange}
-                                        className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm bg-white appearance-none bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22%236b7280%22%3E%3Cpath%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M19%209l-7%207-7-7%22%2F%3E%3C%2Fsvg%3E')] bg-[length:16px_16px] bg-[right_1rem_center] bg-no-repeat pr-10"
-                                        required
-                                    >
-                                        <option value="">Select industry</option>
-                                        {industries.map((industry) => (
-                                            <option key={industry.value} value={industry.value}>
-                                                {industry.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div className="space-y-2">
-                                    <label htmlFor="country" className="block text-sm font-medium text-gray-700">
-                                        Country <span className="text-red-500">*</span>
-                                    </label>
-                                    <CountrySelector
-                                        value={formData.country}
-                                        onChange={(country) => setFormData(prev => ({ ...prev, country: country.code }))}
-                                        placeholder="Select country"
-                                        required={true}
-                                    />
-                                </div>
-
-                                <div className="space-y-2 md:col-span-2">
-                                    <label htmlFor="website" className="block text-sm font-medium text-gray-700">
-                                        Website URL
-                                    </label>
-                                    <input
-                                        type="url"
-                                        id="website"
-                                        name="website"
-                                        value={formData.website}
-                                        onChange={handleInputChange}
-                                        disabled={noDomain}
-                                        className={`w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm ${noDomain ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
-                                        placeholder="https://example.com"
-                                    />
-                                    <div className="flex items-center gap-2 mt-2">
-                                        <input
-                                            type="checkbox"
-                                            id="noDomain"
-                                            checked={noDomain}
-                                            onChange={(e) => {
-                                                setNoDomain(e.target.checked);
-                                                if (e.target.checked) {
-                                                    setFormData(prev => ({ ...prev, website: "" }));
-                                                }
-                                            }}
-                                            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary cursor-pointer"
-                                        />
-                                        <label htmlFor="noDomain" className="text-sm text-gray-600 cursor-pointer">
-                                            I don't have a domain
-                                        </label>
+                        {/* Step 1: Workspace Info */}
+                        {currentStep === 1 && (
+                            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+                                <div className="p-8 space-y-6">
+                                    <div>
+                                        <h2 className="text-lg font-semibold text-gray-900">Workspace Information</h2>
+                                        <p className="text-sm text-gray-500 mt-1">Upload your logo and name your workspace</p>
                                     </div>
-                                </div>
 
-                                <div className="space-y-2 md:col-span-2">
-                                    <label htmlFor="address" className="block text-sm font-medium text-gray-700">
-                                        Address <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="address"
-                                        name="address"
-                                        value={formData.address}
-                                        onChange={handleInputChange}
-                                        disabled={noPhysicalLocation}
-                                        className={`w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm ${noPhysicalLocation ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
-                                        placeholder="Enter your business address"
-                                        required={!noPhysicalLocation}
-                                    />
-                                    <div className="flex items-center gap-2 mt-2">
-                                        <input
-                                            type="checkbox"
-                                            id="noPhysicalLocation"
-                                            checked={noPhysicalLocation}
-                                            onChange={(e) => {
-                                                setNoPhysicalLocation(e.target.checked);
-                                                if (e.target.checked) {
-                                                    setFormData(prev => ({ ...prev, address: "", googleMapsUrl: "" }));
-                                                }
-                                            }}
-                                            className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary cursor-pointer"
-                                        />
-                                        <label htmlFor="noPhysicalLocation" className="text-sm text-gray-600 cursor-pointer">
-                                            I don't have a physical location
+                                    {/* Logo Upload */}
+                                    <div className="space-y-4">
+                                        <label className="block text-sm font-medium text-gray-700">
+                                            Workspace Logo
                                         </label>
-                                    </div>
-                                </div>
-
-                                <div className="max-[980px]:col-span-2 space-y-2">
-                                    <label htmlFor="contactNumber1" className="block text-sm font-medium text-gray-700">
-                                        Primary Contact Number <span className="text-red-500">*</span>
-                                    </label>
-                                    <div className="flex gap-0">
-                                        <div className="w-32">
-                                            <CountrySelector
-                                                value={formData.phoneCountryCode1}
-                                                onChange={(country) => setFormData(prev => ({ ...prev, phoneCountryCode1: country.code }))}
-                                                placeholder="+0"
-                                                showPhoneCode={true}
-                                                required={true}
-                                                compact={true}
-                                            />
+                                        <div className="flex items-center gap-6">
+                                            <div
+                                                className="relative"
+                                                onDragOver={handleDragOver}
+                                                onDragLeave={handleDragLeave}
+                                                onDrop={handleDrop}
+                                            >
+                                                {logoPreview ? (
+                                                    <img src={logoPreview} alt="Logo preview" className="w-32 h-32 object-cover rounded-xl border-2 border-gray-200" />
+                                                ) : (
+                                                    <div className={`w-32 h-32 rounded-xl border-2 border-dashed flex items-center justify-center transition-colors ${isDragging
+                                                        ? 'border-blue-500 bg-blue-50'
+                                                        : 'border-gray-300 bg-gray-50'
+                                                        }`}>
+                                                        <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                        </svg>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="flex-1">
+                                                <input
+                                                    type="file"
+                                                    id="logo"
+                                                    accept="image/*"
+                                                    onChange={handleLogoUpload}
+                                                    className="hidden"
+                                                />
+                                                <label
+                                                    htmlFor="logo"
+                                                    className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer transition-colors"
+                                                >
+                                                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                                    </svg>
+                                                    Upload Logo
+                                                </label>
+                                                <p className="text-xs text-gray-500 mt-2">PNG, JPG or SVG. Max 5MB. Or drag and drop.</p>
+                                            </div>
                                         </div>
+                                    </div>
+
+                                    {/* Workspace Name */}
+                                    <div className="space-y-2">
+                                        <label htmlFor="companyName" className="block text-sm font-medium text-gray-700">
+                                            Workspace Name <span className="text-red-500">*</span>
+                                        </label>
                                         <input
-                                            type="tel"
-                                            id="contactNumber1"
-                                            name="contactNumber1"
-                                            value={formData.contactNumber1}
+                                            type="text"
+                                            id="companyName"
+                                            name="companyName"
+                                            value={formData.companyName}
                                             onChange={handleInputChange}
-                                            className="flex-1 px-4 py-2.5 border border-gray-300 border-l-0 rounded-r-lg outline-none transition-all text-sm bg-white"
-                                            placeholder="Enter your contact number"
+                                            className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all text-sm bg-white"
+                                            placeholder="Enter your workspace name"
                                             required
                                         />
                                     </div>
                                 </div>
+                            </div>
+                        )}
 
-                                <div className="max-[980px]:col-span-2 space-y-2">
-                                    <label htmlFor="contactNumber2" className="block text-sm font-medium text-gray-700">
-                                        Secondary Contact Number
-                                    </label>
-                                    <div className="flex gap-0">
-                                        <div className="w-32">
-                                            <CountrySelector
-                                                value={formData.phoneCountryCode2}
-                                                onChange={(country) => setFormData(prev => ({ ...prev, phoneCountryCode2: country.code }))}
-                                                placeholder="+0"
-                                                showPhoneCode={true}
-                                                compact={true}
-                                            />
-                                        </div>
-                                        <input
-                                            type="tel"
-                                            id="contactNumber2"
-                                            name="contactNumber2"
-                                            value={formData.contactNumber2}
-                                            onChange={handleInputChange}
-                                            className="flex-1 px-4 py-2.5 border border-gray-300 border-l-0 rounded-r-lg outline-none transition-all text-sm bg-white"
-                                            placeholder="Enter your contact number"
-                                        />
+                        {/* Step 2: Pricing Selection */}
+                        {currentStep === 2 && (
+                            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+                                <div className="p-8 space-y-6">
+                                    <div>
+                                        <h2 className="text-lg font-semibold text-gray-900">Choose Your Plan</h2>
+                                        <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                        {pricingPlans.map((plan) => (
+                                            <div
+                                                key={plan.id}
+                                                onClick={() => setSelectedPlan(plan.id)}
+                                                className={`relative rounded-xl border-2 p-6 cursor-pointer transition-all ${selectedPlan === plan.id
+                                                    ? 'border-blue-500 bg-blue-50'
+                                                    : plan.popular
+                                                        ? 'border-pink-500/60'
+                                                        : 'border-gray-200 hover:border-blue-300 hover:shadow-md'
+                                                    }`}
+                                            >
+                                                {plan.popular && (
+                                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                                                        <span className={`${selectedPlan === plan.id ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-pink-500 to-purple-600'} text-white px-3 py-1 rounded-full text-xs font-semibold`}>
+                                                            Most Popular
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <div className="text-center mb-4">
+                                                    <h3 className="text-xl font-bold text-gray-900">{plan.name}</h3>
+                                                    <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+                                                </div>
+                                                <div className="text-center mb-6">
+                                                    <span className="text-4xl font-bold text-gray-900">{plan.price}</span>
+                                                    <span className="text-gray-500">{plan.period}</span>
+                                                </div>
+                                                <ul className="space-y-3">
+                                                    {plan.features.map((feature, index) => (
+                                                        <li key={index} className="flex items-start text-sm">
+                                                            <svg className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                            </svg>
+                                                            <span className="text-gray-700">{feature}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
-
-                                <div className="space-y-2 md:col-span-2">
-                                    <label htmlFor="googleMapsUrl" className="block text-sm font-medium text-gray-700">
-                                        Google Maps URL
-                                    </label>
-                                    <input
-                                        type="url"
-                                        id="googleMapsUrl"
-                                        name="googleMapsUrl"
-                                        value={formData.googleMapsUrl}
-                                        onChange={handleInputChange}
-                                        disabled={noPhysicalLocation}
-                                        className={`w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none transition-all text-sm ${noPhysicalLocation ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
-                                        placeholder="https://maps.google.com/..."
-                                    />
-                                </div>
                             </div>
-                        </div>
+                        )}
 
-                        {/* Action Buttons */}
-                        <div className="flex items-center justify-end pt-4 space-x-4 text-sm">
+                        {/* Navigation Buttons */}
+                        <div className="flex items-center justify-between bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
                             <button
                                 type="button"
-                                onClick={() => router.back()}
-                                className="hover:cursor-pointer px-6 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                                onClick={currentStep === 1 ? () => router.back() : goToPreviousStep}
+                                className="px-6 py-2.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-medium"
                             >
-                                Cancel
+                                {currentStep === 1 ? 'Cancel' : 'Back'}
                             </button>
+                            <div className="flex gap-2">
+                                {steps.map((step) => (
+                                    <div
+                                        key={step.number}
+                                        className={`h-2 rounded-full transition-all ${currentStep >= step.number ? 'w-8 bg-blue-600' : 'w-2 bg-gray-300'
+                                            }`}
+                                    />
+                                ))}
+                            </div>
                             <button
                                 type="submit"
-                                className="hover:cursor-pointer px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
+                                disabled={currentStep === 2 && !selectedPlan}
+                                className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all font-medium shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                Create Workspace
+                                {currentStep === 2 ? 'Create Workspace' : 'Continue'}
                             </button>
                         </div>
                     </form>
