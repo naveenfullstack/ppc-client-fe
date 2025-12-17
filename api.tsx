@@ -24,8 +24,8 @@ export const API_BASE_URLS = ENV_URLS[ACTIVE_ENV];
 // API Headers
 export const API_HEADERS = {
   'Content-Type': 'application/json',
-  'apiKey': 'pepcut-console-api-key-2025',
-  'clientId': 'pepcut-console-client-web-app',
+  'apiKey': process.env.NEXT_PUBLIC_API_KEY || 'key-2025',
+  'clientId': process.env.NEXT_PUBLIC_CLIENT_ID || 'web-app',
 };
 
 // API Endpoints with full URLs

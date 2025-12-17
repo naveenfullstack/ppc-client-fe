@@ -8,10 +8,12 @@ import MenuItem from "./elements/MenuItem";
 import { useRouter } from "next/navigation";
 import { AiTwotoneShop } from "react-icons/ai";
 import { FaRegUser } from "react-icons/fa6";
+import { MdLockOutline } from "react-icons/md";
 
 
 export default function DefaultSideMenu() {
     const router = useRouter();
+    const IconSize = "text-lg"
     return (
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
@@ -32,7 +34,7 @@ export default function DefaultSideMenu() {
                 <div className="text-gray-700 space-y-1">
                     {/* Dashboard - No dropdown */}
                     <MenuItem
-                        icon={<GoHome className="text-lg" />}
+                        icon={<GoHome className={IconSize} />}
                         label="Dashboard"
                         href="/dashboard"
                     />
@@ -43,19 +45,19 @@ export default function DefaultSideMenu() {
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<FiImage className="text-lg" />}
+                        icon={<FiImage className={IconSize} />}
                         label="Media"
                         href="/dashboard/media"
                     />
 
                     <MenuItem
-                        icon={<LuAppWindow className="text-lg" />}
+                        icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
                         href="/dashboard/marketplace"
                     />
 
                     <MenuItem
-                        icon={<LuHammer className="text-lg" />}
+                        icon={<LuHammer className={IconSize} />}
                         label="Build Hub"
                         subItems={[
                             { id: "1", label: "Web Builder", href: "/reporting/analytics" },
@@ -67,7 +69,13 @@ export default function DefaultSideMenu() {
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<FaRegUser className="text-lg" />}
+                        icon={<MdLockOutline className={IconSize} />}
+                        label="Password Manager"
+                        href="/dashboard/password-manager"
+                    />
+
+                    <MenuItem
+                        icon={<FaRegUser className={IconSize} />}
                         label="Users"
                         href="/dashboard/users"
                     />
@@ -77,7 +85,7 @@ export default function DefaultSideMenu() {
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<AiTwotoneShop className="text-lg" />}
+                        icon={<AiTwotoneShop className={IconSize} />}
                         label="E - Commerce"
                         subItems={[
                             { id: "1", label: "Overview", href: "/reporting/analytics" },
@@ -90,7 +98,7 @@ export default function DefaultSideMenu() {
                     />
 
                     <MenuItem
-                        icon={<LuAppWindow className="text-lg" />}
+                        icon={<LuAppWindow className={IconSize} />}
                         label="Inventory Management"
                         subItems={[
                             { id: "1", label: "Overview", href: "/reporting/analytics" },
