@@ -11,6 +11,7 @@ const ENV_URLS = {
   },
   local: {
     MAIN: 'http://localhost:3001',
+    ADMIN: 'https://api.admin.pepcut.com'
   },
   dev: {
     MAIN: 'https://dev.api.pepcut.com', // Update with your dev URL
@@ -32,6 +33,7 @@ export const API_ENDPOINTS = {
   LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
   SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
+  BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

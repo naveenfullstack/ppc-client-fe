@@ -1,19 +1,42 @@
 "use client"
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
+import { apiClient, API_ENDPOINTS } from "@/api";
+
+interface Feature {
+    id: string;
+    name: string;
+    unit: string;
+    price: number;
+    slug: string;
+}
+
+interface PricingPlan {
+    id: string;
+    name: string;
+    description: string;
+    features: Feature[];
+    monthlyPrice: number;
+    annualPrice: number;
+    payAsYouGo: boolean;
+    popular?: boolean;
+}
 
 export default function CreateAWorkspacePage() {
     const router = useRouter();
     const [checking, setChecking] = useState(true);
     const [currentStep, setCurrentStep] = useState(1);
-    const [selectedPlan, setSelectedPlan] = useState("premium");
+    const [selectedPlan, setSelectedPlan] = useState("");
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState("");
     const [isDragging, setIsDragging] = useState(false);
+    const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>([]);
+    const [loadingPlans, setLoadingPlans] = useState(true);
     const [formData, setFormData] = useState({
         companyName: ""
     });
@@ -21,66 +44,6 @@ export default function CreateAWorkspacePage() {
     const steps = [
         { number: 1, title: "Workspace Info", description: "Logo & name" },
         { number: 2, title: "Choose Plan", description: "Select pricing" }
-    ];
-
-    const pricingPlans = [
-        {
-            id: "starter",
-            name: "Starter",
-            price: "Free",
-            period: "",
-            description: "Perfect for trying out",
-            features: [
-                "Up to 5 team members",
-                "1 GB storage",
-                "Basic support",
-                "Core features"
-            ]
-        },
-        {
-            id: "basic",
-            name: "Basic",
-            price: "$29",
-            period: "/month",
-            description: "For growing teams",
-            features: [
-                "Up to 50 team members",
-                "100 GB storage",
-                "Priority support",
-                "Advanced features",
-                "Custom integrations"
-            ],
-        },
-        {
-            id: "premium",
-            name: "Premium",
-            price: "$49.90",
-            period: "/month",
-            description: "For large organizations",
-            popular: true,
-            features: [
-                "Unlimited team members",
-                "Unlimited storage",
-                "24/7 dedicated support",
-                "All features",
-                "Custom integrations",
-                "SLA guarantee"
-            ]
-        },
-        {
-            id: "payg",
-            name: "Enterprise",
-            price: "Pay as you go",
-            period: "",
-            description: "Flexible pricing for variable needs",
-            features: [
-                "Unlimited team members",
-                "50 GB storage",
-                "Email support",
-                "Pay only for active users",
-                "No monthly commitment"
-            ]
-        }
     ];
 
     const [branches, setBranches] = useState([
@@ -93,8 +56,53 @@ export default function CreateAWorkspacePage() {
             router.push("/auth");
         } else {
             setChecking(false);
+            fetchPricingPlans();
         }
     }, [router]);
+
+    const fetchPricingPlans = async () => {
+        try {
+            setLoadingPlans(true);
+            const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
+            console.log("Fetching pricing plans for billing ID:", billingId);
+            const response = await apiClient.get(API_ENDPOINTS.BILLING_BY_ID(billingId));
+
+            console.log("Billing API response:", response.data);
+
+            // Handle both response structures: direct plans or nested in billing
+            const plansData = response.data?.billing?.plans || response.data?.plans;
+
+            if (plansData && plansData.length > 0) {
+                const plans = plansData.map((plan: any) => ({
+                    id: plan.id,
+                    name: plan.name,
+                    description: plan.description,
+                    features: plan.features,
+                    monthlyPrice: plan.monthlyPrice,
+                    annualPrice: plan.annualPrice,
+                    payAsYouGo: plan.payAsYouGo || false,
+                    popular: plan.payAsYouGo
+                }));
+                console.log("Mapped plans:", plans);
+                setPricingPlans(plans);
+                // Set the pay-as-you-go plan as selected by default, otherwise select first plan
+                const payAsYouGoPlan = plans.find((p: PricingPlan) => p.payAsYouGo);
+                if (payAsYouGoPlan) {
+                    setSelectedPlan(payAsYouGoPlan.id);
+                    console.log("Selected pay-as-you-go plan:", payAsYouGoPlan.id);
+                } else if (plans.length > 0) {
+                    setSelectedPlan(plans[0].id);
+                    console.log("Selected first plan:", plans[0].id);
+                }
+            } else {
+                console.warn("No plans found in response");
+            }
+        } catch (error) {
+            console.error("Failed to fetch pricing plans:", error);
+        } finally {
+            setLoadingPlans(false);
+        }
+    };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
@@ -276,46 +284,75 @@ export default function CreateAWorkspacePage() {
                                         <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                        {pricingPlans.map((plan) => (
-                                            <div
-                                                key={plan.id}
-                                                onClick={() => setSelectedPlan(plan.id)}
-                                                className={`relative rounded-xl border-2 p-6 cursor-pointer transition-all ${selectedPlan === plan.id
-                                                    ? 'border-blue-500 bg-blue-50'
-                                                    : plan.popular
-                                                        ? 'border-pink-500/60'
-                                                        : 'border-gray-200 hover:border-blue-300 hover:shadow-md'
-                                                    }`}
-                                            >
-                                                {plan.popular && (
-                                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                                                        <span className={`${selectedPlan === plan.id ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-pink-500 to-purple-600'} text-white px-3 py-1 rounded-full text-xs font-semibold`}>
-                                                            Most Popular
+                                    {loadingPlans ? (
+                                        <div className="flex justify-center items-center py-12">
+                                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                                        </div>
+                                    ) : pricingPlans.length === 0 ? (
+                                        <div className="flex flex-col justify-center items-center py-12 text-gray-500">
+                                            <svg className="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <p className="text-lg font-medium">No pricing plans available</p>
+                                            <p className="text-sm mt-1">Please try again later</p>
+                                        </div>
+                                    ) : (
+                                        <div className="grid max-[600px]:grid-cols-1 min-[769px]:max-[980px]:grid-cols-1 max-[1600px]:grid-cols-2 min-[1601px]:grid-cols-4 gap-6">
+                                            {pricingPlans.map((plan) => (
+                                                <div
+                                                    key={plan.id}
+                                                    onClick={() => setSelectedPlan(plan.id)}
+                                                    className={`relative rounded-xl border-2 p-6 cursor-pointer transition-all ${selectedPlan === plan.id
+                                                        ? 'border-blue-500 bg-blue-50'
+                                                        : plan.popular
+                                                            ? 'border-pink-500/60'
+                                                            : 'border-gray-200 hover:border-blue-300 hover:shadow-md'
+                                                        }`}
+                                                >
+                                                    {plan.popular && (
+                                                        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                                                            <span className={`${selectedPlan === plan.id ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-pink-500 to-purple-600'} text-white px-3 py-1 rounded-full text-xs font-semibold`}>
+                                                                Most Popular
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <div className="text-center mb-4">
+                                                        <h3 className="text-xl font-bold text-gray-900">{plan.name}</h3>
+                                                        <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+                                                    </div>
+                                                    <div className="text-center mb-6">
+                                                        <span className="text-4xl font-bold text-gray-900">
+                                                            {plan.payAsYouGo
+                                                                ? 'Pay as you go'
+                                                                : plan.monthlyPrice === 0
+                                                                    ? 'FREE'
+                                                                    : `$${plan.monthlyPrice}`}
+                                                        </span>
+                                                        <span className="text-gray-500">
+                                                            {!plan.payAsYouGo && plan.monthlyPrice > 0 ? '/month' : ''}
                                                         </span>
                                                     </div>
-                                                )}
-                                                <div className="text-center mb-4">
-                                                    <h3 className="text-xl font-bold text-gray-900">{plan.name}</h3>
-                                                    <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+                                                    <ul className="space-y-3">
+                                                        {plan.features.map((feature) => (
+                                                            <li key={feature.id} className="flex items-start text-sm">
+                                                                <svg className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                </svg>
+                                                                <div className="text-gray-700 flex-1">
+                                                                    <div>{feature.name}</div>
+                                                                    {plan.payAsYouGo && feature.price > 0 && (
+                                                                        <div className="text-xs text-gray-500 mt-0.5">
+                                                                            ${feature.price} per {feature.unit}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
                                                 </div>
-                                                <div className="text-center mb-6">
-                                                    <span className="text-4xl font-bold text-gray-900">{plan.price}</span>
-                                                    <span className="text-gray-500">{plan.period}</span>
-                                                </div>
-                                                <ul className="space-y-3">
-                                                    {plan.features.map((feature, index) => (
-                                                        <li key={index} className="flex items-start text-sm">
-                                                            <svg className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                                            </svg>
-                                                            <span className="text-gray-700">{feature}</span>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
-                                    </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )}

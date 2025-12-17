@@ -1,13 +1,13 @@
 "use client";
 
 import { GoHome } from "react-icons/go";
-import { LuUsers, LuAppWindow, LuHammer } from "react-icons/lu";
+import { LuAppWindow, LuHammer } from "react-icons/lu";
 import { FiImage } from "react-icons/fi";
-import { RiServiceLine } from "react-icons/ri";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
 import { useRouter } from "next/navigation";
 import { AiTwotoneShop } from "react-icons/ai";
+import { FaRegUser } from "react-icons/fa6";
 
 
 export default function DefaultSideMenu() {
@@ -60,6 +60,16 @@ export default function DefaultSideMenu() {
                         subItems={[
                             { id: "1", label: "Web Builder", href: "/reporting/analytics" },
                         ]}
+                    />
+                </div>
+
+                <p className="uppercase text-xs text-gray-400">Management</p>
+
+                <div className="text-gray-700 space-y-1">
+                    <MenuItem
+                        icon={<FaRegUser className="text-lg" />}
+                        label="Users"
+                        href="/dashboard/users"
                     />
                 </div>
 
