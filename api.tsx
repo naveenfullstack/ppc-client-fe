@@ -34,6 +34,9 @@ export const API_ENDPOINTS = {
   SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
+
+  WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
+  WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)
@@ -87,10 +90,36 @@ export interface User {
   lastUpdated: string;
   lastLogin?: string;
   profileImage?: string;
+  workspaceIds?: string[];
+  workspaces?: string[]; // Array of workspace IDs from backend
 }
 
 export interface AuthResponse {
   message: string;
   token: string;
   user: User;
+}
+
+export interface Workspace {
+  workspaceId: string;
+  companyName: string;
+  assetId: string;
+  assetUrl: string;
+  billingID: string;
+  billingDate: string;
+  planID: string;
+  superAdmins: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceGetRequest {
+  workspaceId: string[];
+}
+
+export interface WorkspaceGetResponse {
+  message: string;
+  workspaces: Workspace[];
+  count: number;
+  requested: number;
 }

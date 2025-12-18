@@ -9,11 +9,92 @@ import { useRouter } from "next/navigation";
 import { AiTwotoneShop } from "react-icons/ai";
 import { FaRegUser } from "react-icons/fa6";
 import { MdLockOutline } from "react-icons/md";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+import { useState, useEffect } from "react";
 
 
 export default function DefaultSideMenu() {
     const router = useRouter();
-    const IconSize = "text-lg"
+    const IconSize = "text-lg";
+    const { data, isLoading, error } = useWorkspaces();
+    const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+
+    // Load selected workspace from localStorage on mount
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('pepcut_selected_workspace');
+            if (saved) {
+                try {
+                    const workspaceData = JSON.parse(saved);
+                    setSelectedWorkspaceId(workspaceData.workspaceId);
+                } catch (e) {
+                    console.error('Failed to parse saved workspace:', e);
+                }
+            }
+        }
+    }, []);
+
+    // Set default workspace to first one from API if none selected
+    useEffect(() => {
+        if (data?.workspaces && data.workspaces.length > 0 && !selectedWorkspaceId) {
+            // Check if there's a saved workspace that exists in current workspace list
+            const saved = typeof window !== 'undefined' ? localStorage.getItem('pepcut_selected_workspace') : null;
+            let defaultWorkspace = data.workspaces[0];
+
+            if (saved) {
+                try {
+                    const savedData = JSON.parse(saved);
+                    const foundWorkspace = data.workspaces.find(w => w.workspaceId === savedData.workspaceId);
+                    if (foundWorkspace) {
+                        defaultWorkspace = foundWorkspace;
+                    }
+                } catch (e) {
+                    console.error('Failed to parse saved workspace:', e);
+                }
+            }
+
+            setSelectedWorkspaceId(defaultWorkspace.workspaceId);
+            // Save to localStorage
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('pepcut_selected_workspace', JSON.stringify({
+                    workspaceId: defaultWorkspace.workspaceId,
+                    companyName: defaultWorkspace.companyName,
+                    assetUrl: defaultWorkspace.assetUrl,
+                    billingID: defaultWorkspace.billingID,
+                    planID: defaultWorkspace.planID
+                }));
+            }
+        }
+    }, [data, selectedWorkspaceId]);
+
+    console.log('Workspaces data:', data);
+    console.log('Loading:', isLoading);
+    console.log('Error:', error);
+
+    // Get current workspace - either selected or first one
+    const currentWorkspace = data?.workspaces?.find(w => w.workspaceId === selectedWorkspaceId)
+        || data?.workspaces?.[0];
+
+    // Get other workspaces for dropdown
+    const otherWorkspaces = data?.workspaces?.filter(w => w.workspaceId !== currentWorkspace?.workspaceId) || [];
+
+    const handleWorkspaceChange = (workspace: { id: string; name: string; logoUrl?: string }) => {
+        setSelectedWorkspaceId(workspace.id);
+        // Save to localStorage
+        if (typeof window !== 'undefined') {
+            const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
+            if (workspaceData) {
+                localStorage.setItem('pepcut_selected_workspace', JSON.stringify({
+                    workspaceId: workspaceData.workspaceId,
+                    companyName: workspaceData.companyName,
+                    assetUrl: workspaceData.assetUrl,
+                    billingID: workspaceData.billingID,
+                    planID: workspaceData.planID
+                }));
+            }
+        }
+    };
+
     return (
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
@@ -22,14 +103,48 @@ export default function DefaultSideMenu() {
                     <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
                 </div>
 
-                <WorkspaceSelector
-                    currentWorkspace={{ id: "1", name: "Fitwin Finance" }}
-                    workspaces={[
-                        { id: "2", name: "FitPay" },
-                        { id: "3", name: "FitPay" }
-                    ]}
-                    onAddNew={() => router.push("/dashboard/create-a-workspace")}
-                />
+                {isLoading ? (
+                    <div className="flex gap-3 w-full border p-2 rounded border-black/15">
+                        <div className="bg-gray-200 w-9 h-9 rounded flex-shrink-0 animate-pulse"></div>
+                        <div className="flex-1 space-y-2">
+                            <div className="h-3 bg-gray-200 rounded w-20 animate-pulse"></div>
+                            <div className="h-4 bg-gray-200 rounded w-32 animate-pulse"></div>
+                        </div>
+                    </div>
+                ) : error ? (
+                    <div className="flex flex-col gap-2 w-full border p-2 rounded border-red-200 bg-red-50">
+                        <p className="text-xs text-red-600">Failed to load workspaces</p>
+                        <p className="text-xs text-red-500">{error instanceof Error ? error.message : 'Unknown error'}</p>
+                    </div>
+                ) : currentWorkspace ? (
+                    <WorkspaceSelector
+                        currentWorkspace={{
+                            id: currentWorkspace.workspaceId,
+                            name: (() => {
+                                const formatted = currentWorkspace.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+                                return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
+                            })(),
+                            logoUrl: currentWorkspace.assetUrl
+                        }}
+                        workspaces={otherWorkspaces.map(w => ({
+                            id: w.workspaceId,
+                            name: (() => {
+                                const formatted = w.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+                                return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
+                            })(),
+                            logoUrl: w.assetUrl
+                        }))}
+                        onWorkspaceChange={handleWorkspaceChange}
+                        onAddNew={() => router.push("/dashboard/create-a-workspace")}
+                    />
+                ) : (
+                    <button
+                        onClick={() => router.push("/dashboard/create-a-workspace")}
+                        className="w-full border p-2 rounded border-black/15 hover:bg-gray-50 transition-colors text-sm"
+                    >
+                        Create Workspace
+                    </button>
+                )}
 
                 <div className="text-gray-700 space-y-1">
                     {/* Dashboard - No dropdown */}

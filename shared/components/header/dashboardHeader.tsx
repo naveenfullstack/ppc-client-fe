@@ -1,6 +1,6 @@
 "use client";
 
-import { IoSettingsOutline, IoNotificationsOutline, IoHomeOutline, IoCodeSharp, IoLogOutOutline } from "react-icons/io5";
+import { IoSettingsOutline, IoNotificationsOutline, IoCodeSharp, IoLogOutOutline } from "react-icons/io5";
 import { LuUser, LuDollarSign } from "react-icons/lu";
 import { FiUsers } from "react-icons/fi";
 import { FaRegQuestionCircle } from "react-icons/fa";
@@ -11,6 +11,7 @@ import { logout, getUser } from "@/shared/utils/auth";
 import { User } from "@/api";
 import { RiMenu2Fill, RiMenuUnfold4Line } from "react-icons/ri";
 import { IoMdAdd } from "react-icons/io";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 
 export default function DefaultHeader() {
   const router = useRouter();
@@ -19,15 +20,12 @@ export default function DefaultHeader() {
   const [user, setUser] = useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const { data } = useWorkspaces();
 
   useEffect(() => {
     const userData = getUser();
     setUser(userData);
   }, []);
-
-  // const handleMouseEnter = () => {
-  //   setIsMenuOpen(true);
-  // };
 
   const handleMouseLeave = () => {
     setIsMenuOpen(false);
@@ -66,7 +64,7 @@ export default function DefaultHeader() {
 
       <div
         ref={mobileMenuRef}
-        className={`text-gray-700 px-2 space-y-4 min-[769px]:hidden absolute top-0 bg-white border-r border-black/15 h-screen w-full max-w-[80px] py-4 transition-all duration-300 ease-in-out ${isMobileMenuOpen ? 'left-0' : 'left-[-150px]'
+        className={`z-50 text-gray-700 px-2 space-y-4 min-[769px]:hidden absolute top-0 bg-white border-r border-black/15 h-screen w-full max-w-[80px] py-4 transition-all duration-300 ease-in-out ${isMobileMenuOpen ? 'left-0' : 'left-[-150px]'
           }`}
       >
         <div className="w-full flex justify-center">
@@ -76,10 +74,30 @@ export default function DefaultHeader() {
           />
         </div>
 
-        <div className="bg-black/10 w-full h-[60px] rounded"></div>
-        <div className="bg-black/10 w-full h-[60px] rounded"></div>
+        {data?.workspaces?.map((workspace) => (
+          <div
+            key={workspace.workspaceId}
+            className="relative w-full h-[60px] rounded bg-gray-300/50 hover:cursor-pointer hover:opacity-80 transition-opacity"
+            onClick={() => {
+              // Handle workspace selection if needed
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <img
+              src={workspace.assetUrl}
+              alt={workspace.companyName}
+              className="w-full h-full rounded object-cover"
+            />
+          </div>
+        ))}
 
-        <div className="flex w-full justify-center items-center h-[60px]">
+        <div
+          className="flex w-full justify-center items-center h-[60px] hover:cursor-pointer hover:bg-gray-100 rounded transition-colors"
+          onClick={() => {
+            router.push("/dashboard/create-a-workspace");
+            setIsMobileMenuOpen(false);
+          }}
+        >
           <IoMdAdd className="text-2xl" />
         </div>
       </div>

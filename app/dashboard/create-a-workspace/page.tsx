@@ -8,6 +8,7 @@ import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
 import { apiClient, API_ENDPOINTS } from "@/api";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import Toast from "@/shared/components/Toast";
 
 interface Feature {
     id: string;
@@ -40,7 +41,8 @@ export default function CreateAWorkspacePage() {
     const [loadingPlans, setLoadingPlans] = useState(true);
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
-    const [logoUrl, setLogoUrl] = useState("");
+    const [assetId, setAssetId] = useState("");
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
     const [formData, setFormData] = useState({
         companyName: ""
     });
@@ -120,14 +122,14 @@ export default function CreateAWorkspacePage() {
         if (file) {
             // Check if file type is allowed
             if (!allowedTypes.includes(file.type)) {
-                alert('Invalid file type. Please upload an image file (JPEG, JPG, PNG, SVG, GIF, WebP, or BMP).');
+                setToast({ message: 'Invalid file type. Please upload an image file (JPEG, JPG, PNG, SVG, GIF, WebP, or BMP).', type: 'error' });
                 return;
             }
 
             // Check file size (max 10MB)
             const maxSize = 10 * 1024 * 1024; // 10MB in bytes
             if (file.size > maxSize) {
-                alert('File size exceeds 10MB. Please choose a smaller file.');
+                setToast({ message: 'File size exceeds 10MB. Please choose a smaller file.', type: 'error' });
                 return;
             }
 
@@ -291,10 +293,10 @@ export default function CreateAWorkspacePage() {
             clearInterval(progressToMax);
             setUploadProgress(100);
 
-            // Return the S3 URL
-            const s3Url = `https://${bucketName}.s3.${process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION}.amazonaws.com/${fileName}`;
-            console.log('Upload successful:', s3Url);
-            return s3Url;
+            // Extract assetId from fileName (format: assets/{assetId}.{extension})
+            const extractedAssetId = fileName.split('/')[1].split('.')[0];
+            console.log('Upload successful, assetId:', extractedAssetId);
+            return extractedAssetId;
         } catch (error: any) {
             console.error("Error uploading logo to S3:", error);
             console.error("Error details:", {
@@ -315,13 +317,13 @@ export default function CreateAWorkspacePage() {
                 try {
                     setUploadingLogo(true);
                     setUploadProgress(0);
-                    const uploadedUrl = await uploadLogoToS3(logoFile);
-                    setLogoUrl(uploadedUrl);
-                    console.log("Logo uploaded to S3:", uploadedUrl);
+                    const uploadedAssetId = await uploadLogoToS3(logoFile);
+                    setAssetId(uploadedAssetId);
+                    console.log("Logo uploaded to S3, assetId:", uploadedAssetId);
                 } catch (error: any) {
                     console.error("Failed to upload logo:", error);
                     const errorMessage = error.message || error.code || "Unknown error";
-                    alert(`Failed to upload logo: ${errorMessage}\nPlease check console for details.`);
+                    setToast({ message: `Failed to upload logo: ${errorMessage}`, type: 'error' });
                     setUploadingLogo(false);
                     setUploadProgress(0);
                     return;
@@ -332,10 +334,34 @@ export default function CreateAWorkspacePage() {
             }
             setCurrentStep(prev => prev + 1);
         } else {
-            console.log("Workspace data:", formData);
-            console.log("Selected plan:", selectedPlan);
-            console.log("Logo URL:", logoUrl);
-            // Add API call here
+            // Create workspace
+            try {
+                const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
+                const workspaceData = {
+                    assetId: assetId,
+                    companyName: formData.companyName,
+                    billingID: billingId,
+                    planID: selectedPlan
+                };
+
+                console.log("Creating workspace with data:", workspaceData);
+
+                const response = await apiClient.post(API_ENDPOINTS.WORKSPACE, workspaceData, {
+                    headers: {
+                        'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('pepcut_auth_token') : ''}`
+                    }
+                });
+
+                console.log("Workspace created successfully:", response.data);
+                setToast({ message: 'Workspace created successfully!', type: 'success' });
+                setTimeout(() => {
+                    router.push("/dashboard");
+                }, 1500);
+            } catch (error: any) {
+                console.error("Failed to create workspace:", error);
+                const errorMessage = error.response?.data?.message || error.message || "Unknown error";
+                setToast({ message: `Failed to create workspace: ${errorMessage}`, type: 'error' });
+            }
         }
     };
 
@@ -351,6 +377,13 @@ export default function CreateAWorkspacePage() {
 
     return (
         <div className="flex min-h-screen text-black">
+            {toast && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
             <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
 
             <div className="w-full">
