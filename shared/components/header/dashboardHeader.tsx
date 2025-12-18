@@ -27,6 +27,13 @@ export default function DefaultHeader() {
     setUser(userData);
   }, []);
 
+  // Get profile image URL with priority: assetUrl > profileImage > fallback
+  const getProfileImageUrl = () => {
+    if (user?.assetUrl) return user.assetUrl;
+    if (user?.profileImage) return user.profileImage;
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`)}&background=182E91&color=fff&size=128`;
+  };
+
   const handleMouseLeave = () => {
     setIsMenuOpen(false);
   };
@@ -120,7 +127,7 @@ export default function DefaultHeader() {
         >
           <img
             className="rounded-full w-8 h-8 object-cover hover:cursor-pointer relative z-10"
-            src={user?.profileImage || "https://ui-avatars.com/api/?name=" + encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`) + "&background=182E91&color=fff"}
+            src={getProfileImageUrl()}
             alt="profile-img"
             // onMouseEnter={handleMouseEnter}
             onClick={handleClick}
@@ -131,7 +138,7 @@ export default function DefaultHeader() {
             <div onMouseLeave={handleMouseLeave} className="absolute min-w-[250px] top-14 right-0 z-[5]">
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
                 <div className="flex gap-2 px-4">
-                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={user?.profileImage || "https://ui-avatars.com/api/?name=" + encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`) + "&background=182E91&color=fff&size=128"} alt="profile-img" />
+                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()} alt="profile-img" />
                   <div className="w-full">
                     <p className="break-normal">{user?.firstName} {user?.lastName}</p>
                     <p className="text-sm text-black/60 break-all">{user?.email}</p>
@@ -140,7 +147,7 @@ export default function DefaultHeader() {
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/account">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <LuUser className="text-lg" />
                         <p className="text-sm">Account</p>

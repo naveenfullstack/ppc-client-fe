@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS, WorkspaceGetResponse } from '@/api';
-import { getUser } from '@/shared/utils/auth';
+import { getUser, getAuthToken } from '@/shared/utils/auth';
 
 export const useWorkspaces = () => {
   return useQuery<WorkspaceGetResponse>({
@@ -30,7 +30,7 @@ export const useWorkspaces = () => {
         workspaceId: workspaceIds
       }, {
         headers: {
-          'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('pepcut_auth_token') : ''}`
+          'Authorization': `Bearer ${getAuthToken() || ''}`
         }
       });
 

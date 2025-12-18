@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { User } from '@/api';
+import Cookies from 'js-cookie';
 
 const TOKEN_KEY = 'pepcut_auth_token';
 const USER_KEY = 'pepcut_user';
@@ -14,55 +15,54 @@ interface DecodedToken {
 }
 
 /**
- * Store authentication token in localStorage
+ * Store authentication token in secure cookie
  */
 export const setAuthToken = (token: string): void => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(TOKEN_KEY, token);
-  }
+  Cookies.set(TOKEN_KEY, token, {
+    expires: 7, // 7 days
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax', // Changed from 'strict' to 'lax' for better compatibility
+    path: '/'
+  });
 };
 
 /**
- * Get authentication token from localStorage
+ * Get authentication token from cookie
  */
 export const getAuthToken = (): string | null => {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem(TOKEN_KEY);
-  }
-  return null;
+  return Cookies.get(TOKEN_KEY) || null;
 };
 
 /**
- * Remove authentication token from localStorage
+ * Remove authentication token from cookie
  */
 export const removeAuthToken = (): void => {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-  }
+  Cookies.remove(TOKEN_KEY);
+  Cookies.remove(USER_KEY);
 };
 
 /**
- * Store user data in localStorage
+ * Store user data in secure cookie
  */
 export const setUser = (user: User): void => {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-  }
+  Cookies.set(USER_KEY, JSON.stringify(user), {
+    expires: 7, // 7 days
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax', // Changed from 'strict' to 'lax' for better compatibility
+    path: '/'
+  });
 };
 
 /**
- * Get user data from localStorage
+ * Get user data from cookie
  */
 export const getUser = (): User | null => {
-  if (typeof window !== 'undefined') {
-    const userStr = localStorage.getItem(USER_KEY);
-    if (userStr) {
-      try {
-        return JSON.parse(userStr);
-      } catch {
-        return null;
-      }
+  const userStr = Cookies.get(USER_KEY);
+  if (userStr) {
+    try {
+      return JSON.parse(userStr);
+    } catch {
+      return null;
     }
   }
   return null;

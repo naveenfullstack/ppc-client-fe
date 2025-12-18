@@ -11,6 +11,7 @@ import { FaRegUser } from "react-icons/fa6";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useState, useEffect } from "react";
+import Cookies from "js-cookie";
 
 
 export default function DefaultSideMenu() {
@@ -19,17 +20,15 @@ export default function DefaultSideMenu() {
     const { data, isLoading, error } = useWorkspaces();
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
 
-    // Load selected workspace from localStorage on mount
+    // Load selected workspace from cookie on mount
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('pepcut_selected_workspace');
-            if (saved) {
-                try {
-                    const workspaceData = JSON.parse(saved);
-                    setSelectedWorkspaceId(workspaceData.workspaceId);
-                } catch (e) {
-                    console.error('Failed to parse saved workspace:', e);
-                }
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                setSelectedWorkspaceId(workspaceData.workspaceId);
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
             }
         }
     }, []);
@@ -38,7 +37,7 @@ export default function DefaultSideMenu() {
     useEffect(() => {
         if (data?.workspaces && data.workspaces.length > 0 && !selectedWorkspaceId) {
             // Check if there's a saved workspace that exists in current workspace list
-            const saved = typeof window !== 'undefined' ? localStorage.getItem('pepcut_selected_workspace') : null;
+            const saved = Cookies.get('pepcut_selected_workspace');
             let defaultWorkspace = data.workspaces[0];
 
             if (saved) {
@@ -54,16 +53,19 @@ export default function DefaultSideMenu() {
             }
 
             setSelectedWorkspaceId(defaultWorkspace.workspaceId);
-            // Save to localStorage
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('pepcut_selected_workspace', JSON.stringify({
-                    workspaceId: defaultWorkspace.workspaceId,
-                    companyName: defaultWorkspace.companyName,
-                    assetUrl: defaultWorkspace.assetUrl,
-                    billingID: defaultWorkspace.billingID,
-                    planID: defaultWorkspace.planID
-                }));
-            }
+            // Save to secure cookie with httpOnly-like settings
+            Cookies.set('pepcut_selected_workspace', JSON.stringify({
+                workspaceId: defaultWorkspace.workspaceId,
+                companyName: defaultWorkspace.companyName,
+                assetUrl: defaultWorkspace.assetUrl,
+                billingID: defaultWorkspace.billingID,
+                planID: defaultWorkspace.planID
+            }), {
+                expires: 365, // 1 year
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/'
+            });
         }
     }, [data, selectedWorkspaceId]);
 
@@ -80,18 +82,21 @@ export default function DefaultSideMenu() {
 
     const handleWorkspaceChange = (workspace: { id: string; name: string; logoUrl?: string }) => {
         setSelectedWorkspaceId(workspace.id);
-        // Save to localStorage
-        if (typeof window !== 'undefined') {
-            const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
-            if (workspaceData) {
-                localStorage.setItem('pepcut_selected_workspace', JSON.stringify({
-                    workspaceId: workspaceData.workspaceId,
-                    companyName: workspaceData.companyName,
-                    assetUrl: workspaceData.assetUrl,
-                    billingID: workspaceData.billingID,
-                    planID: workspaceData.planID
-                }));
-            }
+        // Save to secure cookie
+        const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
+        if (workspaceData) {
+            Cookies.set('pepcut_selected_workspace', JSON.stringify({
+                workspaceId: workspaceData.workspaceId,
+                companyName: workspaceData.companyName,
+                assetUrl: workspaceData.assetUrl,
+                billingID: workspaceData.billingID,
+                planID: workspaceData.planID
+            }), {
+                expires: 365, // 1 year
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/'
+            });
         }
     };
 
@@ -222,6 +227,12 @@ export default function DefaultSideMenu() {
                             { id: "4", label: "Stock Moves", href: "/reporting/analytics" },
                             { id: "5", label: "Locations", href: "/reporting/analytics" }
                         ]}
+                    />
+
+                    <MenuItem
+                        icon={<FaRegUser className={IconSize} />}
+                        label="Bookings"
+                        href="/dashboard/bookings/all"
                     />
                 </div>
 

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { isAuthenticated, getUser } from "@/shared/utils/auth";
+import { isAuthenticated, getUser, getAuthToken } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
 import { apiClient, API_ENDPOINTS } from "@/api";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import Toast from "@/shared/components/Toast";
+import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
+import { IoCloudUploadOutline, IoImageOutline, IoAlertCircle, IoCheckmark } from "react-icons/io5";
+import { AiOutlineLoading3Quarters } from "react-icons/ai";
 
 interface Feature {
     id: string;
@@ -116,30 +118,23 @@ export default function CreateAWorkspacePage() {
     };
 
     const handleLogoFile = (file: File) => {
-        // Allowed image types
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/svg+xml', 'image/gif', 'image/webp', 'image/bmp'];
+        // Validate file
+        const validation = validateFile(file, {
+            allowedTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/svg+xml', 'image/gif', 'image/webp', 'image/bmp'],
+            maxSizeMB: 10
+        });
 
-        if (file) {
-            // Check if file type is allowed
-            if (!allowedTypes.includes(file.type)) {
-                setToast({ message: 'Invalid file type. Please upload an image file (JPEG, JPG, PNG, SVG, GIF, WebP, or BMP).', type: 'error' });
-                return;
-            }
-
-            // Check file size (max 10MB)
-            const maxSize = 10 * 1024 * 1024; // 10MB in bytes
-            if (file.size > maxSize) {
-                setToast({ message: 'File size exceeds 10MB. Please choose a smaller file.', type: 'error' });
-                return;
-            }
-
-            setLogoFile(file);
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setLogoPreview(reader.result as string);
-            };
-            reader.readAsDataURL(file);
+        if (!validation.valid) {
+            setToast({ message: validation.error || 'Invalid file', type: 'error' });
+            return;
         }
+
+        setLogoFile(file);
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setLogoPreview(reader.result as string);
+        };
+        reader.readAsDataURL(file);
     };
 
     const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -185,130 +180,6 @@ export default function CreateAWorkspacePage() {
         }
     };
 
-    const uploadLogoToS3 = async (file: File): Promise<string> => {
-        try {
-            const user = getUser();
-            const userId = user?.userId || 'anonymous';
-
-            const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
-            // Remove spaces and special characters from filename
-            const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
-            const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
-            const fileExtension = sanitizedFileName.split('.').pop();
-            const fileName = `assets/${assetId}.${fileExtension}`;
-
-            console.log('Uploading to bucket:', bucketName);
-            console.log('File name:', fileName);
-            console.log('User ID:', userId);
-            console.log('File size:', file.size, 'bytes');
-            console.log('Region:', process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION);
-
-            // Calculate progress speed based on file size
-            // Smaller files = faster progress, larger files = slower progress
-            const fileSizeInMB = file.size / (1024 * 1024);
-            let initialSpeed = 50; // milliseconds between updates for 0-60%
-            let finalSpeed = 100; // milliseconds between updates for 60-95%
-            let maxProgress = 95; // Stop at 95% instead of 99% for large files
-
-            if (fileSizeInMB < 0.5) {
-                // Very small files (< 500KB) - fast progress
-                initialSpeed = 30;
-                finalSpeed = 50;
-                maxProgress = 98;
-            } else if (fileSizeInMB < 2) {
-                // Small files (500KB - 2MB) - normal progress
-                initialSpeed = 50;
-                finalSpeed = 100;
-                maxProgress = 97;
-            } else if (fileSizeInMB < 5) {
-                // Medium files (2MB - 5MB) - slower progress
-                initialSpeed = 80;
-                finalSpeed = 150;
-                maxProgress = 95;
-            } else {
-                // Large files (5MB - 10MB) - much slower progress
-                initialSpeed = 120;
-                finalSpeed = 250;
-                maxProgress = 90;
-            }
-
-            console.log(`File size: ${fileSizeInMB.toFixed(2)}MB, Progress speeds: ${initialSpeed}ms / ${finalSpeed}ms, Max: ${maxProgress}%`);
-
-            const s3Client = new S3Client({
-                region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1',
-                credentials: {
-                    accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID || '',
-                    secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY || ''
-                },
-                // Add these options to help with CORS
-                forcePathStyle: false,
-            });
-
-            const fileBuffer = await file.arrayBuffer();
-
-            // Smooth progress animation from 0 to 60%
-            const progressTo60 = setInterval(() => {
-                setUploadProgress(prev => {
-                    if (prev >= 60) {
-                        clearInterval(progressTo60);
-                        return 60;
-                    }
-                    return prev + 2;
-                });
-            }, initialSpeed);
-
-            const command = new PutObjectCommand({
-                Bucket: bucketName,
-                Key: fileName,
-                Body: new Uint8Array(fileBuffer),
-                ContentType: file.type,
-                Metadata: {
-                    'assetid': assetId,
-                    'filename': sanitizedFileName,
-                    'filesize': file.size.toString(),
-                    'filetype': file.type,
-                    'uploadedby': userId,
-                    'uploadedat': new Date().toISOString()
-                }
-            });
-
-            // Start upload and smooth progress from 60 to maxProgress%
-            const uploadPromise = s3Client.send(command);
-
-            const progressToMax = setInterval(() => {
-                setUploadProgress(prev => {
-                    if (prev >= maxProgress) {
-                        clearInterval(progressToMax);
-                        return maxProgress;
-                    }
-                    return prev + 1;
-                });
-            }, finalSpeed);
-
-            // Wait for upload to complete
-            await uploadPromise;
-
-            // Clear any remaining intervals and set to 100%
-            clearInterval(progressTo60);
-            clearInterval(progressToMax);
-            setUploadProgress(100);
-
-            // Extract assetId from fileName (format: assets/{assetId}.{extension})
-            const extractedAssetId = fileName.split('/')[1].split('.')[0];
-            console.log('Upload successful, assetId:', extractedAssetId);
-            return extractedAssetId;
-        } catch (error: any) {
-            console.error("Error uploading logo to S3:", error);
-            console.error("Error details:", {
-                message: error.message,
-                code: error.code,
-                statusCode: error.$metadata?.httpStatusCode,
-            });
-            setUploadProgress(0);
-            throw error;
-        }
-    };
-
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (currentStep < 2) {
@@ -317,13 +188,29 @@ export default function CreateAWorkspacePage() {
                 try {
                     setUploadingLogo(true);
                     setUploadProgress(0);
-                    const uploadedAssetId = await uploadLogoToS3(logoFile);
-                    setAssetId(uploadedAssetId);
-                    console.log("Logo uploaded to S3, assetId:", uploadedAssetId);
+                    
+                    const result = await uploadToS3(logoFile, {
+                        onProgress: (progress) => setUploadProgress(progress),
+                        onError: (error) => {
+                            console.error("Upload error:", error);
+                            setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
+                        },
+                        onSuccess: (uploadedAssetId) => {
+                            console.log("Logo uploaded successfully, assetId:", uploadedAssetId);
+                        }
+                    });
+
+                    if (result.success && result.assetId) {
+                        setAssetId(result.assetId);
+                    } else {
+                        setToast({ message: `Failed to upload logo: ${result.error}`, type: 'error' });
+                        setUploadingLogo(false);
+                        setUploadProgress(0);
+                        return;
+                    }
                 } catch (error: any) {
                     console.error("Failed to upload logo:", error);
-                    const errorMessage = error.message || error.code || "Unknown error";
-                    setToast({ message: `Failed to upload logo: ${errorMessage}`, type: 'error' });
+                    setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
                     setUploadingLogo(false);
                     setUploadProgress(0);
                     return;
@@ -348,7 +235,7 @@ export default function CreateAWorkspacePage() {
 
                 const response = await apiClient.post(API_ENDPOINTS.WORKSPACE, workspaceData, {
                     headers: {
-                        'Authorization': `Bearer ${typeof window !== 'undefined' ? localStorage.getItem('pepcut_auth_token') : ''}`
+                        'Authorization': `Bearer ${getAuthToken() || ''}`
                     }
                 });
 
@@ -457,9 +344,7 @@ export default function CreateAWorkspacePage() {
                                                         ? 'border-blue-500 bg-blue-50'
                                                         : 'border-gray-300 bg-gray-50'
                                                         }`}>
-                                                        <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                                        </svg>
+                                                        <IoImageOutline className="w-12 h-12 text-gray-400" />
                                                     </div>
                                                 )}
                                             </div>
@@ -475,9 +360,7 @@ export default function CreateAWorkspacePage() {
                                                     htmlFor="logo"
                                                     className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer transition-colors"
                                                 >
-                                                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                                    </svg>
+                                                    <IoCloudUploadOutline className="w-5 h-5 mr-2" />
                                                     Upload Logo
                                                 </label>
                                                 <p className="text-xs text-gray-500 mt-2">JPEG, PNG, SVG, GIF, WebP, or BMP. Max 10MB. Or drag and drop.</p>
@@ -520,9 +403,7 @@ export default function CreateAWorkspacePage() {
                                         </div>
                                     ) : pricingPlans.length === 0 ? (
                                         <div className="flex flex-col justify-center items-center py-12 text-gray-500">
-                                            <svg className="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
+                                            <IoAlertCircle className="w-16 h-16 mb-4" />
                                             <p className="text-lg font-medium">No pricing plans available</p>
                                             <p className="text-sm mt-1">Please try again later</p>
                                         </div>
@@ -565,9 +446,7 @@ export default function CreateAWorkspacePage() {
                                                     <ul className="space-y-3">
                                                         {plan.features.map((feature) => (
                                                             <li key={feature.id} className="flex items-start text-sm">
-                                                                <svg className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                                                </svg>
+                                                                <IoCheckmark className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" />
                                                                 <div className="text-gray-700 flex-1">
                                                                     <div>{feature.name}</div>
                                                                     {plan.payAsYouGo && feature.price > 0 && (
@@ -612,10 +491,7 @@ export default function CreateAWorkspacePage() {
                             >
                                 {uploadingLogo ? (
                                     <span className="flex items-center gap-2">
-                                        <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                        </svg>
+                                        <AiOutlineLoading3Quarters className="animate-spin h-4 w-4" />
                                         Uploading...
                                     </span>
                                 ) : currentStep === 2 ? 'Create Workspace' : 'Continue'}

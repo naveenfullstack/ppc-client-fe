@@ -37,6 +37,8 @@ export const API_ENDPOINTS = {
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
+  USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
+  USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)
@@ -82,6 +84,7 @@ export interface GoogleAuthRequest {
 
 export interface User {
   userId: string;
+  _id?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -90,8 +93,12 @@ export interface User {
   lastUpdated: string;
   lastLogin?: string;
   profileImage?: string;
+  assetId?: string; // S3 asset ID for profile picture
+  assetUrl?: string; // Full S3 URL for profile picture (priority)
   workspaceIds?: string[];
   workspaces?: string[]; // Array of workspace IDs from backend
+  authProvider?: string; // 'google' or 'local'
+  isGoogleAuth?: boolean;
 }
 
 export interface AuthResponse {
