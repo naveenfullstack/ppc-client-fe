@@ -12,6 +12,7 @@ import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
 import AccountSkeleton from "@/shared/components/skeletons/AccountSkeleton";
+import ProtectedRoute from "@/shared/components/ProtectedRoute";
 
 export default function Account() {
     const router = useRouter();
@@ -255,17 +256,18 @@ export default function Account() {
     }
 
     return (
-        <div className="flex min-h-screen text-black bg-gray-50">
-            {toast && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
+        <ProtectedRoute>
+            <div className="flex min-h-screen text-black bg-gray-50">
+                {toast && (
+                    <Toast
+                        message={toast.message}
+                        type={toast.type}
+                        onClose={() => setToast(null)}
+                    />
+                )}
 
-            {/* Delete Account Modal */}
-            {showDeleteModal && (
+                {/* Delete Account Modal */}
+                {showDeleteModal && (
                 <div className="fixed inset-0 backdrop-blur-sm bg-black/20 flex items-center justify-center z-50 p-4">
                     <div className="bg-white border border-gray-200 rounded-lg max-w-md w-full p-6 space-y-4">
                         <h3 className="text-lg font-semibold text-gray-900">Can't Delete Account</h3>
@@ -311,11 +313,11 @@ export default function Account() {
                         </div>
                     </div>
                 </div>
-            )}
+                )}
 
-            <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
+                <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
 
-            <div className="w-full">
+                <div className="w-full">
                 <DefaultHeader />
 
                 <div className="max-[769px]:p-4 p-8 space-y-6 overflow-y-auto max-h-[calc(100vh-64px)]">
@@ -692,5 +694,6 @@ export default function Account() {
                 </div>
             </div>
         </div>
+        </ProtectedRoute>
     );
 }

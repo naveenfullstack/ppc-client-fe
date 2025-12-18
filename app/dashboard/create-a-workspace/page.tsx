@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { isAuthenticated, getUser, getAuthToken } from "@/shared/utils/auth";
+import { isAuthenticated, getUser, getAuthToken, setUser } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
@@ -188,7 +188,7 @@ export default function CreateAWorkspacePage() {
                 try {
                     setUploadingLogo(true);
                     setUploadProgress(0);
-                    
+
                     const result = await uploadToS3(logoFile, {
                         onProgress: (progress) => setUploadProgress(progress),
                         onError: (error) => {
@@ -240,6 +240,17 @@ export default function CreateAWorkspacePage() {
                 });
 
                 console.log("Workspace created successfully:", response.data);
+                
+                // Update local user data with new workspace
+                const currentUser = getUser();
+                if (currentUser && response.data.workspace?.workspaceId) {
+                    const updatedUser = {
+                        ...currentUser,
+                        workspaces: [...(currentUser.workspaces || []), response.data.workspace.workspaceId]
+                    };
+                    setUser(updatedUser);
+                }
+                
                 setToast({ message: 'Workspace created successfully!', type: 'success' });
                 setTimeout(() => {
                     router.push("/dashboard");
@@ -271,51 +282,63 @@ export default function CreateAWorkspacePage() {
                     onClose={() => setToast(null)}
                 />
             )}
-            <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
+            {(() => {
+                const user = getUser();
+                const hasWorkspaces = user?.workspaces && Array.isArray(user.workspaces) && user.workspaces.length > 0;
+                return hasWorkspaces && (
+                    <div className="min-[769px]:flex hidden w-full max-w-[250px]">
+                        <DefaultSideMenu />
+                    </div>
+                );
+            })()}
 
             <div className="w-full">
                 <DefaultHeader />
-                <div className="max-[769px]:p-4 p-8 space-y-8 overflow-y-auto max-h-[calc(100vh-64px)]">
+                <div className="max-[769px]:p-4 p-8 space-y-6 overflow-y-auto max-h-[calc(100vh-64px)]">
                     {/* Header Section */}
                     <div className="space-y-2">
-                        <h1 className="font-bold text-3xl text-gray-900">Create A Workspace</h1>
-                        <p className="text-gray-600">Set up your new workspace with company details and preferences</p>
+                        <h1 className="font-bold text-2xl text-gray-900">Create A Workspace</h1>
+                        <p className="text-sm text-gray-600">Set up your new workspace with company details and preferences</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-8">
+                    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl">
                         {/* Step 1: Workspace Info */}
                         {currentStep === 1 && (
-                            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-                                <div className="p-8 space-y-6">
-                                    <div>
-                                        <h2 className="text-lg font-semibold text-gray-900">Workspace Information</h2>
-                                        <p className="text-sm text-gray-500 mt-1">Upload your logo and name your workspace</p>
-                                    </div>
+                            <div className="bg-white rounded-lg border border-gray-200">
+                                <div className="p-6 border-b border-gray-200">
+                                    <h3 className="text-base font-semibold text-gray-900">Workspace Information</h3>
+                                    <p className="text-sm text-gray-500 mt-1">Upload your logo and name your workspace</p>
+                                </div>
+                                <div className="p-6 space-y-6">
 
                                     {/* Logo Upload */}
-                                    <div className="space-y-4">
+                                    <div className="space-y-3">
                                         <label className="block text-sm font-medium text-gray-700">
                                             Workspace Logo
                                         </label>
-                                        <div className="flex items-center gap-6">
+                                        <div className="flex items-center gap-4">
                                             <div
-                                                className="relative"
+                                                className={`relative w-24 h-24 rounded border-2 ${isDragging ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-gray-50'} flex items-center justify-center overflow-hidden transition-all flex-shrink-0`}
                                                 onDragOver={handleDragOver}
                                                 onDragLeave={handleDragLeave}
                                                 onDrop={handleDrop}
                                             >
                                                 {logoPreview ? (
-                                                    <div className="relative w-32 h-32">
-                                                        <img src={logoPreview} alt="Logo preview" className="w-32 h-32 object-cover rounded-xl border-2 border-gray-200" />
+                                                    <>
+                                                        <img
+                                                            src={logoPreview}
+                                                            alt="Logo Preview"
+                                                            className="w-full h-full object-cover"
+                                                        />
                                                         {uploadingLogo && (
-                                                            <div className="absolute inset-0 bg-black bg-opacity-50 rounded-xl flex flex-col items-center justify-center">
+                                                            <div className="absolute inset-0 bg-black bg-opacity-50 flex flex-col items-center justify-center">
                                                                 <div className="w-16 h-16 relative">
                                                                     <svg className="w-16 h-16 transform -rotate-90">
                                                                         <circle
                                                                             cx="32"
                                                                             cy="32"
                                                                             r="28"
-                                                                            stroke="rgba(255,255,255,0.2)"
+                                                                            stroke="rgba(255,255,255,0.3)"
                                                                             strokeWidth="4"
                                                                             fill="none"
                                                                         />
@@ -328,42 +351,40 @@ export default function CreateAWorkspacePage() {
                                                                             fill="none"
                                                                             strokeDasharray={`${2 * Math.PI * 28}`}
                                                                             strokeDashoffset={`${2 * Math.PI * 28 * (1 - uploadProgress / 100)}`}
-                                                                            className="transition-all duration-300"
+                                                                            style={{ transition: 'stroke-dashoffset 0.3s ease' }}
                                                                         />
                                                                     </svg>
                                                                     <div className="absolute inset-0 flex items-center justify-center">
-                                                                        <span className="text-white text-xs font-bold">{uploadProgress}%</span>
+                                                                        <span className="text-white text-sm font-semibold">{uploadProgress}%</span>
                                                                     </div>
                                                                 </div>
-                                                                <p className="text-white text-xs mt-2">Uploading...</p>
                                                             </div>
                                                         )}
-                                                    </div>
+                                                    </>
                                                 ) : (
-                                                    <div className={`w-32 h-32 rounded-xl border-2 border-dashed flex items-center justify-center transition-colors ${isDragging
-                                                        ? 'border-blue-500 bg-blue-50'
-                                                        : 'border-gray-300 bg-gray-50'
-                                                        }`}>
-                                                        <IoImageOutline className="w-12 h-12 text-gray-400" />
-                                                    </div>
+                                                    <IoImageOutline className="w-12 h-12 text-gray-400" />
                                                 )}
                                             </div>
-                                            <div className="flex-1">
-                                                <input
-                                                    type="file"
-                                                    id="logo"
-                                                    accept="image/jpeg,image/jpg,image/png,image/svg+xml,image/gif,image/webp,image/bmp"
-                                                    onChange={handleLogoUpload}
-                                                    className="hidden"
-                                                />
-                                                <label
-                                                    htmlFor="logo"
-                                                    className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer transition-colors"
-                                                >
-                                                    <IoCloudUploadOutline className="w-5 h-5 mr-2" />
-                                                    Upload Logo
-                                                </label>
-                                                <p className="text-xs text-gray-500 mt-2">JPEG, PNG, SVG, GIF, WebP, or BMP. Max 10MB. Or drag and drop.</p>
+                                            <div className="flex-1 space-y-2">
+                                                <div className="flex gap-3">
+                                                    <input
+                                                        type="file"
+                                                        id="logo"
+                                                        accept="image/jpeg,image/jpg,image/png,image/svg+xml,image/gif,image/webp,image/bmp"
+                                                        onChange={handleLogoUpload}
+                                                        className="hidden"
+                                                    />
+                                                    <label
+                                                        htmlFor="logo"
+                                                        className="px-4 py-2 bg-primary text-white text-sm rounded hover:opacity-95 transition-opacity cursor-pointer font-medium inline-flex items-center gap-2"
+                                                    >
+                                                        <IoCloudUploadOutline className="w-4 h-4" />
+                                                        Change Logo
+                                                    </label>
+                                                </div>
+                                                <p className="text-xs text-gray-500">
+                                                    We support PNG, JPEGs, SVG and GIFs under 10MB
+                                                </p>
                                             </div>
                                         </div>
                                     </div>
@@ -379,7 +400,7 @@ export default function CreateAWorkspacePage() {
                                             name="companyName"
                                             value={formData.companyName}
                                             onChange={handleInputChange}
-                                            className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all text-sm bg-white"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                                             placeholder="Enter your workspace name"
                                             required
                                         />
@@ -390,74 +411,85 @@ export default function CreateAWorkspacePage() {
 
                         {/* Step 2: Pricing Selection */}
                         {currentStep === 2 && (
-                            <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-                                <div className="p-8 space-y-6">
-                                    <div>
-                                        <h2 className="text-lg font-semibold text-gray-900">Choose Your Plan</h2>
-                                        <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
-                                    </div>
-
+                            <div className="bg-white rounded-lg border border-gray-200">
+                                <div className="p-6 border-b border-gray-200">
+                                    <h3 className="text-base font-semibold text-gray-900">Choose Your Plan</h3>
+                                    <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
+                                </div>
+                                <div className="p-6 space-y-4">
                                     {loadingPlans ? (
                                         <div className="flex justify-center items-center py-12">
-                                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                                            <AiOutlineLoading3Quarters className="animate-spin h-6 w-6 text-blue-600" />
                                         </div>
                                     ) : pricingPlans.length === 0 ? (
-                                        <div className="flex flex-col justify-center items-center py-12 text-gray-500">
-                                            <IoAlertCircle className="w-16 h-16 mb-4" />
-                                            <p className="text-lg font-medium">No pricing plans available</p>
-                                            <p className="text-sm mt-1">Please try again later</p>
+                                        <div className="text-center py-12">
+                                            <IoAlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                                            <p className="text-sm text-gray-500">No pricing plans available at the moment.</p>
+                                            <button
+                                                type="button"
+                                                onClick={fetchPricingPlans}
+                                                className="mt-4 text-sm text-blue-600 hover:text-blue-700 font-medium"
+                                            >
+                                                Try Again
+                                            </button>
                                         </div>
                                     ) : (
-                                        <div className="grid max-[600px]:grid-cols-1 min-[769px]:max-[980px]:grid-cols-1 max-[1600px]:grid-cols-2 min-[1601px]:grid-cols-4 gap-6">
+                                        <div className="grid md:grid-cols-2 gap-4">
                                             {pricingPlans.map((plan) => (
                                                 <div
                                                     key={plan.id}
                                                     onClick={() => setSelectedPlan(plan.id)}
-                                                    className={`relative rounded-xl border-2 p-6 cursor-pointer transition-all ${selectedPlan === plan.id
-                                                        ? 'border-blue-500 bg-blue-50'
-                                                        : plan.popular
-                                                            ? 'border-pink-500/60'
-                                                            : 'border-gray-200 hover:border-blue-300 hover:shadow-md'
+                                                    className={`relative p-4 rounded-lg border-2 cursor-pointer transition-all ${selectedPlan === plan.id
+                                                        ? 'border-blue-600 bg-blue-50'
+                                                        : 'border-gray-200 hover:border-gray-300 bg-white'
                                                         }`}
                                                 >
                                                     {plan.popular && (
-                                                        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                                                            <span className={`${selectedPlan === plan.id ? 'bg-gradient-to-r from-blue-600 to-blue-700' : 'bg-gradient-to-r from-pink-500 to-purple-600'} text-white px-3 py-1 rounded-full text-xs font-semibold`}>
+                                                        <div className="absolute -top-2 left-1/2 transform -translate-x-1/2">
+                                                            <span className="bg-blue-600 text-white px-3 py-0.5 rounded-full text-xs font-semibold">
                                                                 Most Popular
                                                             </span>
                                                         </div>
                                                     )}
-                                                    <div className="text-center mb-4">
-                                                        <h3 className="text-xl font-bold text-gray-900">{plan.name}</h3>
-                                                        <p className="text-sm text-gray-500 mt-1">{plan.description}</p>
+                                                    <div className="flex items-start justify-between mb-3">
+                                                        <div>
+                                                            <h3 className="text-base font-semibold text-gray-900">{plan.name}</h3>
+                                                            <p className="text-xs text-gray-500 mt-0.5">{plan.description}</p>
+                                                        </div>
+                                                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${selectedPlan === plan.id
+                                                            ? 'border-blue-600 bg-blue-600'
+                                                            : 'border-gray-300'
+                                                            }`}>
+                                                            {selectedPlan === plan.id && (
+                                                                <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                                                </svg>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    <div className="text-center mb-6">
-                                                        <span className="text-4xl font-bold text-gray-900">
-                                                            {plan.payAsYouGo
-                                                                ? 'Pay as you go'
-                                                                : plan.monthlyPrice === 0
-                                                                    ? 'FREE'
-                                                                    : `$${plan.monthlyPrice}`}
-                                                        </span>
-                                                        <span className="text-gray-500">
-                                                            {!plan.payAsYouGo && plan.monthlyPrice > 0 ? '/month' : ''}
-                                                        </span>
+                                                    <div className="mb-3">
+                                                        <div className="text-2xl font-bold text-gray-900">
+                                                            {plan.payAsYouGo ? 'Pay as you go' : plan.monthlyPrice === 0 ? 'FREE' : `$${plan.monthlyPrice}`}
+                                                        </div>
+                                                        {!plan.payAsYouGo && plan.monthlyPrice > 0 && (
+                                                            <p className="text-xs text-gray-500 mt-0.5">per month</p>
+                                                        )}
                                                     </div>
-                                                    <ul className="space-y-3">
+                                                    <div className="space-y-2">
                                                         {plan.features.map((feature) => (
-                                                            <li key={feature.id} className="flex items-start text-sm">
-                                                                <IoCheckmark className="w-5 h-5 text-green-500 mr-2 flex-shrink-0" />
-                                                                <div className="text-gray-700 flex-1">
-                                                                    <div>{feature.name}</div>
+                                                            <div key={feature.id} className="flex items-start gap-2">
+                                                                <IoCheckmark className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                                                                <div className="flex-1">
+                                                                    <p className="text-sm text-gray-900">{feature.name}</p>
                                                                     {plan.payAsYouGo && feature.price > 0 && (
-                                                                        <div className="text-xs text-gray-500 mt-0.5">
+                                                                        <p className="text-xs text-gray-500">
                                                                             ${feature.price} per {feature.unit}
-                                                                        </div>
+                                                                        </p>
                                                                     )}
                                                                 </div>
-                                                            </li>
+                                                            </div>
                                                         ))}
-                                                    </ul>
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
@@ -467,19 +499,19 @@ export default function CreateAWorkspacePage() {
                         )}
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center justify-between bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                        <div className="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4">
                             <button
                                 type="button"
                                 onClick={currentStep === 1 ? () => router.back() : goToPreviousStep}
-                                className="px-6 py-2.5 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-medium"
+                                className="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors text-sm font-medium"
                             >
                                 {currentStep === 1 ? 'Cancel' : 'Back'}
                             </button>
-                            <div className="flex gap-2">
+                            <div className="flex gap-1.5">
                                 {steps.map((step) => (
                                     <div
                                         key={step.number}
-                                        className={`h-2 rounded-full transition-all ${currentStep >= step.number ? 'w-8 bg-blue-600' : 'w-2 bg-gray-300'
+                                        className={`h-1.5 rounded-full transition-all ${currentStep >= step.number ? 'w-6 bg-blue-600' : 'w-1.5 bg-gray-300'
                                             }`}
                                     />
                                 ))}
@@ -487,7 +519,7 @@ export default function CreateAWorkspacePage() {
                             <button
                                 type="submit"
                                 disabled={(currentStep === 2 && !selectedPlan) || uploadingLogo}
-                                className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all font-medium shadow-lg shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {uploadingLogo ? (
                                     <span className="flex items-center gap-2">
