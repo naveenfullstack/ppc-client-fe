@@ -64,11 +64,6 @@ export default function Media() {
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
                                             </svg>
                                         </button>
-                                        <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-                                            <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                                            </svg>
-                                        </button>
                                         <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-2">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -79,8 +74,67 @@ export default function Media() {
                                 </div>
                             </div>
 
+                            {/* Storage Metrics */}
+                            <div className="px-6 pt-6 pb-4">
+                                <div className="grid grid-cols-4 gap-4">
+                                    <div className="bg-white rounded-lg border border-gray-200 p-4">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                                                <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path d="M3 12v3c0 1.657 3.134 3 7 3s7-1.343 7-3v-3c0 1.657-3.134 3-7 3s-7-1.343-7-3z" />
+                                                    <path d="M3 7v3c0 1.657 3.134 3 7 3s7-1.343 7-3V7c0 1.657-3.134 3-7 3S3 8.657 3 7z" />
+                                                    <path d="M17 5c0 1.657-3.134 3-7 3S3 6.657 3 5s3.134-3 7-3 7 1.343 7 3z" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mb-1">Total Storage</p>
+                                        <p className="text-2xl font-bold text-gray-900">250 GB</p>
+                                        <p className="text-xs text-gray-500 mt-1">of 500 GB</p>
+                                    </div>
+
+                                    <div className="bg-white rounded-lg border border-gray-200 p-4">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
+                                                <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mb-1">Images</p>
+                                        <p className="text-2xl font-bold text-gray-900">45.8 GB</p>
+                                        <p className="text-xs text-green-600 mt-1">+2.3 GB this month</p>
+                                    </div>
+
+                                    <div className="bg-white rounded-lg border border-gray-200 p-4">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div className="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center">
+                                                <svg className="w-5 h-5 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mb-1">Videos</p>
+                                        <p className="text-2xl font-bold text-gray-900">128 GB</p>
+                                        <p className="text-xs text-purple-600 mt-1">+15.2 GB this month</p>
+                                    </div>
+
+                                    <div className="bg-white rounded-lg border border-gray-200 p-4">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div className="w-10 h-10 bg-orange-50 rounded-lg flex items-center justify-center">
+                                                <svg className="w-5 h-5 text-orange-600" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs text-gray-500 mb-1">Documents</p>
+                                        <p className="text-2xl font-bold text-gray-900">76.2 GB</p>
+                                        <p className="text-xs text-orange-600 mt-1">+5.1 GB this month</p>
+                                    </div>
+                                </div>
+                            </div>
+
                             {/* Files List */}
-                            <div className="flex-1 overflow-y-auto p-6">
+                            <div className="flex-1 overflow-y-auto px-6 pb-6">
                                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                                     {files.map((file, index) => (
                                         <div
