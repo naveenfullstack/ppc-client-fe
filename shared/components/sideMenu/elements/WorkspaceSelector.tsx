@@ -51,9 +51,9 @@ export default function WorkspaceSelector({
                 <div className="flex items-center justify-between w-full">
                     <div>
                         <p className="text-xs text-gray-700">Workspace</p>
-                        <p className="text-sm font-bold">{currentWorkspace.name}</p>
+                        <p className="text-sm text-black font-bold">{currentWorkspace.name}</p>
                     </div>
-                    <FaAngleDown className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : 'rotate-0'}`} />
+                    <FaAngleDown className={`transition-transform duration-200 text-gray-700 ${isOpen ? 'rotate-180' : 'rotate-0'}`} />
                 </div>
             </div>
 

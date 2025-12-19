@@ -1,36 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS, WorkspaceGetResponse } from '@/api';
-import { getUser, getAuthToken } from '@/shared/utils/auth';
+import { getAuthToken } from '@/shared/utils/auth';
 
 export const useWorkspaces = () => {
   return useQuery<WorkspaceGetResponse>({
     queryKey: ['workspaces'],
     queryFn: async () => {
-      const user = getUser();
-      
-      console.log('User data:', user);
-      
-      if (!user) {
-        throw new Error('No user found');
+      const token = getAuthToken();
+
+      if (!token) {
+        throw new Error('No authentication token found');
       }
 
-      // Get workspaceIds from user object - check both workspaces and workspaceIds properties
-      const workspaceIds = (user as any).workspaces || user.workspaceIds || [];
-      
-      console.log('Workspace IDs:', workspaceIds);
+      console.log('Fetching workspaces from:', API_ENDPOINTS.WORKSPACE);
 
-      if (workspaceIds.length === 0) {
-        throw new Error('No workspace IDs found in user data');
-      }
-
-      console.log('Fetching workspaces from:', API_ENDPOINTS.WORKSPACE_GET);
-      console.log('Request body:', { workspaceId: workspaceIds });
-
-      const response = await apiClient.post(API_ENDPOINTS.WORKSPACE_GET, {
-        workspaceId: workspaceIds
-      }, {
+      const response = await apiClient.get(API_ENDPOINTS.WORKSPACE, {
         headers: {
-          'Authorization': `Bearer ${getAuthToken() || ''}`
+          'Authorization': `Bearer ${token}`
         }
       });
 

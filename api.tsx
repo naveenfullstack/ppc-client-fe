@@ -37,6 +37,7 @@ export const API_ENDPOINTS = {
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
+  WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${id}`,
   USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
   USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
 };

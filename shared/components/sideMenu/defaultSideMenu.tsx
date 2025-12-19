@@ -19,9 +19,11 @@ export default function DefaultSideMenu() {
     const IconSize = "text-lg";
     const { data, isLoading, error } = useWorkspaces();
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+    const [mounted, setMounted] = useState(false);
 
     // Load selected workspace from cookie on mount
     useEffect(() => {
+        setMounted(true);
         const saved = Cookies.get('pepcut_selected_workspace');
         if (saved) {
             try {
@@ -69,10 +71,6 @@ export default function DefaultSideMenu() {
         }
     }, [data, selectedWorkspaceId]);
 
-    console.log('Workspaces data:', data);
-    console.log('Loading:', isLoading);
-    console.log('Error:', error);
-
     // Get current workspace - either selected or first one
     const currentWorkspace = data?.workspaces?.find(w => w.workspaceId === selectedWorkspaceId)
         || data?.workspaces?.[0];
@@ -104,11 +102,11 @@ export default function DefaultSideMenu() {
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
                 <div className="flex items-center gap-4">
-                    <img src="/images/logo/logo.svg" alt="dashboard-logo" />
+                    <img src="/images/logo/logo.svg" alt="dashboard-logo" className="max-w-28"/>
                     <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
                 </div>
 
-                {isLoading ? (
+                {!mounted || isLoading ? (
                     <div className="flex gap-3 w-full border p-2 rounded border-black/15">
                         <div className="bg-gray-200 w-9 h-9 rounded flex-shrink-0 animate-pulse"></div>
                         <div className="flex-1 space-y-2">

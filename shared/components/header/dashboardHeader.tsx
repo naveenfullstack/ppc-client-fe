@@ -67,7 +67,7 @@ export default function DefaultHeader() {
   }, [isMenuOpen, isMobileMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white relative z-50">
 
       <div
         ref={mobileMenuRef}
@@ -135,7 +135,7 @@ export default function DefaultHeader() {
 
           {/* Top Menu Expand */}
           {isMenuOpen && (
-            <div onMouseLeave={handleMouseLeave} className="absolute min-w-[250px] top-14 right-0 z-[5]">
+            <div className="absolute min-w-[250px] top-14 right-0 z-50">
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
                 <div className="flex gap-2 px-4">
                   <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()} alt="profile-img" />
@@ -155,18 +155,7 @@ export default function DefaultHeader() {
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
-                      <div className="flex items-center gap-2 hover:cursor-pointer">
-                        <IoSettingsOutline className="text-lg" />
-                        <p className="text-sm">Settings</p>
-                      </div>
-                    </Link>
-                  </div>
-                </div>
-                <hr className="text-black/15" />
-                <div className="px-4 text-gray-700 space-y-4">
-                  <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/workspace-settings">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <IoSettingsOutline className="text-lg" />
                         <p className="text-sm">Workspace Settings</p>
