@@ -11,25 +11,7 @@ import Toast from "@/shared/components/Toast";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
 import { IoCloudUploadOutline, IoImageOutline, IoAlertCircle, IoCheckmark } from "react-icons/io5";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
-
-interface Feature {
-    id: string;
-    name: string;
-    unit: string;
-    price: number;
-    slug: string;
-}
-
-interface PricingPlan {
-    id: string;
-    name: string;
-    description: string;
-    features: Feature[];
-    monthlyPrice: number;
-    annualPrice: number;
-    payAsYouGo: boolean;
-    popular?: boolean;
-}
+import { useBilling, PricingPlan } from "@/shared/hooks/useBilling";
 
 export default function CreateAWorkspacePage() {
     const router = useRouter();
@@ -39,8 +21,7 @@ export default function CreateAWorkspacePage() {
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState("");
     const [isDragging, setIsDragging] = useState(false);
-    const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>([]);
-    const [loadingPlans, setLoadingPlans] = useState(true);
+    const { data: billingData, isLoading: loadingPlans, error: billingError, refetch: refetchBilling } = useBilling();
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [assetId, setAssetId] = useState("");
@@ -58,59 +39,29 @@ export default function CreateAWorkspacePage() {
         { id: 1, branchName: "", location: "", country: "", googleMapsUrl: "", noPhysicalLocation: false }
     ]);
 
+    // Get pricing plans from React Query cache
+    const pricingPlans = billingData?.billing?.plans || [];
+
     useEffect(() => {
         // Check if user is authenticated
         if (!isAuthenticated()) {
             router.push("/auth");
         } else {
             setChecking(false);
-            fetchPricingPlans();
         }
     }, [router]);
 
-    const fetchPricingPlans = async () => {
-        try {
-            setLoadingPlans(true);
-            const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
-            console.log("Fetching pricing plans for billing ID:", billingId);
-            const response = await apiClient.get(API_ENDPOINTS.BILLING_BY_ID(billingId));
-
-            console.log("Billing API response:", response.data);
-
-            // Handle both response structures: direct plans or nested in billing
-            const plansData = response.data?.billing?.plans || response.data?.plans;
-
-            if (plansData && plansData.length > 0) {
-                const plans = plansData.map((plan: any) => ({
-                    id: plan.id,
-                    name: plan.name,
-                    description: plan.description,
-                    features: plan.features,
-                    monthlyPrice: plan.monthlyPrice,
-                    annualPrice: plan.annualPrice,
-                    payAsYouGo: plan.payAsYouGo || false,
-                    popular: plan.payAsYouGo
-                }));
-                console.log("Mapped plans:", plans);
-                setPricingPlans(plans);
-                // Set the pay-as-you-go plan as selected by default, otherwise select first plan
-                const payAsYouGoPlan = plans.find((p: PricingPlan) => p.payAsYouGo);
-                if (payAsYouGoPlan) {
-                    setSelectedPlan(payAsYouGoPlan.id);
-                    console.log("Selected pay-as-you-go plan:", payAsYouGoPlan.id);
-                } else if (plans.length > 0) {
-                    setSelectedPlan(plans[0].id);
-                    console.log("Selected first plan:", plans[0].id);
-                }
+    // Auto-select pay-as-you-go plan or first plan when plans are loaded
+    useEffect(() => {
+        if (pricingPlans.length > 0 && !selectedPlan) {
+            const payAsYouGoPlan = pricingPlans.find((p: PricingPlan) => p.payAsYouGo);
+            if (payAsYouGoPlan) {
+                setSelectedPlan(payAsYouGoPlan.id);
             } else {
-                console.warn("No plans found in response");
+                setSelectedPlan(pricingPlans[0].id);
             }
-        } catch (error) {
-            console.error("Failed to fetch pricing plans:", error);
-        } finally {
-            setLoadingPlans(false);
         }
-    };
+    }, [pricingPlans, selectedPlan]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
@@ -427,7 +378,7 @@ export default function CreateAWorkspacePage() {
                                             <p className="text-sm text-gray-500">No pricing plans available at the moment.</p>
                                             <button
                                                 type="button"
-                                                onClick={fetchPricingPlans}
+                                                onClick={() => refetchBilling()}
                                                 className="mt-4 text-sm text-blue-600 hover:text-blue-700 font-medium"
                                             >
                                                 Try Again
@@ -519,7 +470,7 @@ export default function CreateAWorkspacePage() {
                             <button
                                 type="submit"
                                 disabled={(currentStep === 2 && !selectedPlan) || uploadingLogo}
-                                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {uploadingLogo ? (
                                     <span className="flex items-center gap-2">

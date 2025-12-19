@@ -108,6 +108,15 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface SuperAdmin {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  profileImage?: string;
+  createdAt: string;
+}
+
 export interface Workspace {
   workspaceId: string;
   companyName: string;
@@ -116,7 +125,7 @@ export interface Workspace {
   billingID: string;
   billingDate: string;
   planID: string;
-  superAdmins: string[];
+  superAdmins: SuperAdmin[];
   createdAt: string;
   updatedAt: string;
 }
