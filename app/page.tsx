@@ -47,10 +47,11 @@ export default function Home() {
         {/* Logo */}
         <div className={`flex items-center justify-center mb-6 transition-all duration-1000 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'}`}>
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-[#8b5cf6] to-[#c084fc] rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg">
-              P
-            </div>
-            <span className="text-2xl font-bold text-gray-800">Pepcut</span>
+            <img 
+              src="/images/logo/logo.svg" 
+              alt="Pepcut Logo" 
+              className="h-10 w-auto"
+            />
           </div>
         </div>
 

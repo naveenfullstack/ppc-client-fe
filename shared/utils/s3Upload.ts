@@ -4,12 +4,13 @@ import { getUser } from "./auth";
 export interface S3UploadOptions {
     onProgress?: (progress: number) => void;
     onError?: (error: Error) => void;
-    onSuccess?: (assetId: string) => void;
+    onSuccess?: (assetId: string, s3Url: string) => void;
 }
 
 export interface S3UploadResult {
     success: boolean;
     assetId?: string;
+    s3Url?: string;
     error?: string;
 }
 
@@ -130,13 +131,20 @@ export async function uploadToS3(
 
         // Extract assetId from fileName (format: assets/{assetId}.{extension})
         const extractedAssetId = fileName.split('/')[1].split('.')[0];
-        console.log('Upload successful, assetId:', extractedAssetId);
 
-        options?.onSuccess?.(extractedAssetId);
+        // Generate S3 URL
+        const region = process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1';
+        const s3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
+
+        console.log('Upload successful, assetId:', extractedAssetId);
+        console.log('S3 URL:', s3Url);
+
+        options?.onSuccess?.(extractedAssetId, s3Url);
 
         return {
             success: true,
-            assetId: extractedAssetId
+            assetId: extractedAssetId,
+            s3Url: s3Url
         };
     } catch (error: any) {
         console.error("Error uploading file to S3:", error);

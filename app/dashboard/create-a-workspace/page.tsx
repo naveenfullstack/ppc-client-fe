@@ -25,6 +25,7 @@ export default function CreateAWorkspacePage() {
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [assetId, setAssetId] = useState("");
+    const [s3Url, setS3Url] = useState("");
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
     const [formData, setFormData] = useState({
         companyName: ""
@@ -146,13 +147,15 @@ export default function CreateAWorkspacePage() {
                             console.error("Upload error:", error);
                             setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
                         },
-                        onSuccess: (uploadedAssetId) => {
+                        onSuccess: (uploadedAssetId, uploadedS3Url) => {
                             console.log("Logo uploaded successfully, assetId:", uploadedAssetId);
+                            console.log("S3 URL:", uploadedS3Url);
                         }
                     });
 
-                    if (result.success && result.assetId) {
+                    if (result.success && result.assetId && result.s3Url) {
                         setAssetId(result.assetId);
+                        setS3Url(result.s3Url);
                     } else {
                         setToast({ message: `Failed to upload logo: ${result.error}`, type: 'error' });
                         setUploadingLogo(false);
@@ -177,6 +180,7 @@ export default function CreateAWorkspacePage() {
                 const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
                 const workspaceData = {
                     assetId: assetId,
+                    s3Url: s3Url,
                     companyName: formData.companyName,
                     billingID: billingId,
                     planID: selectedPlan

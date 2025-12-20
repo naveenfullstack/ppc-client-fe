@@ -100,6 +100,7 @@ export interface User {
   workspaces?: string[]; // Array of workspace IDs from backend
   authProvider?: string; // 'google' or 'local'
   isGoogleAuth?: boolean;
+  s3Url?: string; // Direct S3 URL for profile picture
 }
 
 export interface AuthResponse {
@@ -118,6 +119,7 @@ export interface SuperAdmin {
 }
 
 export interface Workspace {
+  s3Url: string | undefined;
   workspaceId: string;
   companyName: string;
   assetId: string;

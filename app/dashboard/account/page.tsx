@@ -169,15 +169,16 @@ export default function Account() {
                     console.error("Upload error:", error);
                     setToast({ message: `Failed to upload image: ${error.message}`, type: 'error' });
                 },
-                onSuccess: (uploadedAssetId) => {
+                onSuccess: (uploadedAssetId, uploadedS3Url) => {
                     console.log("Image uploaded successfully, assetId:", uploadedAssetId);
+                    console.log("S3 URL:", uploadedS3Url);
                 }
             });
 
-            if (result.success && result.assetId) {
-                // Update user profile with new assetId
+            if (result.success && result.assetId && result.s3Url) {
+                // Update user profile with new assetId and s3Url
                 const response = await apiClient.put(API_ENDPOINTS.USER_DATA_UPDATE,
-                    { assetId: result.assetId },
+                    { assetId: result.assetId, s3Url: result.s3Url },
                     {
                         headers: {
                             'Authorization': `Bearer ${getAuthToken() || ''}`
@@ -205,10 +206,10 @@ export default function Account() {
         }
     };
 
-    // Get profile image URL with priority: preview > assetUrl > profileImage > fallback
+    // Get profile image URL with priority: preview > s3Url > profileImage > fallback
     const getProfileImageUrl = () => {
         if (imagePreview) return imagePreview;
-        if (userData?.assetUrl) return userData.assetUrl;
+        if (userData?.s3Url) return userData.s3Url;
         if (userData?.profileImage) return userData.profileImage;
         return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${userData?.firstName || ''} ${userData?.lastName || ''}`)}&background=182E91&color=fff&size=128`;
     };
@@ -274,9 +275,9 @@ export default function Account() {
                                         .map((workspace: any) => (
                                             <div key={workspace.workspaceId} className="flex items-center gap-2 text-sm text-gray-900">
                                                 <div className="w-6 h-6 rounded bg-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                                                    {workspace.assetUrl ? (
+                                                    {workspace.s3Url ? (
                                                         <img
-                                                            src={workspace.assetUrl}
+                                                            src={workspace.s3Url}
                                                             alt={workspace.companyName}
                                                             className="w-full h-full object-cover"
                                                         />
@@ -636,9 +637,9 @@ export default function Account() {
                                                         <div key={workspace.workspaceId} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                                                             <div className="flex items-center gap-3">
                                                                 <div className="w-10 h-10 rounded bg-gray-200 flex items-center justify-center overflow-hidden">
-                                                                    {workspace.assetUrl ? (
+                                                                    {workspace.s3Url ? (
                                                                         <img
-                                                                            src={workspace.assetUrl}
+                                                                            src={workspace.s3Url}
                                                                             alt={workspace.companyName}
                                                                             className="w-full h-full object-cover"
                                                                         />

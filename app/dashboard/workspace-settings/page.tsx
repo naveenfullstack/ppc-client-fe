@@ -12,6 +12,7 @@ import { apiClient, API_ENDPOINTS } from "@/api";
 import { getAuthToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import WorkspaceSettingsSkeleton from "@/shared/components/skeletons/WorkspaceSettingsSkeleton";
 
 export default function WorkspaceSettings() {
     const router = useRouter();
@@ -55,7 +56,7 @@ export default function WorkspaceSettings() {
     const deleteOldImageFromS3 = async (assetId: string) => {
         try {
             const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
-            const fileExtension = selectedWorkspace.assetUrl?.split('.').pop()?.split('?')[0] || 'png';
+            const fileExtension = selectedWorkspace.s3Url?.split('.').pop()?.split('?')[0] || 'png';
             const fileName = `assets/${assetId}.${fileExtension}`;
 
             const s3Client = new S3Client({
@@ -104,12 +105,12 @@ export default function WorkspaceSettings() {
             // Upload new image
             const result = await uploadToS3(file, {
                 onProgress: (progress) => setUploadProgress(progress),
-                onSuccess: async (assetId) => {
-                    // Update workspace with new assetId
+                onSuccess: async (assetId, s3Url) => {
+                    // Update workspace with new assetId and s3Url
                     const token = getAuthToken();
                     const response = await apiClient.put(
                         API_ENDPOINTS.WORKSPACE_UPDATE(selectedWorkspace.workspaceId),
-                        { assetId },
+                        { assetId, s3Url },
                         {
                             headers: {
                                 'Authorization': `Bearer ${token}`
@@ -124,7 +125,7 @@ export default function WorkspaceSettings() {
                         Cookies.set('pepcut_selected_workspace', JSON.stringify({
                             workspaceId: response.data.workspace.workspaceId,
                             companyName: response.data.workspace.companyName,
-                            assetUrl: response.data.workspace.assetUrl,
+                            s3Url: response.data.workspace.s3Url,
                             billingID: response.data.workspace.billingID,
                             planID: response.data.workspace.planID
                         }), {
@@ -181,7 +182,7 @@ export default function WorkspaceSettings() {
                 Cookies.set('pepcut_selected_workspace', JSON.stringify({
                     workspaceId: response.data.workspace.workspaceId,
                     companyName: response.data.workspace.companyName,
-                    assetUrl: response.data.workspace.assetUrl,
+                    s3Url: response.data.workspace.s3Url,
                     billingID: response.data.workspace.billingID,
                     planID: response.data.workspace.planID
                 }), {
@@ -209,9 +210,7 @@ export default function WorkspaceSettings() {
                     <div className="w-full flex flex-col h-screen">
                         <DefaultHeader />
                         <div className="flex-1 overflow-y-auto p-6">
-                            <div className="max-w-4xl">
-                                <p className="text-gray-500">Loading workspace...</p>
-                            </div>
+                            <WorkspaceSettingsSkeleton />
                         </div>
                     </div>
                 </div>
@@ -241,7 +240,7 @@ export default function WorkspaceSettings() {
                                 <div className="flex items-start gap-6">
                                     <div className="relative">
                                         <img
-                                            src={selectedWorkspace.assetUrl || '/images/logo/logo.svg'}
+                                            src={selectedWorkspace.s3Url || '/images/logo/logo.svg'}
                                             alt={selectedWorkspace.companyName}
                                             className="w-20 h-20 rounded-lg object-cover border border-gray-200"
                                         />
@@ -371,8 +370,11 @@ export default function WorkspaceSettings() {
                                 </h2>
                                 <div className="space-y-3">
                                     {selectedWorkspace.superAdmins?.map((admin: any, index: number) => {
-                                        // Always use letter-based avatar
+                                        // Use s3Url if available, otherwise fall back to UI Avatars
                                         const getAdminImageUrl = () => {
+                                            if (admin.s3Url) {
+                                                return admin.s3Url;
+                                            }
                                             return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${admin.firstName || ''} ${admin.lastName || ''}`)}&background=182E91&color=fff&size=128`;
                                         };
 

@@ -27,9 +27,9 @@ export default function DefaultHeader() {
     setUser(userData);
   }, []);
 
-  // Get profile image URL with priority: assetUrl > profileImage > fallback
+  // Get profile image URL with priority: s3Url > profileImage > fallback
   const getProfileImageUrl = () => {
-    if (user?.assetUrl) return user.assetUrl;
+    if (user?.s3Url) return user.s3Url;
     if (user?.profileImage) return user.profileImage;
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`)}&background=182E91&color=fff&size=128`;
   };
@@ -91,7 +91,7 @@ export default function DefaultHeader() {
             }}
           >
             <img
-              src={workspace.assetUrl}
+              src={workspace.s3Url}
               alt={workspace.companyName}
               className="w-full h-full rounded object-cover"
             />

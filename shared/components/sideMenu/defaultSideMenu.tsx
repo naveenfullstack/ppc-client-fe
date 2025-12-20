@@ -59,7 +59,7 @@ export default function DefaultSideMenu() {
             Cookies.set('pepcut_selected_workspace', JSON.stringify({
                 workspaceId: defaultWorkspace.workspaceId,
                 companyName: defaultWorkspace.companyName,
-                assetUrl: defaultWorkspace.assetUrl,
+                s3Url: defaultWorkspace.s3Url,
                 billingID: defaultWorkspace.billingID,
                 planID: defaultWorkspace.planID
             }), {
@@ -86,7 +86,7 @@ export default function DefaultSideMenu() {
             Cookies.set('pepcut_selected_workspace', JSON.stringify({
                 workspaceId: workspaceData.workspaceId,
                 companyName: workspaceData.companyName,
-                assetUrl: workspaceData.assetUrl,
+                s3Url: workspaceData.s3Url,
                 billingID: workspaceData.billingID,
                 planID: workspaceData.planID
             }), {
@@ -102,7 +102,7 @@ export default function DefaultSideMenu() {
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
                 <div className="flex items-center gap-4">
-                    <img src="/images/logo/logo.svg" alt="dashboard-logo" className="max-w-28"/>
+                    <img src="/images/logo/logo.svg" alt="dashboard-logo" className="max-w-28" />
                     <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
                 </div>
 
@@ -127,7 +127,7 @@ export default function DefaultSideMenu() {
                                 const formatted = currentWorkspace.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
                                 return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
                             })(),
-                            logoUrl: currentWorkspace.assetUrl
+                            logoUrl: currentWorkspace.s3Url
                         }}
                         workspaces={otherWorkspaces.map(w => ({
                             id: w.workspaceId,
@@ -135,7 +135,7 @@ export default function DefaultSideMenu() {
                                 const formatted = w.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
                                 return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
                             })(),
-                            logoUrl: w.assetUrl
+                            logoUrl: w.s3Url
                         }))}
                         onWorkspaceChange={handleWorkspaceChange}
                         onAddNew={() => router.push("/dashboard/create-a-workspace")}

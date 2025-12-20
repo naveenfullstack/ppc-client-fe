@@ -37,16 +37,16 @@ export default function Media() {
 
     return (
         <ProtectedRoute>
-            <div className="flex min-h-screen bg-white text-black overflow-hidden">
+            <div className="flex h-screen bg-white text-black overflow-hidden">
                 <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
-                <div className="w-full flex flex-col">
+                <div className="w-full flex flex-col h-screen">
                     <DefaultHeader />
 
-                    <div className="flex-1 bg-gray-50 flex relative">
+                    <div className="flex-1 bg-gray-50 flex relative overflow-hidden">
                         {/* Main Content */}
-                        <div className={`flex-1 flex flex-col transition-all duration-300 ${selectedItem ? 'mr-80' : ''}`}>
+                        <div className={`flex-1 flex flex-col transition-all duration-300 overflow-y-auto ${selectedItem ? 'mr-80' : ''}`}>
                             {/* Header Section */}
-                            <div className="bg-white border-b border-gray-200 px-6 py-4">
+                            <div className="bg-white border-b border-gray-200 px-6 py-4 sticky top-0 z-10">
                                 <div className="flex items-center justify-between">
                                     <div className="relative flex-1 max-w-2xl">
                                         <input
@@ -134,7 +134,7 @@ export default function Media() {
                             </div>
 
                             {/* Files List */}
-                            <div className="flex-1 overflow-y-auto px-6 pb-6">
+                            <div className="px-6 pb-6">
                                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                                     {files.map((file, index) => (
                                         <div
