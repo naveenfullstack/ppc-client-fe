@@ -9,17 +9,13 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { logout, getUser } from "@/shared/utils/auth";
 import { User } from "@/api";
-import { RiMenu2Fill, RiMenuUnfold4Line } from "react-icons/ri";
-import { IoMdAdd } from "react-icons/io";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 
 export default function DefaultHeader() {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
   const { data } = useWorkspaces();
 
   useEffect(() => {
@@ -52,69 +48,22 @@ export default function DefaultHeader() {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
-      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
-        setIsMobileMenuOpen(false);
-      }
     };
 
-    if (isMenuOpen || isMobileMenuOpen) {
+    if (isMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isMenuOpen, isMobileMenuOpen]);
+  }, [isMenuOpen]);
 
   return (
     <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white relative z-50">
 
-      <div
-        ref={mobileMenuRef}
-        className={`z-50 text-gray-700 px-2 space-y-4 min-[769px]:hidden absolute top-0 bg-white border-r border-black/15 h-screen w-full max-w-[80px] py-4 transition-all duration-300 ease-in-out ${isMobileMenuOpen ? 'left-0' : 'left-[-150px]'
-          }`}
-      >
-        <div className="w-full flex justify-center">
-          <RiMenuUnfold4Line
-            className="text-2xl hover:cursor-pointer"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-        </div>
-
-        {data?.workspaces?.map((workspace) => (
-          <div
-            key={workspace.workspaceId}
-            className="relative w-full h-[60px] rounded bg-gray-300/50 hover:cursor-pointer hover:opacity-80 transition-opacity"
-            onClick={() => {
-              // Handle workspace selection if needed
-              setIsMobileMenuOpen(false);
-            }}
-          >
-            <img
-              src={workspace.s3Url}
-              alt={workspace.companyName}
-              className="w-full h-full rounded object-cover"
-            />
-          </div>
-        ))}
-
-        <div
-          className="flex w-full justify-center items-center h-[60px] hover:cursor-pointer hover:bg-gray-100 rounded transition-colors"
-          onClick={() => {
-            router.push("/dashboard/create-a-workspace");
-            setIsMobileMenuOpen(false);
-          }}
-        >
-          <IoMdAdd className="text-2xl" />
-        </div>
-      </div>
-
       <div className="flex items-center gap-4 min-[769px]:hidden">
-        <RiMenu2Fill
-          className="text-2xl text-gray-400 hover:cursor-pointer"
-          onClick={() => setIsMobileMenuOpen(true)}
-        />
-        <img src="/images/logo/logo.svg" alt="dashboard-logo" />
+        <img className="h-8" src="/images/logo/logo.svg" alt="dashboard-logo" />
       </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
@@ -172,7 +121,7 @@ export default function DefaultHeader() {
                   </div>
 
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/billing">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <LuDollarSign className="text-lg" />
                         <p className="text-sm">Billing</p>

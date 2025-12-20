@@ -195,7 +195,7 @@ export default function CreateAWorkspacePage() {
                 });
 
                 console.log("Workspace created successfully:", response.data);
-                
+
                 // Update local user data with new workspace
                 const currentUser = getUser();
                 if (currentUser && response.data.workspace?.workspaceId) {
@@ -205,7 +205,7 @@ export default function CreateAWorkspacePage() {
                     };
                     setUser(updatedUser);
                 }
-                
+
                 setToast({ message: 'Workspace created successfully!', type: 'success' });
                 setTimeout(() => {
                     router.push("/dashboard");

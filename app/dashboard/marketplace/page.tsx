@@ -1,21 +1,12 @@
 "use client"
 
-import DefaultHeader from "@/shared/components/header/dashboardHeader";
-import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
-import ProtectedRoute from "@/shared/components/ProtectedRoute";
+import DashboardLayout from "@/shared/layouts/DashboardLayout";
 
 export default function Marketplace() {
     return (
-        <ProtectedRoute>
-            <div className="flex min-h-screen bg-gray-50 text-black">
-            <div className="min-[769px]:flex hidden w-full max-w-[250px]"><DefaultSideMenu /></div>
-            <div className="w-full">
-                <DefaultHeader />
-
-                <div className="max-[769px]:p-4 p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-64px)]">
-
-                    {/* Hero Search Section */}
-                    <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-gray-200 p-8">
+        <DashboardLayout className="max-[769px]:p-4 p-6 space-y-6">
+            {/* Hero Search Section */}
+            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-gray-200 p-8">
                         <div className="max-w-3xl mx-auto text-center space-y-4">
                             <div className="inline-flex items-center px-3 py-1 bg-white rounded-full border border-gray-200">
                                 <span className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></span>
@@ -156,9 +147,6 @@ export default function Marketplace() {
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-            </div>
-        </ProtectedRoute>
+        </DashboardLayout>
     );
 }

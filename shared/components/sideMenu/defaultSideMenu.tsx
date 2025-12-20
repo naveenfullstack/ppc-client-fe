@@ -125,7 +125,7 @@ export default function DefaultSideMenu() {
                             id: currentWorkspace.workspaceId,
                             name: (() => {
                                 const formatted = currentWorkspace.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
-                                return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
+                                return formatted.length > 12 ? formatted.substring(0, 12) + '..' : formatted;
                             })(),
                             logoUrl: currentWorkspace.s3Url
                         }}
@@ -133,7 +133,7 @@ export default function DefaultSideMenu() {
                             id: w.workspaceId,
                             name: (() => {
                                 const formatted = w.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
-                                return formatted.length > 16 ? formatted.substring(0, 16) + '..' : formatted;
+                                return formatted.length > 12 ? formatted.substring(0, 12) + '..' : formatted;
                             })(),
                             logoUrl: w.s3Url
                         }))}
