@@ -112,7 +112,7 @@ export default function DefaultHeader() {
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/my-team">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <FiUsers className="text-lg" />
                         <p className="text-sm">Team</p>
@@ -132,7 +132,7 @@ export default function DefaultHeader() {
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/support">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <FaRegQuestionCircle className="text-lg" />
                         <p className="text-sm">Support</p>
@@ -140,7 +140,7 @@ export default function DefaultHeader() {
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/api">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <IoCodeSharp className="text-lg" />
                         <p className="text-sm">API</p>

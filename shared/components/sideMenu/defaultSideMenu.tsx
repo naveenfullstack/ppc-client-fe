@@ -119,7 +119,7 @@ export default function DefaultSideMenu() {
                         <p className="text-xs text-red-600">Failed to load workspaces</p>
                         <p className="text-xs text-red-500">{error instanceof Error ? error.message : 'Unknown error'}</p>
                     </div>
-                ) : currentWorkspace ? (
+                ) : currentWorkspace && data?.workspaces && data.workspaces.length > 1 ? (
                     <WorkspaceSelector
                         currentWorkspace={{
                             id: currentWorkspace.workspaceId,
@@ -140,14 +140,14 @@ export default function DefaultSideMenu() {
                         onWorkspaceChange={handleWorkspaceChange}
                         onAddNew={() => router.push("/dashboard/create-a-workspace")}
                     />
-                ) : (
+                ) : !currentWorkspace ? (
                     <button
                         onClick={() => router.push("/dashboard/create-a-workspace")}
                         className="w-full border p-2 rounded border-black/15 hover:bg-gray-50 transition-colors text-sm"
                     >
                         Create Workspace
                     </button>
-                )}
+                ) : null}
 
                 <div className="text-gray-700 space-y-1">
                     {/* Dashboard - No dropdown */}
@@ -178,7 +178,7 @@ export default function DefaultSideMenu() {
                         icon={<LuHammer className={IconSize} />}
                         label="Build Hub"
                         subItems={[
-                            { id: "1", label: "Web Builder", href: "/reporting/analytics" },
+                            { id: "1", label: "Web Builder", href: "/dashboard/build-hub/web-builder" },
                         ]}
                     />
                 </div>

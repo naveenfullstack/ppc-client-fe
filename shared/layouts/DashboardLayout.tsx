@@ -11,7 +11,7 @@ export default function DashboardLayout({ children, className = "" }: DashboardL
     return (
         <ProtectedRoute>
             <div className="flex min-h-screen bg-white">
-                <div className="min-[769px]:flex hidden w-full max-w-[250px]">
+                <div className="min-[900px]:flex max-[900px]:hidden w-full max-w-[250px]">
                     <DefaultSideMenu />
                 </div>
                 <div className="w-full flex flex-col h-screen">

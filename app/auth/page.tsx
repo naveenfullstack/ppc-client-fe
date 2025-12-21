@@ -491,6 +491,9 @@ export default function LoginPage() {
         <div className="w-full flex justify-center items-center py-12 px-6">
           <div className="w-full max-w-md space-y-8">
             <div className="space-y-2">
+              <div className="flex justify-center mb-4">
+                <img src="../favicon.ico" alt="Pepcut Logo" className="h-12 w-auto" />
+              </div>
               <p className="text-center font-bold text-2xl text-gray-900">{login ? "Login Pepcut" : "Sign Up Pepcut"}</p>
               <p className="text-center text-sm text-gray-600">
                 Pepcut gives you all the business tools that your brand needs to shine
