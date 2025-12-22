@@ -5,38 +5,12 @@ import { useRouter, useParams } from "next/navigation";
 import { useState } from "react";
 import AnalyticsTab from "../components/AnalyticsTab";
 import DeploymentsTab from "../components/DeploymentsTab";
-import SEOTab from "../components/SEOTab";
+import SEOTab from "../components/seo/SEOTab";
 import DomainTab from "../components/domainTab";
 
 export default function WebsiteDetailsPage() {
     const router = useRouter();
-    const params = useParams();
     const [activeTab, setActiveTab] = useState<'analytics' | 'deployments' | 'seo' | 'domain'>('analytics');
-
-    // Mock data - replace with actual data fetch based on params.id
-    const website = {
-        id: params.id,
-        name: "My Portfolio",
-        domain: "naveend.com",
-        status: "published" as const,
-        thumbnail: `https://image.thum.io/get/width/400/crop/600/https://naveend.com`,
-        visits: 12543,
-        lastModified: "2 hours ago",
-        createdAt: "Jan 15, 2024",
-    };
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case "published":
-                return "bg-green-100 text-green-800";
-            case "draft":
-                return "bg-yellow-100 text-yellow-800";
-            case "archived":
-                return "bg-gray-100 text-gray-800";
-            default:
-                return "bg-gray-100 text-gray-800";
-        }
-    };
 
     return (
         <DashboardLayout>

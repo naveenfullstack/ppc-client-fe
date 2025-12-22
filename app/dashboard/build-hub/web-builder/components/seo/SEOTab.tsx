@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import SEODetailView from "./SEODetailView";
+import SEODetailView from "../seo/SEODetailView";
 
 export default function SEOTab() {
     const [selectedPage, setSelectedPage] = useState<any>(null);
