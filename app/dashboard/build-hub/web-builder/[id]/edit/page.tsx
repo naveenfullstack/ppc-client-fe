@@ -1,5 +1,8 @@
 "use client";
 
+// Prevent static generation for this blocked route
+export const dynamic = 'force-dynamic';
+
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import grapesjs from "grapesjs";

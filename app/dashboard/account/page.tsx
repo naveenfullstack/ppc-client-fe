@@ -1,5 +1,8 @@
 "use client";
 
+// Prevent static generation for this blocked route
+export const dynamic = 'force-dynamic';
+
 import { isAuthenticated, getUser, getAuthToken, setUser as updateLocalUser } from "@/shared/utils/auth";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";

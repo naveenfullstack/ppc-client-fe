@@ -1,4 +1,8 @@
 "use client";
+
+// Prevent static generation for this blocked route
+export const dynamic = 'force-dynamic';
+
 import { useState } from "react";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 

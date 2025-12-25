@@ -17,7 +17,7 @@ const API_ROUTES = [
     '/api',
 ];
 
-export function middleware(request: NextRequest) {
+export default function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
 
     // Allow API routes
