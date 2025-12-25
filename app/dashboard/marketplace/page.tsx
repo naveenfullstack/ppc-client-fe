@@ -1,5 +1,6 @@
 "use client"
-
+// Prevent static generation for this blocked route
+export const dynamic = 'force-dynamic';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
 
