@@ -1,8 +1,9 @@
 "use client";
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Loader from "@/shared/components/loaders/Loader";
 
 interface User {
     id: string;
@@ -22,7 +23,7 @@ interface Role {
     userCount: number;
 }
 
-export default function MyTeamPage() {
+function MyTeamContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
@@ -994,4 +995,12 @@ export default function MyTeamPage() {
             )}
         </DashboardLayout>
     );
+}
+
+export default function MyTeamPage() {
+  return (
+    <Suspense fallback={<Loader />}>
+      <MyTeamContent />
+    </Suspense>
+  );
 }

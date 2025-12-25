@@ -1,24 +1,59 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";
+import { apiClient, API_ENDPOINTS } from "@/api";
 
 export default function Home() {
   const [email, setEmail] = useState("");
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [showAlreadyRegisteredPopup, setShowAlreadyRegisteredPopup] = useState(false);
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+
+  // Use comprehensive visitor tracking hook
+  // Automatically detects login status via auth_token cookie
+  const { trackingData, loading: trackingLoading, error: trackingError } = useVisitorTracking({
+    logToConsole: true,
+    cacheDuration: 24 * 60 * 60 * 1000, // Cache for 24 hours
+  });
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) {
-      setIsSubmitted(true);
-      setTimeout(() => {
-        setEmail("");
-        setIsSubmitted(false);
-      }, 3000);
+    if (email && !isSubmitting) {
+      setIsSubmitting(true);
+      setErrorMessage("");
+
+      try {
+        const response = await apiClient.post(API_ENDPOINTS.EARLY_ACCESS, {
+          email: email
+        });
+
+        if (response.status === 200 || response.status === 201) {
+          setShowSuccessPopup(true);
+          setEmail("");
+        }
+      } catch (error: any) {
+        console.error('Error submitting email:', error);
+
+        // Check if email already exists (409 status)
+        if (error.response?.status === 409) {
+          setShowAlreadyRegisteredPopup(true);
+          setEmail("");
+        } else {
+          setErrorMessage(error.response?.data?.message || 'Failed to submit. Please try again.');
+          setTimeout(() => {
+            setErrorMessage("");
+          }, 3000);
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -33,6 +68,66 @@ export default function Home() {
 
   return (
     <div className="min-h-screen md:h-screen bg-gradient-to-br from-[#f0f9ff] via-[#e0f2fe] to-[#dbeafe] relative overflow-y-auto md:overflow-hidden">
+      {/* Success Popup */}
+      {showSuccessPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 bg-opacity-50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md mx-4 animate-fade-in">
+            <div className="text-center">
+              <div className="mb-4 flex justify-center">
+                <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
+                  <span className="text-3xl">✓</span>
+                </div>
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                Thank You for Signing Up!
+              </h2>
+              <p className="text-gray-600 mb-2 leading-relaxed">
+                You're now on our early access list! We're thrilled to have you join us.
+              </p>
+              <p className="text-gray-500 text-sm mb-6">
+                We'll notify you as soon as we launch. Get ready for something amazing! 🚀
+              </p>
+              <button
+                onClick={() => setShowSuccessPopup(false)}
+                className="w-full px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-full font-semibold hover:shadow-lg transition-all duration-300"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Already Registered Popup */}
+      {showAlreadyRegisteredPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 bg-opacity-50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md mx-4 animate-fade-in">
+            <div className="text-center">
+              <div className="mb-4 flex justify-center">
+                <div className="w-16 h-16 bg-gradient-to-br from-[#3b82f6] to-[#2563eb] rounded-full flex items-center justify-center">
+                  <span className="text-3xl">🎉</span>
+                </div>
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                You're Already on the List!
+              </h2>
+              <p className="text-gray-600 mb-2 leading-relaxed">
+                We can't wait until we launch! We're super happy you're excited about our launch.
+              </p>
+              <p className="text-gray-500 text-sm mb-6">
+                You'll be among the first to know when we go live! 🚀
+              </p>
+              <button
+                onClick={() => setShowAlreadyRegisteredPopup(false)}
+                className="w-full px-6 py-3 bg-gradient-to-r from-[#3b82f6] to-[#2563eb] text-white rounded-full font-semibold hover:shadow-lg transition-all duration-300"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Animated background elements */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob"></div>
@@ -47,9 +142,9 @@ export default function Home() {
         {/* Logo */}
         <div className={`flex items-center justify-center mb-6 transition-all duration-1000 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'}`}>
           <div className="flex items-center space-x-3">
-            <img 
-              src="/images/logo/logo.svg" 
-              alt="Pepcut Logo" 
+            <img
+              src="/images/logo/logo.svg"
+              alt="Pepcut Logo"
               className="h-10 w-auto"
             />
           </div>
@@ -88,6 +183,9 @@ export default function Home() {
             <form onSubmit={handleSubmit} className="relative">
               <input
                 type="email"
+                name="email"
+                id="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
@@ -96,14 +194,21 @@ export default function Home() {
               />
               <button
                 type="submit"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 px-6 py-1.5 bg-[#3b82f6] text-white rounded-full font-semibold hover:bg-[#2563eb] hover:shadow-lg transition-all duration-300 text-sm"
+                disabled={isSubmitting}
+                className="absolute w-[115px] flex justify-center right-1.5 top-1/2 -translate-y-1/2 px-6 py-1.5 bg-[#3b82f6] text-white rounded-full font-semibold hover:bg-[#2563eb] hover:shadow-lg transition-all duration-300 text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
-                Notify Me
+                {isSubmitting && (
+                  <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                )}
+                {isSubmitting ? '' : 'Notify Me'}
               </button>
             </form>
-            {isSubmitted && (
-              <p className="mt-2 text-green-600 text-sm animate-fade-in text-center">
-                ✓ Thank you! We'll notify you when we launch.
+            {errorMessage && (
+              <p className="mt-2 text-red-600 text-sm animate-fade-in text-center">
+                ✗ {errorMessage}
               </p>
             )}
           </div>
@@ -199,6 +304,14 @@ export default function Home() {
         }
         .animate-fade-in {
           animation: fade-in 0.5s ease-in;
+        }
+        @keyframes spin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+        .animate-spin {
+          animation: spin 1s linear infinite;
         }
       `}</style>
     </div>

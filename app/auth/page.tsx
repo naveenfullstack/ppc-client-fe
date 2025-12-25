@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { apiClient, API_ENDPOINTS, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/api";
 import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 
-export default function LoginPage() {
+function AuthContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const page = searchParams.get("page");
@@ -781,5 +781,13 @@ export default function LoginPage() {
         </div>
       </div>
     </GoogleOAuthProvider>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<Loader />}>
+      <AuthContent />
+    </Suspense>
   );
 }

@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'dev';
-const ACTIVE_ENV: Environment = 'local'; // Change this to 'local' or 'dev' as needed
+const ACTIVE_ENV: Environment = 'dev'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
@@ -15,6 +15,7 @@ const ENV_URLS = {
   },
   dev: {
     MAIN: 'https://dev.api.pepcut.com', // Update with your dev URL
+    ADMIN: 'https://api.admin.pepcut.com'
   },
 };
 
@@ -34,6 +35,7 @@ export const API_ENDPOINTS = {
   SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
+  EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
