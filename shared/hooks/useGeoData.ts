@@ -74,10 +74,12 @@ export const useGeoData = (options: UseGeoDataOptions = {}) => {
           setGeoData(data);
         } else {
           setError('Failed to fetch geo data');
+          setGeoData(null);
         }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
         setError(errorMessage);
+        setGeoData(null);
         if (logToConsole) {
           console.error('Error in useGeoData:', errorMessage);
         }

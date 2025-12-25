@@ -141,7 +141,7 @@ export default function Home() {
         <div className={`flex items-center justify-center mb-6 transition-all duration-1000 ${mounted ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10'}`}>
           <div className="flex items-center space-x-3">
             <img
-              src="/images/logo/logo.svg"
+              src="/images/logo/Logo.svg"
               alt="Pepcut Logo"
               className="h-10 w-auto"
             />

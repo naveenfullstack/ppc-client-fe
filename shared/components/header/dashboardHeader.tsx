@@ -63,7 +63,7 @@ export default function DefaultHeader() {
     <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white relative z-50">
 
       <div className="flex items-center gap-4 min-[769px]:hidden">
-        <img className="h-8" src="/images/logo/logo.svg" alt="dashboard-logo" />
+        <img className="h-8" src="/images/logo/Logo.svg" alt="dashboard-logo" />
       </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">

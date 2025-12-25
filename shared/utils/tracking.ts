@@ -131,17 +131,34 @@ export const collectURLParameters = (logToConsole: boolean = true): URLParameter
 
 /**
  * Fetches user IP address and geo location data
+ * Note: If this API fails, tracking will still work with 'Unknown' values for geo fields
  * @param logToConsole - Whether to log data to console (default: true)
  * @returns Promise resolving to GeoData object or null if failed
  */
 export const fetchGeoData = async (logToConsole: boolean = true): Promise<GeoData | null> => {
     try {
-        // Using ip-api.com - free and reliable
-        const response = await fetch('http://ip-api.com/json/?fields=status,message,country,countryCode,region,regionName,city,zip,lat,lon,timezone,isp,org,as,query');
-        const data: GeoData = await response.json();
+        // Using ipapi.co - free and reliable
+        const response = await fetch('https://ipapi.co/json/');
+        const data = await response.json();
 
-        if (data.status === 'success') {
-            return data;
+        if (data.ip) {
+            // Map ipapi.co response to GeoData interface
+            return {
+                status: 'success',
+                country: data.country_name || 'Unknown',
+                countryCode: data.country_code || 'Unknown',
+                region: data.region_code || data.region || 'Unknown',
+                regionName: data.region || 'Unknown',
+                city: data.city || 'Unknown',
+                zip: data.postal || 'Unknown',
+                lat: data.latitude || 0,
+                lon: data.longitude || 0,
+                timezone: data.timezone || 'Unknown',
+                isp: data.org || 'Unknown',
+                org: data.org || 'Unknown',
+                as: data.asn || 'Unknown',
+                query: data.ip,
+            };
         } else {
             return null;
         }
@@ -197,7 +214,8 @@ export const getCurrentPage = (): string => {
 
 /**
  * Collects comprehensive visitor tracking data
- * @param geoData - Geo location data from IP
+ * Note: If geoData is null (API failed), uses 'Unknown' for geo fields to ensure data is still sent
+ * @param geoData - Geo location data from IP (can be null if API failed)
  * @param isLoggedIn - Whether the user is logged in
  * @param logToConsole - Whether to log data to console (default: true)
  * @returns Complete visitor tracking data object

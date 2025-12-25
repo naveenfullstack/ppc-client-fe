@@ -28,15 +28,15 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
     });
 
     useEffect(() => {
-        if (!loading && geoData) {
+        if (!loading) {
             // Check if user is logged in via cookie (fresh check every time)
             const isLoggedIn = isUserLoggedIn();
 
-            // Collect all tracking data (fresh data except cached geo)
+            // Collect all tracking data (even if geoData is null, will use 'Unknown' for geo fields)
             const data = collectVisitorTrackingData(geoData, isLoggedIn, logToConsole);
             setTrackingData(data);
 
-            // Send to API if enabled
+            // Send to API if enabled (send available data even if geo fetch failed)
             if (sendToAPI) {
                 sendTrackingDataToAPI(data);
             }
@@ -45,9 +45,10 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
 
     // Recollect tracking data when component mounts or page changes
     useEffect(() => {
-        if (!loading && geoData && typeof window !== 'undefined') {
+        if (!loading && typeof window !== 'undefined') {
             const handlePageChange = () => {
                 const isLoggedIn = isUserLoggedIn();
+                // Send available data even if geo is null
                 const data = collectVisitorTrackingData(geoData, isLoggedIn, logToConsole);
                 setTrackingData(data);
 

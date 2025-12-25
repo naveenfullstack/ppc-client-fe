@@ -102,7 +102,7 @@ export default function DefaultSideMenu() {
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
                 <div className="flex items-center gap-4">
-                    <img src="/images/logo/logo.svg" alt="dashboard-logo" className="max-w-28" />
+                    <img src="/images/logo/Logo.svg" alt="dashboard-logo" className="max-w-28" />
                     <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
                 </div>
 

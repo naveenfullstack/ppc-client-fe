@@ -224,7 +224,7 @@ export default function WorkspaceSettings() {
                     <div className="flex items-start gap-6">
                         <div className="relative">
                             <img
-                                src={selectedWorkspace.s3Url || '/images/logo/logo.svg'}
+                                src={selectedWorkspace.s3Url || '/images/logo/Logo.svg'}
                                 alt={selectedWorkspace.companyName}
                                 className="w-20 h-20 rounded-lg object-cover border border-gray-200"
                             />
