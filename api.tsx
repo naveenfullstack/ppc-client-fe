@@ -42,6 +42,7 @@ export const API_ENDPOINTS = {
   WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${id}`,
   USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
   USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
+  ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

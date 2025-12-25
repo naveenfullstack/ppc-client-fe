@@ -6,7 +6,6 @@ interface UseVisitorTrackingOptions {
     logToConsole?: boolean;
     cacheDuration?: number;
     sendToAPI?: boolean;
-    apiEndpoint?: string;
 }
 
 /**
@@ -18,7 +17,6 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
         logToConsole = true,
         cacheDuration = 24 * 60 * 60 * 1000,
         sendToAPI = false,
-        apiEndpoint,
     } = options;
 
     const [trackingData, setTrackingData] = useState<VisitorTrackingData | null>(null);
@@ -40,10 +38,10 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
 
             // Send to API if enabled
             if (sendToAPI) {
-                sendTrackingDataToAPI(data, apiEndpoint);
+                sendTrackingDataToAPI(data);
             }
         }
-    }, [geoData, loading, logToConsole, sendToAPI, apiEndpoint]);
+    }, [geoData, loading, logToConsole, sendToAPI]);
 
     // Recollect tracking data when component mounts or page changes
     useEffect(() => {
@@ -55,7 +53,7 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
 
                 // Send to API if enabled
                 if (sendToAPI) {
-                    sendTrackingDataToAPI(data, apiEndpoint);
+                    sendTrackingDataToAPI(data);
                 }
             };
 
@@ -66,7 +64,7 @@ export const useVisitorTracking = (options: UseVisitorTrackingOptions = {}) => {
                 window.removeEventListener('popstate', handlePageChange);
             };
         }
-    }, [geoData, loading, logToConsole, sendToAPI, apiEndpoint]);
+    }, [geoData, loading, logToConsole, sendToAPI]);
 
     return { trackingData, loading, error };
 };

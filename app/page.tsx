@@ -15,7 +15,7 @@ export default function Home() {
   // Use comprehensive visitor tracking hook
   // Automatically detects login status via auth_token cookie
   const { trackingData, loading: trackingLoading, error: trackingError } = useVisitorTracking({
-    logToConsole: true,
+    sendToAPI: true,
     cacheDuration: 24 * 60 * 60 * 1000, // Cache for 24 hours
   });
 
@@ -39,8 +39,6 @@ export default function Home() {
           setEmail("");
         }
       } catch (error: any) {
-        console.error('Error submitting email:', error);
-
         // Check if email already exists (409 status)
         if (error.response?.status === 409) {
           setShowAlreadyRegisteredPopup(true);

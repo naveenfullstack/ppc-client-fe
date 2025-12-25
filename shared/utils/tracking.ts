@@ -9,7 +9,6 @@ export interface URLParameters {
 }
 
 export interface VisitorTrackingData {
-    visitorId: string;
     sessionId: string;
     date: string;
     paidVisitor: boolean;
@@ -84,27 +83,9 @@ export const checkRepeatVisitor = (): boolean => {
  * @returns Unique identifier string
  */
 const generateUniqueId = (): string => {
-    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-};
-
-/**
- * Gets or creates a unique visitor ID for the current session
- * This ID is unique per browsing session and resets when browser is closed
- * @returns Unique visitor ID
- */
-export const getVisitorId = (): string => {
-    if (typeof window === 'undefined') return 'unknown';
-    
-    const visitorKey = 'visitorId';
-    let visitorId = sessionStorage.getItem(visitorKey);
-    
-    if (!visitorId) {
-        // Generate new visitor ID and store in sessionStorage
-        visitorId = generateUniqueId();
-        sessionStorage.setItem(visitorKey, visitorId);
-    }
-    
-    return visitorId;
+    // Generate 36 random characters by concatenating multiple random strings
+    const randomStr = Array.from({ length: 4 }, () => Math.random().toString(36).substr(2)).join('');
+    return `${Date.now()}-${randomStr.substr(0, 36)}`;
 };
 
 /**
@@ -145,29 +126,6 @@ export const collectURLParameters = (logToConsole: boolean = true): URLParameter
         params[key] = value;
     });
 
-    if (logToConsole) {
-        const paramCount = Object.keys(params).length;
-
-        if (paramCount > 0) {
-            console.log('=== URL Parameters ===');
-            console.log(`Total Parameters: ${paramCount}`);
-            console.log('---');
-
-            // Log each parameter
-            Object.entries(params).forEach(([key, value], index) => {
-                console.log(`${index + 1}. ${key}:`, value);
-            });
-
-            console.log('---');
-            console.log('All Parameters Object:', params);
-            console.log('=====================');
-        } else {
-            console.log('=== URL Parameters ===');
-            console.log('No URL parameters found');
-            console.log('=====================');
-        }
-    }
-
     return params;
 };
 
@@ -183,26 +141,11 @@ export const fetchGeoData = async (logToConsole: boolean = true): Promise<GeoDat
         const data: GeoData = await response.json();
 
         if (data.status === 'success') {
-            if (logToConsole) {
-                console.log('=== User Geo Data ===');
-                console.log('IP Address:', data.query);
-                console.log('City:', data.city);
-                console.log('Country:', data.country);
-                console.log('Country Code:', data.countryCode);
-                console.log('Timezone:', data.timezone);
-                console.log('====================');
-            }
             return data;
         } else {
-            if (logToConsole) {
-                console.error('Geo data error:', data.message);
-            }
             return null;
         }
     } catch (error) {
-        if (logToConsole) {
-            console.error('Error fetching geo data:', error);
-        }
         return null;
     }
 };
@@ -270,15 +213,11 @@ export const collectVisitorTrackingData = (
     // Check if repeat visitor (this also sets cookie if first time)
     const isRepeatVisitor = checkRepeatVisitor();
     
-    // Get visitor ID (unique per user, persists across sessions)
-    const visitorId = getVisitorId();
-    
     // Get session ID (unique per browsing session)
     const sessionId = getSessionId();
 
     // Build tracking data object
     const trackingData: VisitorTrackingData = {
-        visitorId,
         sessionId,
         date: new Date().toISOString(),
         paidVisitor: urlParams.paidVisitor === 'true' || urlParams.paid === 'true',
@@ -298,39 +237,24 @@ export const collectVisitorTrackingData = (
         ipAddress: geoData?.query || 'Unknown',
     };
 
-    if (logToConsole) {
-        console.log('=== Visitor Tracking Data ===');
-        console.log(JSON.stringify(trackingData, null, 4));
-        console.log('============================');
-    }
-
     return trackingData;
 };
 /**
  * Sends visitor tracking data to backend API
  * @param trackingData - The tracking data to send
- * @param apiEndpoint - The API endpoint to send data to (optional, uses default)
  * @returns Promise that resolves when data is sent
  */
 export const sendTrackingDataToAPI = async (
-    trackingData: VisitorTrackingData,
-    apiEndpoint?: string
+    trackingData: VisitorTrackingData
 ): Promise<void> => {
-    const endpoint = apiEndpoint || '/api/analytics/track';
-    
     try {
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(trackingData),
-        });
+        const { apiClient, API_ENDPOINTS } = await import('@/api');
         
-        if (!response.ok) {
-            console.error('Failed to send tracking data:', response.statusText);
-        }
+        // Remove date field as API will add it
+        const { date, ...dataToSend } = trackingData;
+        
+        await apiClient.post(API_ENDPOINTS.ANALYTICS, dataToSend);
     } catch (error) {
-        console.error('Error sending tracking data to API:', error);
+        // Silent fail - don't block user experience
     }
 };
