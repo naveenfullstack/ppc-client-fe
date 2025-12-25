@@ -1,0 +1,147 @@
+import axios from 'axios';
+
+// Environment selector - change this to switch between environments
+type Environment = 'production' | 'local' | 'dev';
+const ACTIVE_ENV: Environment = 'dev'; // Change this to 'local' or 'dev' as needed
+
+// API Base URLs for different environments
+const ENV_URLS = {
+  production: {
+    MAIN: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+  },
+  local: {
+    MAIN: 'http://localhost:3001',
+    ADMIN: 'https://api.admin.pepcut.com'
+  },
+  dev: {
+    MAIN: 'https://dev.api.pepcut.com', // Update with your dev URL
+    ADMIN: 'https://api.admin.pepcut.com'
+  },
+};
+
+// Get active environment URLs
+export const API_BASE_URLS = ENV_URLS[ACTIVE_ENV];
+
+// API Headers
+export const API_HEADERS = {
+  'Content-Type': 'application/json',
+  'apiKey': process.env.NEXT_PUBLIC_API_KEY || 'key-2025',
+  'clientId': process.env.NEXT_PUBLIC_CLIENT_ID || 'web-app',
+};
+
+// API Endpoints with full URLs
+export const API_ENDPOINTS = {
+  LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
+  SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
+  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
+  BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
+  EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
+
+  WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
+  WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
+  WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${id}`,
+  USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
+  USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
+  ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
+};
+
+// Create axios instance with default configuration (no baseURL since endpoints are full URLs)
+export const apiClient = axios.create({
+  headers: API_HEADERS,
+  withCredentials: false,
+  timeout: 30000,
+});
+
+// Add response interceptor for error handling
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.code === 'ERR_NETWORK') {
+      console.error('Network error - possible CORS issue');
+      error.message = 'Network error. Please check your connection or contact support.';
+    }
+    return Promise.reject(error);
+  }
+);
+
+// TypeScript Interfaces
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface SignupRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  username: string;
+  password: string;
+}
+
+export interface GoogleAuthRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  googleId: string;
+  profileImage?: string;
+}
+
+export interface User {
+  userId: string;
+  _id?: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  username: string;
+  createdAt: string;
+  lastUpdated: string;
+  lastLogin?: string;
+  profileImage?: string;
+  assetId?: string; // S3 asset ID for profile picture
+  assetUrl?: string; // Full S3 URL for profile picture (priority)
+  workspaceIds?: string[];
+  workspaces?: string[]; // Array of workspace IDs from backend
+  authProvider?: string; // 'google' or 'local'
+  isGoogleAuth?: boolean;
+  s3Url?: string; // Direct S3 URL for profile picture
+}
+
+export interface AuthResponse {
+  message: string;
+  token: string;
+  user: User;
+}
+
+export interface SuperAdmin {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  profileImage?: string;
+  createdAt: string;
+}
+
+export interface Workspace {
+  s3Url: string | undefined;
+  workspaceId: string;
+  companyName: string;
+  assetId: string;
+  assetUrl: string;
+  billingID: string;
+  billingDate: string;
+  planID: string;
+  superAdmins: SuperAdmin[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceGetRequest {
+  workspaceId: string[];
+}
+
+export interface WorkspaceGetResponse {
+  message: string;
+  workspaces: Workspace[];
+  count: number;
+  requested: number;
+}

@@ -1,170 +1,239 @@
 "use client";
 
 import { GoHome } from "react-icons/go";
-import { LuCalendarCheck, LuShoppingCart, LuStore, LuDollarSign, LuShoppingBag, LuUsers, LuAppWindow, LuPackage, LuHammer, LuMegaphone, LuPhone, LuMail } from "react-icons/lu";
-import { RiServiceLine } from "react-icons/ri";
+import { LuAppWindow, LuHammer } from "react-icons/lu";
+import { FiImage } from "react-icons/fi";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
+import { useRouter } from "next/navigation";
+import { AiTwotoneShop } from "react-icons/ai";
+import { FaRegUser } from "react-icons/fa6";
+import { MdLockOutline } from "react-icons/md";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+import { useState, useEffect } from "react";
+import Cookies from "js-cookie";
 
 
 export default function DefaultSideMenu() {
+    const router = useRouter();
+    const IconSize = "text-lg";
+    const { data, isLoading, error } = useWorkspaces();
+    const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
+    const [mounted, setMounted] = useState(false);
+
+    // Load selected workspace from cookie on mount
+    useEffect(() => {
+        setMounted(true);
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                setSelectedWorkspaceId(workspaceData.workspaceId);
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
+            }
+        }
+    }, []);
+
+    // Set default workspace to first one from API if none selected
+    useEffect(() => {
+        if (data?.workspaces && data.workspaces.length > 0 && !selectedWorkspaceId) {
+            // Check if there's a saved workspace that exists in current workspace list
+            const saved = Cookies.get('pepcut_selected_workspace');
+            let defaultWorkspace = data.workspaces[0];
+
+            if (saved) {
+                try {
+                    const savedData = JSON.parse(saved);
+                    const foundWorkspace = data.workspaces.find(w => w.workspaceId === savedData.workspaceId);
+                    if (foundWorkspace) {
+                        defaultWorkspace = foundWorkspace;
+                    }
+                } catch (e) {
+                    console.error('Failed to parse saved workspace:', e);
+                }
+            }
+
+            setSelectedWorkspaceId(defaultWorkspace.workspaceId);
+            // Save to secure cookie with httpOnly-like settings
+            Cookies.set('pepcut_selected_workspace', JSON.stringify({
+                workspaceId: defaultWorkspace.workspaceId,
+                companyName: defaultWorkspace.companyName,
+                s3Url: defaultWorkspace.s3Url,
+                billingID: defaultWorkspace.billingID,
+                planID: defaultWorkspace.planID
+            }), {
+                expires: 365, // 1 year
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/'
+            });
+        }
+    }, [data, selectedWorkspaceId]);
+
+    // Get current workspace - either selected or first one
+    const currentWorkspace = data?.workspaces?.find(w => w.workspaceId === selectedWorkspaceId)
+        || data?.workspaces?.[0];
+
+    // Get other workspaces for dropdown
+    const otherWorkspaces = data?.workspaces?.filter(w => w.workspaceId !== currentWorkspace?.workspaceId) || [];
+
+    const handleWorkspaceChange = (workspace: { id: string; name: string; logoUrl?: string }) => {
+        setSelectedWorkspaceId(workspace.id);
+        // Save to secure cookie
+        const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
+        if (workspaceData) {
+            Cookies.set('pepcut_selected_workspace', JSON.stringify({
+                workspaceId: workspaceData.workspaceId,
+                companyName: workspaceData.companyName,
+                s3Url: workspaceData.s3Url,
+                billingID: workspaceData.billingID,
+                planID: workspaceData.planID
+            }), {
+                expires: 365, // 1 year
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/'
+            });
+        }
+    };
+
     return (
-        <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full">
+        <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
                 <div className="flex items-center gap-4">
-                    <img src="/images/logo/logo.svg" alt="dashboard-logo" />
+                    <img src="/images/logo/logo.svg" alt="dashboard-logo" className="max-w-28" />
                     <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
                 </div>
 
-                <WorkspaceSelector
-                    currentWorkspace={{ id: "1", name: "Fitwin Finance" }}
-                    workspaces={[
-                        { id: "2", name: "FitPay" },
-                        { id: "3", name: "FitPay" }
-                    ]}
-                    onAddNew={() => console.log("Add new workspace")}
-                />
+                {!mounted || isLoading ? (
+                    <div className="flex gap-3 w-full border p-2 rounded border-black/15">
+                        <div className="bg-gray-200 w-9 h-9 rounded flex-shrink-0 animate-pulse"></div>
+                        <div className="flex-1 space-y-2">
+                            <div className="h-3 bg-gray-200 rounded w-20 animate-pulse"></div>
+                            <div className="h-4 bg-gray-200 rounded w-32 animate-pulse"></div>
+                        </div>
+                    </div>
+                ) : error ? (
+                    <div className="flex flex-col gap-2 w-full border p-2 rounded border-red-200 bg-red-50">
+                        <p className="text-xs text-red-600">Failed to load workspaces</p>
+                        <p className="text-xs text-red-500">{error instanceof Error ? error.message : 'Unknown error'}</p>
+                    </div>
+                ) : currentWorkspace && data?.workspaces && data.workspaces.length > 1 ? (
+                    <WorkspaceSelector
+                        currentWorkspace={{
+                            id: currentWorkspace.workspaceId,
+                            name: (() => {
+                                const formatted = currentWorkspace.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+                                return formatted.length > 12 ? formatted.substring(0, 12) + '..' : formatted;
+                            })(),
+                            logoUrl: currentWorkspace.s3Url
+                        }}
+                        workspaces={otherWorkspaces.map(w => ({
+                            id: w.workspaceId,
+                            name: (() => {
+                                const formatted = w.companyName.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+                                return formatted.length > 12 ? formatted.substring(0, 12) + '..' : formatted;
+                            })(),
+                            logoUrl: w.s3Url
+                        }))}
+                        onWorkspaceChange={handleWorkspaceChange}
+                        onAddNew={() => router.push("/dashboard/create-a-workspace")}
+                    />
+                ) : !currentWorkspace ? (
+                    <button
+                        onClick={() => router.push("/dashboard/create-a-workspace")}
+                        className="w-full border p-2 rounded border-black/15 hover:bg-gray-50 transition-colors text-sm"
+                    >
+                        Create Workspace
+                    </button>
+                ) : null}
 
                 <div className="text-gray-700 space-y-1">
                     {/* Dashboard - No dropdown */}
                     <MenuItem
-                        icon={<GoHome className="text-lg" />}
+                        icon={<GoHome className={IconSize} />}
                         label="Dashboard"
                         href="/dashboard"
                     />
 
-                    {/* Booking - With dropdown */}
-                    <MenuItem
-                        icon={<LuCalendarCheck className="text-lg" />}
-                        label="Bookings"
-                        badge="55"
-                        subItems={[
-                            { id: "1", label: "All Bookings", href: "/booking/all", badge: "55" },
-                            { id: "2", label: "Appointments", href: "/booking/appointments", badge: "12" },
-                            { id: "3", label: "Reservations", href: "/booking/reservation", badge: "8" }
-                        ]}
-                    />
-
-                    {/* Reporting - With dropdown */}
-                    <MenuItem
-                        icon={<LuShoppingCart className="text-lg" />}
-                        label="Orders"
-                        subItems={[
-                            { id: "1", label: "Pending", href: "/reporting/analytics", badge: "5" },
-                            { id: "2", label: "Completed", href: "/reporting/statistics", badge: "20" },
-                            { id: "4", label: "Cancelled", href: "/orders/cancelled" },
-                            { id: "5", label: "Refunds", href: "/orders/refunds" }
-                        ]}
-                    />
-                </div>
-
-                <p className="uppercase text-xs text-gray-400">Admin</p>
-
-                <div className="text-gray-700 space-y-1">
-                    <MenuItem
-                        icon={<RiServiceLine className="text-lg" />}
-                        label="Services"
-                        href="/dashboard"
-                    />
-
-                    <MenuItem
-                        icon={<LuStore className="text-lg" />}
-                        label="My Shop"
-                        href="/dashboard"
-                    />
-
-                    <MenuItem
-                        icon={<LuDollarSign className="text-lg" />}
-                        label="Finance"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Transactions", href: "/reporting/analytics" },
-                            { id: "3", label: "Budgets", href: "/reporting/statistics" },
-                            { id: "4", label: "Payroll", href: "/reporting/statistics" },
-                            { id: "5", label: "Taxes", href: "/finance/transactions" },
-                            { id: "6", label: "Cash Flow", href: "/finance/cashflow" },
-                            { id: "7", label: "Invoices", href: "/finance/invoices" },
-                            { id: "8", label: "Online Payments", href: "/finance/online-payments" },
-                        ]}
-                    />
-
-                    <MenuItem
-                        icon={<LuShoppingBag className="text-lg" />}
-                        label="Commerce"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Products", href: "/reporting/statistics" },
-                            { id: "3", label: "Categories", href: "/orders/cancelled" },
-                            { id: "4", label: "Coupons", href: "/orders/refunds" },
-                            { id: "5", label: "Delivery", href: "/orders/refunds" },
-                        ]}
-                    />
-
-                    <MenuItem
-                        icon={<LuUsers className="text-lg" />}
-                        label="Custormers"
-                        href="/settings"
-                    />
                 </div>
 
                 <p className="uppercase text-xs text-gray-400">Advanced</p>
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<LuAppWindow className="text-lg" />}
+                        icon={<FiImage className={IconSize} />}
+                        label="Media"
+                        href="/dashboard/media"
+                    />
+
+                    <MenuItem
+                        icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
-                        href="/dashboard"
+                        href="/dashboard/marketplace"
                     />
 
                     <MenuItem
-                        icon={<LuPackage className="text-lg" />}
-                        label="Installed Apps"
-                        href="/dashboard"
-                    />
-
-                    <MenuItem
-                        icon={<LuHammer className="text-lg" />}
+                        icon={<LuHammer className={IconSize} />}
                         label="Build Hub"
                         subItems={[
-                            { id: "1", label: "Web Builder", href: "/reporting/analytics" },
-                            { id: "2", label: "Mobile App", href: "/reporting/statistics" },
-                            { id: "3", label: "Desktop App", href: "/orders/cancelled" },
-                            { id: "4", label: "Cloud Services", href: "/orders/refunds" },
-                            { id: "5", label: "Storage", href: "/orders/refunds" },
-                        ]}
-                    />
-
-                    <MenuItem
-                        icon={<LuMegaphone className="text-lg" />}
-                        label="Marketing"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Automation", href: "/reporting/statistics" },
-                            { id: "3", label: "Affiliate", href: "/orders/cancelled" },
-                            { id: "4", label: "Social Media", href: "/orders/refunds" },
-                            { id: "5", label: "Offline Marketing", href: "/orders/refunds" },
-                            { id: "6", label: "Email Marketing", href: "/orders/refunds" },
-                            { id: "7", label: "Direct Calls", href: "/orders/refunds" },
-                            { id: "8", label: "Direct Messaging", href: "/orders/refunds" },
+                            { id: "1", label: "Web Builder", href: "/dashboard/build-hub/web-builder" },
                         ]}
                     />
                 </div>
 
-                <p className="uppercase text-xs text-gray-400">Communication</p>
+                <p className="uppercase text-xs text-gray-400">Management</p>
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
-                        icon={<LuPhone className="text-lg" />}
-                        label="Calls & Messages"
-                        href="/dashboard"
+                        icon={<MdLockOutline className={IconSize} />}
+                        label="Password Manager"
+                        href="/dashboard/password-manager"
                     />
 
                     <MenuItem
-                        icon={<LuMail className="text-lg" />}
-                        label="Email"
-                        href="/dashboard"
+                        icon={<FaRegUser className={IconSize} />}
+                        label="Users"
+                        href="/dashboard/users"
                     />
                 </div>
+
+                <p className="uppercase text-xs text-gray-400">Apps</p>
+
+                <div className="text-gray-700 space-y-1">
+                    <MenuItem
+                        icon={<AiTwotoneShop className={IconSize} />}
+                        label="E - Commerce"
+                        subItems={[
+                            { id: "1", label: "Overview", href: "/reporting/analytics" },
+                            { id: "2", label: "Template", href: "/reporting/analytics" },
+                            { id: "3", label: "Products", href: "/reporting/analytics" },
+                            { id: "4", label: "Categories", href: "/reporting/analytics" },
+                            { id: "5", label: "Coupons", href: "/reporting/analytics" },
+                            { id: "6", label: "Customers", href: "/reporting/analytics" },
+                        ]}
+                    />
+
+                    <MenuItem
+                        icon={<LuAppWindow className={IconSize} />}
+                        label="Inventory Management"
+                        subItems={[
+                            { id: "1", label: "Overview", href: "/reporting/analytics" },
+                            { id: "2", label: "Products", href: "/reporting/analytics" },
+                            { id: "3", label: "Suppliers", href: "/reporting/analytics" },
+                            { id: "4", label: "Stock Moves", href: "/reporting/analytics" },
+                            { id: "5", label: "Locations", href: "/reporting/analytics" }
+                        ]}
+                    />
+
+                    <MenuItem
+                        icon={<FaRegUser className={IconSize} />}
+                        label="Bookings"
+                        href="/dashboard/bookings/all"
+                    />
+                </div>
+
             </div>
         </div>
     )

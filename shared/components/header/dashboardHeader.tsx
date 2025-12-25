@@ -1,18 +1,33 @@
 "use client";
 
-import { IoSettingsOutline, IoNotificationsOutline, IoHomeOutline, IoCodeSharp, IoLogOutOutline } from "react-icons/io5";
+import { IoSettingsOutline, IoNotificationsOutline, IoCodeSharp, IoLogOutOutline } from "react-icons/io5";
 import { LuUser, LuDollarSign } from "react-icons/lu";
 import { FiUsers } from "react-icons/fi";
 import { FaRegQuestionCircle } from "react-icons/fa";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
+import { logout, getUser } from "@/shared/utils/auth";
+import { User } from "@/api";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 
 export default function DefaultHeader() {
+  const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const { data } = useWorkspaces();
 
-  const handleMouseEnter = () => {
-    setIsMenuOpen(true);
+  useEffect(() => {
+    const userData = getUser();
+    setUser(userData);
+  }, []);
+
+  // Get profile image URL with priority: s3Url > profileImage > fallback
+  const getProfileImageUrl = () => {
+    if (user?.s3Url) return user.s3Url;
+    if (user?.profileImage) return user.profileImage;
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${user?.firstName || ''} ${user?.lastName || ''}`)}&background=182E91&color=fff&size=128`;
   };
 
   const handleMouseLeave = () => {
@@ -21,6 +36,11 @@ export default function DefaultHeader() {
 
   const handleClick = () => {
     setIsMenuOpen(!isMenuOpen);
+  };
+
+  const handleLogout = () => {
+    logout();
+    router.push("/auth");
   };
 
   useEffect(() => {
@@ -40,7 +60,11 @@ export default function DefaultHeader() {
   }, [isMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center justify-end">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[769px]:justify-between min-[769px]:justify-end bg-white relative z-50">
+
+      <div className="flex items-center gap-4 min-[769px]:hidden">
+        <img className="h-8" src="/images/logo/logo.svg" alt="dashboard-logo" />
+      </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
         <IoNotificationsOutline className="text-xl hover:cursor-pointer z-10 relative" />
@@ -52,54 +76,43 @@ export default function DefaultHeader() {
         >
           <img
             className="rounded-full w-8 h-8 object-cover hover:cursor-pointer relative z-10"
-            src="https://media.istockphoto.com/id/1682296067/photo/happy-studio-portrait-or-professional-man-real-estate-agent-or-asian-businessman-smile-for.jpg?s=612x612&w=0&k=20&c=9zbG2-9fl741fbTWw5fNgcEEe4ll-JegrGlQQ6m54rg="
+            src={getProfileImageUrl()}
             alt="profile-img"
-            onMouseEnter={handleMouseEnter}
+            // onMouseEnter={handleMouseEnter}
             onClick={handleClick}
           />
 
           {/* Top Menu Expand */}
           {isMenuOpen && (
-            <div onMouseLeave={handleMouseLeave} className="absolute min-w-[250px] top-14 right-0 z-[5]">
+            <div className="absolute min-w-[250px] top-14 right-0 z-50">
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
                 <div className="flex gap-2 px-4">
-                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src="https://media.istockphoto.com/id/1682296067/photo/happy-studio-portrait-or-professional-man-real-estate-agent-or-asian-businessman-smile-for.jpg?s=612x612&w=0&k=20&c=9zbG2-9fl741fbTWw5fNgcEEe4ll-JegrGlQQ6m54rg=" alt="profile-img" />
+                  <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()} alt="profile-img" />
                   <div className="w-full">
-                    <p className="break-normal">Naveen Dissanayaka</p>
-                    <p className="text-sm text-black/60 break-all">contact@naveend.com</p>
+                    <p className="break-normal">{user?.firstName} {user?.lastName}</p>
+                    <p className="text-sm text-black/60 break-all">{user?.email}</p>
                   </div>
                 </div>
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/account">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <LuUser className="text-lg" />
-                        <p className="text-sm">View Profile</p>
+                        <p className="text-sm">Account</p>
                       </div>
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/workspace-settings">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <IoSettingsOutline className="text-lg" />
-                        <p className="text-sm">Settings</p>
-                      </div>
-                    </Link>
-                  </div>
-                </div>
-                <hr className="text-black/15" />
-                <div className="px-4 text-gray-700 space-y-4">
-                  <div>
-                    <Link href="/dashboard/profile">
-                      <div className="flex items-center gap-2 hover:cursor-pointer">
-                        <IoHomeOutline className="text-lg" />
-                        <p className="text-sm">Company Profile</p>
+                        <p className="text-sm">Workspace Settings</p>
                       </div>
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/my-team">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <FiUsers className="text-lg" />
                         <p className="text-sm">Team</p>
@@ -108,7 +121,7 @@ export default function DefaultHeader() {
                   </div>
 
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/billing">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <LuDollarSign className="text-lg" />
                         <p className="text-sm">Billing</p>
@@ -119,7 +132,7 @@ export default function DefaultHeader() {
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/support">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <FaRegQuestionCircle className="text-lg" />
                         <p className="text-sm">Support</p>
@@ -127,7 +140,7 @@ export default function DefaultHeader() {
                     </Link>
                   </div>
                   <div>
-                    <Link href="/dashboard/profile">
+                    <Link href="/dashboard/api">
                       <div className="flex items-center gap-2 hover:cursor-pointer">
                         <IoCodeSharp className="text-lg" />
                         <p className="text-sm">API</p>
@@ -138,12 +151,10 @@ export default function DefaultHeader() {
                 <hr className="text-black/15" />
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <Link href="/dashboard/profile">
-                      <div className="flex items-center gap-2 hover:cursor-pointer">
-                        <IoLogOutOutline className="text-lg" />
-                        <p className="text-sm">Log Out</p>
-                      </div>
-                    </Link>
+                    <div onClick={handleLogout} className="flex items-center gap-2 hover:cursor-pointer">
+                      <IoLogOutOutline className="text-lg" />
+                      <p className="text-sm">Log Out</p>
+                    </div>
                   </div>
                 </div>
               </div>
