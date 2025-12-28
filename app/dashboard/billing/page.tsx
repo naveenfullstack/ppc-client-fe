@@ -16,10 +16,16 @@ import {
     HiOutlineCheckCircle as CheckCircleIcon,
     HiOutlineXCircle as XCircleIcon,
     HiOutlineExclamationCircle as ExclamationCircleIcon,
-    HiOutlineArrowUp as ArrowUpIcon,
     HiOutlineCalendar as CalendarIcon,
-    HiOutlineCurrencyDollar as CurrencyDollarIcon
+    HiOutlineCurrencyDollar as CurrencyDollarIcon,
+    HiOutlineXMark as XMarkIcon,
+    HiOutlineTrash as TrashIcon,
+    HiOutlineStar as StarIcon,
+    HiStar as StarSolidIcon
 } from 'react-icons/hi2';
+import BudgetModal from './popups/BudgetModal';
+import AddPaymentModal from './popups/AddPaymentModal';
+import ManagePaymentModal from './popups/ManagePaymentModal';
 
 interface PaymentHistory {
     id: string;
@@ -43,8 +49,6 @@ export default function BillingPage() {
     const { data: billingData } = useBilling();
 
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
-    const [showTopUpModal, setShowTopUpModal] = useState(false);
-    const [topUpAmount, setTopUpAmount] = useState('');
     const [selectedPeriod, setSelectedPeriod] = useState<'monthly' | 'annually'>('monthly');
     const [showBudgetModal, setShowBudgetModal] = useState(false);
     const [monthlyBudget, setMonthlyBudget] = useState(100.00);
@@ -56,6 +60,8 @@ export default function BillingPage() {
         alertThreshold: 80
     });
     const [showAddPaymentModal, setShowAddPaymentModal] = useState(false);
+    const [showManagePaymentModal, setShowManagePaymentModal] = useState(false);
+    const [openedFromManage, setOpenedFromManage] = useState(false);
     const [newPaymentMethod, setNewPaymentMethod] = useState({
         cardNumber: '',
         cardholderName: '',
@@ -68,10 +74,10 @@ export default function BillingPage() {
     // Mock data - replace with actual API data
     const [credits] = useState(250.50);
     const [thisMonthCost] = useState(47.80);
-    const [paymentMethods] = useState([
-        { id: '0', type: 'Account Credits', last4: '', expiry: '', isDefault: true },
-        { id: '1', type: 'Visa', last4: '4242', expiry: '12/25', isDefault: false },
-        { id: '2', type: 'Mastercard', last4: '5555', expiry: '09/26', isDefault: false }
+    const [paymentMethods, setPaymentMethods] = useState([
+        { id: '0', type: 'Account Credits', last4: '', expiry: '', isDefault: true, isSecondary: false },
+        { id: '1', type: 'Visa', last4: '4242', expiry: '12/25', isDefault: false, isSecondary: false },
+        { id: '2', type: 'Mastercard', last4: '5555', expiry: '09/26', isDefault: false, isSecondary: false }
     ]);
 
     const [costBreakdown] = useState([
@@ -129,13 +135,6 @@ export default function BillingPage() {
 
     const allPlans = billingData?.billing?.plans || [];
 
-    const handleTopUp = () => {
-        // Implement top-up logic
-        console.log('Top up amount:', topUpAmount);
-        setShowTopUpModal(false);
-        setTopUpAmount('');
-    };
-
     const handleUpgrade = (planId: string) => {
         // Implement upgrade logic
         console.log('Upgrade to plan:', planId);
@@ -150,18 +149,81 @@ export default function BillingPage() {
         }
     };
 
-    const handleAddPaymentMethod = () => {
-        // Implement payment method addition logic
-        console.log('Add payment method:', newPaymentMethod);
-        setShowAddPaymentModal(false);
-        setNewPaymentMethod({
-            cardNumber: '',
-            cardholderName: '',
-            expiryMonth: '',
-            expiryYear: '',
-            cvv: '',
-            setAsDefault: false
-        });
+    const handleAddPaymentMethod = async () => {
+        // Integrate with 2Checkout sandbox
+        try {
+            const cardType = newPaymentMethod.cardNumber.startsWith('4') ? 'Visa' :
+                newPaymentMethod.cardNumber.startsWith('5') ? 'Mastercard' :
+                    newPaymentMethod.cardNumber.startsWith('3') ? 'Amex' : 'Card';
+
+            // Prepare data for 2Checkout API
+            const paymentData = {
+                merchantCode: process.env.NEXT_PUBLIC_2CHECKOUT_MERCHANT_CODE,
+                cardNumber: newPaymentMethod.cardNumber.replace(/\s/g, ''),
+                cardholderName: newPaymentMethod.cardholderName,
+                expiryMonth: newPaymentMethod.expiryMonth,
+                expiryYear: newPaymentMethod.expiryYear,
+                cvv: newPaymentMethod.cvv,
+            };
+
+            // TODO: Call 2Checkout API to tokenize card
+            // For now, storing locally with mock token
+            console.log('2Checkout Payment Data:', paymentData);
+
+            const newMethod = {
+                id: Date.now().toString(),
+                type: cardType,
+                last4: newPaymentMethod.cardNumber.slice(-4),
+                expiry: `${newPaymentMethod.expiryMonth}/${newPaymentMethod.expiryYear}`,
+                isDefault: newPaymentMethod.setAsDefault,
+                isSecondary: false,
+                token: `2co_${Date.now()}` // Mock token, replace with actual 2Checkout token
+            };
+
+            if (newPaymentMethod.setAsDefault) {
+                setPaymentMethods(prev => [
+                    ...prev.map(m => ({ ...m, isDefault: false })),
+                    newMethod
+                ]);
+            } else {
+                setPaymentMethods(prev => [...prev, newMethod]);
+            }
+
+            setShowAddPaymentModal(false);
+            setOpenedFromManage(false);
+            setNewPaymentMethod({
+                cardNumber: '',
+                cardholderName: '',
+                expiryMonth: '',
+                expiryYear: '',
+                cvv: '',
+                setAsDefault: false
+            });
+        } catch (error) {
+            console.error('Error adding payment method:', error);
+            // TODO: Show error message to user
+        }
+    };
+
+    const handleSetDefaultPayment = (methodId: string) => {
+        setPaymentMethods(prev => prev.map(method => ({
+            ...method,
+            isDefault: method.id === methodId,
+            isSecondary: method.id === methodId ? false : method.isSecondary
+        })));
+    };
+
+    const handleSetSecondaryPayment = (methodId: string) => {
+        setPaymentMethods(prev => prev.map(method => ({
+            ...method,
+            isSecondary: method.id === methodId,
+            isDefault: method.id === methodId ? false : method.isDefault
+        })));
+    };
+
+    const handleDeletePaymentMethod = (methodId: string) => {
+        if (methodId === '0') return; // Can't delete Account Credits
+        setPaymentMethods(prev => prev.filter(method => method.id !== methodId));
     };
 
     const formatCardNumber = (value: string) => {
@@ -193,13 +255,6 @@ export default function BillingPage() {
                             <CurrencyDollarIcon className="w-4 h-4 text-gray-400" />
                         </div>
                         <p className="text-2xl font-bold text-gray-900">${credits.toFixed(2)}</p>
-                        <button
-                            onClick={() => setShowTopUpModal(true)}
-                            className="mt-3 w-full py-1.5 text-xs font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors"
-                        >
-                            <ArrowUpIcon className="w-3 h-3 inline mr-1" />
-                            Top Up
-                        </button>
                     </div>
 
                     {/* This Month Cost */}
@@ -376,33 +431,37 @@ export default function BillingPage() {
                         </div>
                         <div className="space-y-3">
                             {paymentMethods.map((method) => (
-                                <div key={method.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                <div key={method.id} className="flex items-center justify-between p-3 border border-gray-200 rounded">
                                     <div className="flex items-center gap-3">
-                                        <div className="w-10 h-7 bg-gradient-to-br from-gray-700 to-gray-900 rounded flex items-center justify-center">
-                                            {method.type === 'Account Credits' ? (
-                                                <CurrencyDollarIcon className="w-5 h-5 text-white" />
-                                            ) : (
-                                                <CreditCardIcon className="w-5 h-5 text-white" />
-                                            )}
-                                        </div>
+                                        {method.type === 'Account Credits' ? (
+                                            <CurrencyDollarIcon className="w-5 h-5 text-gray-600" />
+                                        ) : (
+                                            <CreditCardIcon className="w-5 h-5 text-gray-600" />
+                                        )}
                                         <div>
                                             <p className="text-sm font-medium text-gray-900">
-                                                {method.type === 'Account Credits' ? method.type : `${method.type} •••• ${method.last4}`}
+                                                {method.type === 'Account Credits' ? 'Account Credits' : `${method.type} •••• ${method.last4}`}
                                             </p>
                                             {method.expiry && (
                                                 <p className="text-xs text-gray-500">Expires {method.expiry}</p>
                                             )}
                                         </div>
                                     </div>
-                                    {method.isDefault && (
-                                        <span className="text-xs font-medium text-green-600 bg-green-50 px-2 py-1 rounded">
-                                            Default
-                                        </span>
-                                    )}
+                                    <div className="flex items-center gap-2">
+                                        {method.isDefault && (
+                                            <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-1 rounded">Default</span>
+                                        )}
+                                        {method.isSecondary && (
+                                            <span className="text-xs font-medium text-gray-700 bg-gray-100 px-2 py-1 rounded">Secondary</span>
+                                        )}
+                                    </div>
                                 </div>
                             ))}
                         </div>
-                        <button className="w-full mt-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors">
+                        <button
+                            onClick={() => setShowManagePaymentModal(true)}
+                            className="w-full mt-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                        >
                             Manage Payment Methods
                         </button>
                     </div>
@@ -639,313 +698,68 @@ export default function BillingPage() {
 
             </div>
 
-            {/* Top Up Modal */}
-            {showTopUpModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 max-[420px]:p-0">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4 max-[420px]:mx-0 max-[420px]:h-full max-[420px]:max-w-full max-[420px]:rounded-none max-[420px]:flex max-[420px]:flex-col">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Top Up Credits</h3>
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Amount (USD)
-                            </label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-gray-500">$</span>
-                                <input
-                                    type="number"
-                                    value={topUpAmount}
-                                    onChange={(e) => setTopUpAmount(e.target.value)}
-                                    className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary"
-                                    placeholder="0.00"
-                                    min="10"
-                                    step="0.01"
-                                />
-                            </div>
-                            <p className="text-xs text-gray-500 mt-2">Minimum top-up amount is $10.00</p>
-                        </div>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => {
-                                    setShowTopUpModal(false);
-                                    setTopUpAmount('');
-                                }}
-                                className="flex-1 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleTopUp}
-                                disabled={!topUpAmount || parseFloat(topUpAmount) < 10}
-                                className="flex-1 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Top Up
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {/* Modals */}
+            <BudgetModal
+                isOpen={showBudgetModal}
+                budgetAmount={budgetAmount}
+                monthlyBudget={monthlyBudget}
+                thisMonthCost={thisMonthCost}
+                budgetActions={budgetActions}
+                onBudgetAmountChange={setBudgetAmount}
+                onBudgetActionsChange={setBudgetActions}
+                onSetBudget={handleSetBudget}
+                onClose={() => {
+                    setShowBudgetModal(false);
+                    setBudgetAmount('');
+                }}
+            />
 
-            {/* Budget Modal */}
-            {showBudgetModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 max-[420px]:p-0">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto max-[420px]:h-full max-[420px]:max-w-full max-[420px]:max-h-full max-[420px]:rounded-none">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Set Monthly Budget</h3>
+            <AddPaymentModal
+                isOpen={showAddPaymentModal}
+                openedFromManage={openedFromManage}
+                newPaymentMethod={newPaymentMethod}
+                onPaymentMethodChange={setNewPaymentMethod}
+                onAddPayment={handleAddPaymentMethod}
+                onClose={() => {
+                    setShowAddPaymentModal(false);
+                    setNewPaymentMethod({
+                        cardNumber: '',
+                        cardholderName: '',
+                        expiryMonth: '',
+                        expiryYear: '',
+                        cvv: '',
+                        setAsDefault: false
+                    });
+                }}
+                onBackToManage={() => {
+                    setShowAddPaymentModal(false);
+                    setOpenedFromManage(false);
+                    setShowManagePaymentModal(true);
+                    setNewPaymentMethod({
+                        cardNumber: '',
+                        cardholderName: '',
+                        expiryMonth: '',
+                        expiryYear: '',
+                        cvv: '',
+                        setAsDefault: false
+                    });
+                }}
+                formatCardNumber={formatCardNumber}
+            />
 
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Monthly Budget (USD)
-                            </label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-gray-500">$</span>
-                                <input
-                                    type="number"
-                                    value={budgetAmount}
-                                    onChange={(e) => setBudgetAmount(e.target.value)}
-                                    className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary"
-                                    placeholder={monthlyBudget.toFixed(2)}
-                                    min="0"
-                                    step="0.01"
-                                />
-                            </div>
-                            <p className="text-xs text-gray-500 mt-2">Current forecast: ${((thisMonthCost / 20) * 31).toFixed(2)}</p>
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-3">
-                                Actions when budget threshold reached
-                            </label>
-
-                            <div className="space-y-3">
-                                <label className="flex items-start gap-3 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={budgetActions.sendEmail}
-                                        onChange={(e) => setBudgetActions({ ...budgetActions, sendEmail: e.target.checked })}
-                                        className="mt-0.5 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                                    />
-                                    <div className="flex-1">
-                                        <p className="text-sm text-gray-900">Send email alert</p>
-                                        <p className="text-xs text-gray-500">Receive an email when threshold is reached</p>
-                                    </div>
-                                </label>
-
-                                <label className="flex items-start gap-3 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={budgetActions.sendNotification}
-                                        onChange={(e) => setBudgetActions({ ...budgetActions, sendNotification: e.target.checked })}
-                                        className="mt-0.5 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                                    />
-                                    <div className="flex-1">
-                                        <p className="text-sm text-gray-900">Dashboard notification</p>
-                                        <p className="text-xs text-gray-500">Show notification in dashboard</p>
-                                    </div>
-                                </label>
-
-                                <label className="flex items-start gap-3 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={budgetActions.pauseServices}
-                                        onChange={(e) => setBudgetActions({ ...budgetActions, pauseServices: e.target.checked })}
-                                        className="mt-0.5 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                                    />
-                                    <div className="flex-1">
-                                        <p className="text-sm text-gray-900">Pause non-critical services</p>
-                                        <p className="text-xs text-gray-500">Automatically pause services when budget exceeded</p>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Alert Threshold
-                            </label>
-                            <div className="flex items-center gap-3">
-                                <input
-                                    type="range"
-                                    min="50"
-                                    max="100"
-                                    step="5"
-                                    value={budgetActions.alertThreshold}
-                                    onChange={(e) => setBudgetActions({ ...budgetActions, alertThreshold: parseInt(e.target.value) })}
-                                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                                />
-                                <span className="text-sm font-semibold text-gray-900 w-12 text-right">{budgetActions.alertThreshold}%</span>
-                            </div>
-                            <p className="text-xs text-gray-500 mt-2">Trigger alerts when spending reaches this percentage</p>
-                        </div>
-
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => {
-                                    setShowBudgetModal(false);
-                                    setBudgetAmount('');
-                                }}
-                                className="flex-1 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleSetBudget}
-                                disabled={!budgetAmount || parseFloat(budgetAmount) <= 0}
-                                className="flex-1 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Set Budget
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Add Payment Method Modal */}
-            {showAddPaymentModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 max-[420px]:p-0">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto max-[420px]:h-full max-[420px]:max-w-full max-[420px]:max-h-full max-[420px]:rounded-none">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Add Payment Method</h3>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Card Number
-                            </label>
-                            <div className="relative">
-                                <CreditCardIcon className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
-                                <input
-                                    type="text"
-                                    value={newPaymentMethod.cardNumber}
-                                    onChange={(e) => setNewPaymentMethod({ ...newPaymentMethod, cardNumber: formatCardNumber(e.target.value) })}
-                                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary"
-                                    placeholder="1234 5678 9012 3456"
-                                    maxLength={19}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Cardholder Name
-                            </label>
-                            <input
-                                type="text"
-                                value={newPaymentMethod.cardholderName}
-                                onChange={(e) => setNewPaymentMethod({ ...newPaymentMethod, cardholderName: e.target.value })}
-                                className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary"
-                                placeholder="John Doe"
-                            />
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Expiry Date
-                            </label>
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    value={newPaymentMethod.expiryMonth}
-                                    onChange={(e) => {
-                                        const val = e.target.value.replace(/\D/g, '');
-                                        if (val.length <= 2 && (val === '' || parseInt(val) <= 12)) {
-                                            setNewPaymentMethod({ ...newPaymentMethod, expiryMonth: val });
-                                        }
-                                    }}
-                                    className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary text-center"
-                                    placeholder="MM"
-                                    maxLength={2}
-                                />
-                                <span className="flex items-center text-gray-500 text-lg">/</span>
-                                <input
-                                    type="text"
-                                    value={newPaymentMethod.expiryYear}
-                                    onChange={(e) => {
-                                        const val = e.target.value.replace(/\D/g, '');
-                                        if (val.length <= 2) {
-                                            setNewPaymentMethod({ ...newPaymentMethod, expiryYear: val });
-                                        }
-                                    }}
-                                    className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary text-center"
-                                    placeholder="YY"
-                                    maxLength={2}
-                                />
-                            </div>
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                CVV
-                            </label>
-                            <input
-                                type="text"
-                                value={newPaymentMethod.cvv}
-                                onChange={(e) => {
-                                    const val = e.target.value.replace(/\D/g, '');
-                                    if (val.length <= 4) {
-                                        setNewPaymentMethod({ ...newPaymentMethod, cvv: val });
-                                    }
-                                }}
-                                className="w-24 px-4 py-2 border border-gray-300 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-primary text-center"
-                                placeholder="123"
-                                maxLength={4}
-                            />
-                        </div>
-
-                        <div className="mb-4">
-                            <label className="flex items-start gap-3 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={newPaymentMethod.setAsDefault}
-                                    onChange={(e) => setNewPaymentMethod({ ...newPaymentMethod, setAsDefault: e.target.checked })}
-                                    className="mt-0.5 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                                />
-                                <div className="flex-1">
-                                    <p className="text-sm text-gray-900">Set as default payment method</p>
-                                    <p className="text-xs text-gray-500">Use this card for future payments</p>
-                                </div>
-                            </label>
-                        </div>
-
-                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-4">
-                            <div className="flex items-start gap-2">
-                                <ExclamationCircleIcon className="w-4 h-4 text-gray-500 mt-0.5 flex-shrink-0" />
-                                <p className="text-xs text-gray-600">
-                                    Your payment information is encrypted and secure. We never store your CVV.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => {
-                                    setShowAddPaymentModal(false);
-                                    setNewPaymentMethod({
-                                        cardNumber: '',
-                                        cardholderName: '',
-                                        expiryMonth: '',
-                                        expiryYear: '',
-                                        cvv: '',
-                                        setAsDefault: false
-                                    });
-                                }}
-                                className="flex-1 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleAddPaymentMethod}
-                                disabled={
-                                    !newPaymentMethod.cardNumber ||
-                                    !newPaymentMethod.cardholderName ||
-                                    !newPaymentMethod.expiryMonth ||
-                                    !newPaymentMethod.expiryYear ||
-                                    !newPaymentMethod.cvv ||
-                                    newPaymentMethod.cardNumber.replace(/\s/g, '').length < 13
-                                }
-                                className="flex-1 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Add Card
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ManagePaymentModal
+                isOpen={showManagePaymentModal}
+                paymentMethods={paymentMethods}
+                onSetDefault={handleSetDefaultPayment}
+                onSetSecondary={handleSetSecondaryPayment}
+                onDelete={handleDeletePaymentMethod}
+                onAddNew={() => {
+                    setShowManagePaymentModal(false);
+                    setOpenedFromManage(true);
+                    setShowAddPaymentModal(true);
+                }}
+                onClose={() => setShowManagePaymentModal(false)}
+            />
         </DashboardLayout>
     );
 }

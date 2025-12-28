@@ -3,8 +3,16 @@
 // Prevent static generation for this blocked route
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useState } from "react";
+// Extend Window interface for TwoPayClient
+declare global {
+    interface Window {
+        TwoPayClient: any;
+    }
+}
+
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import { isAuthenticated, getUser, getAuthToken, setUser } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
@@ -33,8 +41,62 @@ export default function CreateAWorkspacePage() {
     const [formData, setFormData] = useState({
         companyName: ""
     });
+    const [paymentMethod, setPaymentMethod] = useState({
+        cardNumber: '',
+        cardholderName: '',
+        expiryMonth: '',
+        expiryYear: '',
+        cvv: ''
+    });
+    const [twoPayReady, setTwoPayReady] = useState(false);
+    const [tokenizing, setTokenizing] = useState(false);
+    const jsPaymentClientRef = useRef<any>(null);
+    const componentRef = useRef<any>(null);
 
-    const steps = [
+    useEffect(() => {
+        if (twoPayReady && currentStep === 3 && requiresPayment()) {
+            if (!window.TwoPayClient) return;
+
+            // If component already exists, just try to mount it again if needed, 
+            // but simpler to recreate it to ensure it binds to the new DOM element.
+            // So we don't check componentRef.current here because the cleanup clears it.
+
+            try {
+                const merchantCode = process.env.NEXT_PUBLIC_2CHECKOUT_MERCHANT_CODE;
+                // Initialize the JS Payments SDK client.
+                const client = new window.TwoPayClient(merchantCode);
+                jsPaymentClientRef.current = client;
+
+                // Create the component that will hold the card fields.
+                const component = client.components.create('card');
+
+                // Mount the card fields component in the desired HTML tag.
+                component.mount('#card-element');
+                componentRef.current = component;
+                console.log('2Pay.js component mounted');
+            } catch (error) {
+                console.error('Error initializing 2Pay.js:', error);
+            }
+        }
+
+        return () => {
+            // Cleanup refs when unmounting or changing steps
+            componentRef.current = null;
+            jsPaymentClientRef.current = null;
+        };
+    }, [twoPayReady, currentStep, selectedPlan]);
+
+    // Check if selected plan requires payment
+    const requiresPayment = () => {
+        return selectedPlan === '0de858b2-e179-4255-8561-8f488897618d' || // Business plan
+            selectedPlan === '5e09c236-2b70-41d9-8490-cd9c592c800c';   // Pay As You Go plan
+    };
+
+    const steps = requiresPayment() ? [
+        { number: 1, title: "Workspace Info", description: "Logo & name" },
+        { number: 2, title: "Choose Plan", description: "Select pricing" },
+        { number: 3, title: "Payment Details", description: "Card information" }
+    ] : [
         { number: 1, title: "Workspace Info", description: "Logo & name" },
         { number: 2, title: "Choose Plan", description: "Select pricing" }
     ];
@@ -135,11 +197,28 @@ export default function CreateAWorkspacePage() {
         }
     };
 
+    const formatCardNumber = (value: string) => {
+        const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+        const matches = v.match(/\d{4,16}/g);
+        const match = (matches && matches[0]) || '';
+        const parts = [];
+        for (let i = 0, len = match.length; i < len; i += 4) {
+            parts.push(match.substring(i, i + 4));
+        }
+        if (parts.length) {
+            return parts.join(' ');
+        } else {
+            return value;
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (currentStep < 2) {
-            // Upload logo to S3 before moving to next step
-            if (logoFile) {
+        const totalSteps = requiresPayment() ? 3 : 2;
+
+        if (currentStep < totalSteps) {
+            // Upload logo to S3 before moving to next step (only on step 1)
+            if (currentStep === 1 && logoFile) {
                 try {
                     setUploadingLogo(true);
                     setUploadProgress(0);
@@ -181,7 +260,7 @@ export default function CreateAWorkspacePage() {
             // Create workspace
             try {
                 const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
-                const workspaceData = {
+                const workspaceData: any = {
                     assetId: assetId,
                     s3Url: s3Url,
                     companyName: formData.companyName,
@@ -189,6 +268,73 @@ export default function CreateAWorkspacePage() {
                     planID: selectedPlan
                 };
 
+                // Handle payment tokenization for paid plans
+                if (requiresPayment()) {
+                    setTokenizing(true);
+
+                    try {
+                        // Tokenize the card using TwoPayClient
+                        const tokenResponse = await new Promise<any>((resolve, reject) => {
+                            if (!jsPaymentClientRef.current || !componentRef.current) {
+                                reject(new Error('Payment service not initialized. Please refresh and try again.'));
+                                return;
+                            }
+
+                            const billingDetails = {
+                                billing: {
+                                    name: paymentMethod.cardholderName
+                                }
+                            };
+
+                            jsPaymentClientRef.current.tokens.generate(componentRef.current, billingDetails)
+                                .then((response: any) => {
+                                    console.log('2Pay.js response:', response);
+                                    resolve(response);
+                                })
+                                .catch((error: any) => {
+                                    console.error('2Pay.js error:', error);
+                                    reject(error);
+                                });
+                        });
+
+                        // Extract card details if available
+                        const token = tokenResponse.token;
+                        const cardDetails = tokenResponse.card || {};
+                        let expiryMonth = 0;
+                        let expiryYear = 0;
+
+                        if (cardDetails.expirationDate) {
+                            // Format is usually MM/YY or MM/YYYY
+                            const parts = cardDetails.expirationDate.split('/');
+                            if (parts.length === 2) {
+                                expiryMonth = parseInt(parts[0], 10);
+                                expiryYear = parseInt(parts[1], 10);
+                                // Normalize 2-digit year to 4-digit
+                                if (expiryYear < 100) expiryYear += 2000;
+                            }
+                        }
+
+                        // Tokenization successful - add payment method to workspace data
+                        workspaceData.paymentMethod = {
+                            token: token,
+                            type: cardDetails.type || 'card',
+                            last4: cardDetails.last4 || '****',
+                            expiryMonth: expiryMonth,
+                            expiryYear: expiryYear,
+                            cardHolderName: paymentMethod.cardholderName
+                        };
+
+                        setTokenizing(false);
+                        console.log("Card tokenized successfully");
+                    } catch (tokenError: any) {
+                        console.error('Tokenization error:', tokenError);
+                        setToast({ message: `Card validation failed: ${tokenError.message}`, type: 'error' });
+                        setTokenizing(false);
+                        return; // Stop execution - do not make API call
+                    }
+                }
+
+                // Only make API call if free plan OR tokenization succeeded for paid plans
                 console.log("Creating workspace with data:", workspaceData);
 
                 const response = await apiClient.post(API_ENDPOINTS.WORKSPACE, workspaceData, {
@@ -231,8 +377,22 @@ export default function CreateAWorkspacePage() {
         return <Loader message="Verifying access..." />;
     }
 
+    const isSandbox = process.env.NEXT_PUBLIC_2CHECKOUT_SANDBOX === 'true';
+    const scriptUrl = 'https://2pay-js.2checkout.com/v1/2pay.js';
+
     return (
         <div className="flex min-h-screen text-black">
+            <Script
+                src={scriptUrl}
+                onLoad={() => {
+                    setTwoPayReady(true);
+                    console.log('2Pay.js loaded successfully');
+                }}
+                onError={() => {
+                    console.error('Failed to load payment service');
+                    setToast({ message: 'Failed to load payment service. Please refresh the page.', type: 'error' });
+                }}
+            />
             {toast && (
                 <Toast
                     message={toast.message}
@@ -456,6 +616,52 @@ export default function CreateAWorkspacePage() {
                             </div>
                         )}
 
+                        {/* Step 3: Payment Details */}
+                        {currentStep === 3 && requiresPayment() && (
+                            <div className="bg-white rounded-lg border border-gray-200">
+                                <div className="p-6 border-b border-gray-200">
+                                    <h3 className="text-base font-semibold text-gray-900">Payment Details</h3>
+                                    <p className="text-sm text-gray-500 mt-1">Enter your card information securely</p>
+                                </div>
+                                <div className="p-6 space-y-4">
+                                    <div className="max-w-xl space-y-4">
+                                        {/* Card Holder Name */}
+                                        <div className="space-y-2 max-w-[551px]">
+                                            <label htmlFor="cardholderName" className="block text-sm font-medium text-gray-700">
+                                                Cardholder Name <span className="text-red-500">*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="cardholderName"
+                                                value={paymentMethod.cardholderName}
+                                                onChange={(e) => setPaymentMethod({ ...paymentMethod, cardholderName: e.target.value })}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                                                placeholder="John Doe"
+                                                required
+                                            />
+                                        </div>
+
+                                        {/* Card Number, Expiry, CVV replaced by 2Pay.js component */}
+                                        <div className="space-y-2">
+                                            <label className="block text-sm font-medium text-gray-700">
+                                                Card Details <span className="text-red-500">*</span>
+                                            </label>
+                                            <div id="card-element" className="w-full min-h-[150px]">
+                                                {/* 2Pay.js iframe will be mounted here */}
+                                            </div>
+                                        </div>
+
+                                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2 max-w-[551px]">
+                                            <IoAlertCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                                            <p className="text-xs text-blue-900">
+                                                Your payment information is encrypted and secure with 2checkout. We use industry-standard security measures to protect your data.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Navigation Buttons */}
                         <div className="flex items-center justify-between bg-white rounded-lg border border-gray-200 p-4">
                             <button
@@ -476,7 +682,12 @@ export default function CreateAWorkspacePage() {
                             </div>
                             <button
                                 type="submit"
-                                disabled={(currentStep === 2 && !selectedPlan) || uploadingLogo}
+                                disabled={
+                                    (currentStep === 2 && !selectedPlan) ||
+                                    (currentStep === 3 && requiresPayment() && (!paymentMethod.cardholderName || !twoPayReady)) ||
+                                    uploadingLogo ||
+                                    tokenizing
+                                }
                                 className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {uploadingLogo ? (
@@ -484,7 +695,12 @@ export default function CreateAWorkspacePage() {
                                         <AiOutlineLoading3Quarters className="animate-spin h-4 w-4" />
                                         Uploading...
                                     </span>
-                                ) : currentStep === 2 ? 'Create Workspace' : 'Continue'}
+                                ) : tokenizing ? (
+                                    <span className="flex items-center gap-2">
+                                        <AiOutlineLoading3Quarters className="animate-spin h-4 w-4" />
+                                        Validating...
+                                    </span>
+                                ) : currentStep === (requiresPayment() ? 3 : 2) ? 'Create Workspace' : 'Continue'}
                             </button>
                         </div>
                     </form>

@@ -29,6 +29,19 @@ export const API_HEADERS = {
   'clientId': process.env.NEXT_PUBLIC_CLIENT_ID || 'web-app',
 };
 
+// 2Checkout Configuration
+export const TWO_CHECKOUT_CONFIG = {
+  merchantCode: process.env.NEXT_PUBLIC_2CHECKOUT_MERCHANT_CODE || '',
+  isSandbox: process.env.NEXT_PUBLIC_2CHECKOUT_SANDBOX === 'true',
+  scriptUrls: {
+    sandbox: 'https://2pay-js.2checkout.com/v1/2pay.js',
+    production: 'https://secure.2checkout.com/checkout/api/2co.min.js'
+  },
+  get scriptUrl() {
+    return this.isSandbox ? this.scriptUrls.sandbox : this.scriptUrls.production;
+  }
+};
+
 // API Endpoints with full URLs
 export const API_ENDPOINTS = {
   LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
