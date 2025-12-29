@@ -3,38 +3,26 @@
 // Prevent static generation for this blocked route
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { useBilling } from "@/shared/hooks/useBilling";
+import { useSubscription } from "@/shared/hooks/useSubscription";
+import { useMultipleBilling } from "@/shared/hooks/useMultipleBilling";
+import BillingSkeleton from "@/shared/components/skeletons/BillingSkeleton";
 import Cookies from "js-cookie";
 import {
     HiOutlineChartBar as ChartBarIcon,
     HiOutlineCreditCard as CreditCardIcon,
-    HiOutlineClock as ClockIcon,
     HiOutlineCheckCircle as CheckCircleIcon,
     HiOutlineXCircle as XCircleIcon,
     HiOutlineExclamationCircle as ExclamationCircleIcon,
     HiOutlineCalendar as CalendarIcon,
     HiOutlineCurrencyDollar as CurrencyDollarIcon,
-    HiOutlineXMark as XMarkIcon,
-    HiOutlineTrash as TrashIcon,
-    HiOutlineStar as StarIcon,
-    HiStar as StarSolidIcon
 } from 'react-icons/hi2';
 import BudgetModal from './popups/BudgetModal';
 import AddPaymentModal from './popups/AddPaymentModal';
 import ManagePaymentModal from './popups/ManagePaymentModal';
-
-interface PaymentHistory {
-    id: string;
-    date: string;
-    description: string;
-    amount: number;
-    status: 'completed' | 'failed';
-    method: string;
-}
 
 interface PaymentDue {
     id: string;
@@ -46,10 +34,43 @@ interface PaymentDue {
 export default function BillingPage() {
     const router = useRouter();
     const { data: workspacesData } = useWorkspaces();
-    const { data: billingData } = useBilling();
 
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
+    const { data: subscriptionData, isLoading: loadingSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
+
+    // Collect all billing IDs from workspace and subscription
+    const billingIds = React.useMemo(() => {
+        const ids: string[] = [];
+
+        // Add workspace billing ID
+        if (subscriptionData?.billing?.workspaceBilling?.billingId) {
+            ids.push(subscriptionData.billing.workspaceBilling.billingId);
+        }
+
+        // Add billing IDs from subscription plans
+        if (subscriptionData?.billing?.subscriptionPlans) {
+            subscriptionData.billing.subscriptionPlans.forEach((plan: any) => {
+                if (plan.billingId) ids.push(plan.billingId);
+                if (plan.planId) ids.push(plan.planId);
+            });
+        }
+
+        // Add workspace billingID and planID
+        if (selectedWorkspace?.billingID) {
+            ids.push(selectedWorkspace.billingID);
+        }
+        if (selectedWorkspace?.planID) {
+            ids.push(selectedWorkspace.planID);
+        }
+
+        return ids;
+    }, [subscriptionData, selectedWorkspace]);
+
+    const { data: multipleBillingData, isLoading: loadingMultipleBilling } = useMultipleBilling(billingIds);
+
     const [selectedPeriod, setSelectedPeriod] = useState<'monthly' | 'annually'>('monthly');
+    const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
+    const [showAllPaymentHistory, setShowAllPaymentHistory] = useState(false);
     const [showBudgetModal, setShowBudgetModal] = useState(false);
     const [monthlyBudget, setMonthlyBudget] = useState(100.00);
     const [budgetAmount, setBudgetAmount] = useState('');
@@ -71,14 +92,58 @@ export default function BillingPage() {
         setAsDefault: false
     });
 
-    // Mock data - replace with actual API data
-    const [credits] = useState(250.50);
-    const [thisMonthCost] = useState(47.80);
-    const [paymentMethods, setPaymentMethods] = useState([
-        { id: '0', type: 'Account Credits', last4: '', expiry: '', isDefault: true, isSecondary: false },
-        { id: '1', type: 'Visa', last4: '4242', expiry: '12/25', isDefault: false, isSecondary: false },
-        { id: '2', type: 'Mastercard', last4: '5555', expiry: '09/26', isDefault: false, isSecondary: false }
-    ]);
+    // Get real data from subscription API
+    const credits = subscriptionData?.billing?.availableCredits || 0;
+    const thisMonthCost = subscriptionData?.billing?.monthToDateCost || 0;
+
+    // Transform real payment methods data and add Account Credits at the top
+    const realPaymentMethods = [
+        // Always add Account Credits first
+        {
+            id: '0',
+            type: 'Account Credits',
+            last4: '',
+            expiry: '',
+            isDefault: false,
+            isSecondary: false
+        },
+        // Then add other payment methods from API
+        ...(subscriptionData?.billing?.paymentMethods?.map((pm, index) => ({
+            id: (index + 1).toString(),
+            type: pm.type.charAt(0).toUpperCase() + pm.type.slice(1),
+            last4: pm.last4,
+            expiry: `${pm.expiryMonth}/${pm.expiryYear}`,
+            isDefault: pm.default,
+            isSecondary: pm.secondary
+        })) || [])
+    ];
+
+    const [paymentMethods, setPaymentMethods] = useState(realPaymentMethods);
+
+    // Update payment methods when subscription data changes
+    useEffect(() => {
+        const transformed = [
+            // Always add Account Credits first
+            {
+                id: '0',
+                type: 'Account Credits',
+                last4: '',
+                expiry: '',
+                isDefault: false,
+                isSecondary: false
+            },
+            // Then add other payment methods from API
+            ...(subscriptionData?.billing?.paymentMethods?.map((pm, index) => ({
+                id: (index + 1).toString(),
+                type: pm.type.charAt(0).toUpperCase() + pm.type.slice(1),
+                last4: pm.last4,
+                expiry: `${pm.expiryMonth}/${pm.expiryYear}`,
+                isDefault: pm.default,
+                isSecondary: pm.secondary
+            })) || [])
+        ];
+        setPaymentMethods(transformed);
+    }, [subscriptionData]);
 
     const [costBreakdown] = useState([
         { name: 'Compute', cost: 25.30, percentage: 53 },
@@ -102,17 +167,17 @@ export default function BillingPage() {
         { month: 'Dec', cost: 47.80 }
     ]);
 
-    const [paymentHistory] = useState<PaymentHistory[]>([
-        { id: '1', date: '2025-12-01', description: 'Monthly subscription', amount: 49.99, status: 'completed', method: 'Visa •••• 4242' },
-        { id: '2', date: '2025-11-01', description: 'Monthly subscription', amount: 49.99, status: 'completed', method: 'Visa •••• 4242' },
-        { id: '3', date: '2025-10-15', description: 'Additional storage', amount: 15.00, status: 'completed', method: 'Visa •••• 4242' },
-        { id: '4', date: '2025-10-01', description: 'Monthly subscription', amount: 49.99, status: 'failed', method: 'Visa •••• 4242' },
-        { id: '5', date: '2025-09-01', description: 'Monthly subscription', amount: 49.99, status: 'completed', method: 'Visa •••• 4242' },
-    ]);
+    const paymentHistory = subscriptionData?.billing?.paymentHistory || [];
 
-    const [paymentDue] = useState<PaymentDue[]>([
-        { id: '1', description: 'Monthly subscription - January 2026', amount: 49.99, dueDate: '2026-01-01' }
-    ]);
+    // Transform payment due data
+    const paymentDue: PaymentDue[] = subscriptionData?.billing?.workspaceBilling?.paymentDue?.due ? [
+        {
+            id: '1',
+            description: `Payment Due - ${new Date(subscriptionData.billing.workspaceBilling.paymentDue.periodStart).toLocaleDateString()} to ${new Date(subscriptionData.billing.workspaceBilling.paymentDue.periodEnd).toLocaleDateString()}`,
+            amount: subscriptionData.billing.workspaceBilling.paymentDue.amount,
+            dueDate: subscriptionData.billing.workspaceBilling.paymentDue.dueDate
+        }
+    ] : [];
 
     useEffect(() => {
         const saved = Cookies.get('pepcut_selected_workspace');
@@ -128,12 +193,6 @@ export default function BillingPage() {
             }
         }
     }, [workspacesData]);
-
-    const currentPlan = billingData?.billing?.plans?.find(
-        plan => plan.id === selectedWorkspace?.planID
-    );
-
-    const allPlans = billingData?.billing?.plans || [];
 
     const handleUpgrade = (planId: string) => {
         // Implement upgrade logic
@@ -241,6 +300,15 @@ export default function BillingPage() {
         }
     };
 
+    // Show skeleton while loading
+    if (loadingSubscription || loadingMultipleBilling) {
+        return (
+            <DashboardLayout className="p-6 bg-gray-50">
+                <BillingSkeleton />
+            </DashboardLayout>
+        );
+    }
+
     return (
         <DashboardLayout className="p-6 bg-gray-50">
             <div className="space-y-6">
@@ -254,7 +322,7 @@ export default function BillingPage() {
                             <p className="text-xs font-medium text-gray-600">Available Credits</p>
                             <CurrencyDollarIcon className="w-4 h-4 text-gray-400" />
                         </div>
-                        <p className="text-2xl font-bold text-gray-900">${credits.toFixed(2)}</p>
+                        <p className="text-2xl font-bold text-gray-900">${credits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                     </div>
 
                     {/* This Month Cost */}
@@ -263,7 +331,7 @@ export default function BillingPage() {
                             <p className="text-xs font-medium text-gray-600">Month to Date Cost</p>
                             <ChartBarIcon className="w-4 h-4 text-gray-400" />
                         </div>
-                        <p className="text-2xl font-bold text-gray-900">${thisMonthCost.toFixed(2)}</p>
+                        <p className="text-2xl font-bold text-gray-900">${thisMonthCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                         <p className="text-xs text-gray-500 mt-2">Dec 1 - Dec 20</p>
                     </div>
 
@@ -273,7 +341,7 @@ export default function BillingPage() {
                             <p className="text-xs font-medium text-gray-600">Monthly Forecast</p>
                             <ChartBarIcon className="w-4 h-4 text-gray-400" />
                         </div>
-                        <p className="text-2xl font-bold text-gray-900">${((thisMonthCost / 20) * 31).toFixed(2)}</p>
+                        <p className="text-2xl font-bold text-gray-900">${((thisMonthCost / 20) * 31).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                         <button
                             onClick={() => setShowBudgetModal(true)}
                             className="mt-3 w-full py-1.5 text-xs font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors"
@@ -310,7 +378,7 @@ export default function BillingPage() {
                                         </p>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-lg font-bold text-gray-900">${payment.amount.toFixed(2)}</p>
+                                        <p className="text-lg font-bold text-gray-900">${payment.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                                         <button className="mt-1 text-xs font-medium text-primary hover:underline">
                                             Pay Now
                                         </button>
@@ -326,95 +394,98 @@ export default function BillingPage() {
                     {/* Billing Plans */}
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                         <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-base font-semibold text-gray-900">Subscription Plans</h2>
-                            <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
-                                <button
-                                    onClick={() => setSelectedPeriod('monthly')}
-                                    className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${selectedPeriod === 'monthly'
-                                        ? 'bg-white text-gray-900 shadow-sm'
-                                        : 'text-gray-600 hover:text-gray-900'
-                                        }`}
-                                >
-                                    Monthly
-                                </button>
-                                <button
-                                    onClick={() => setSelectedPeriod('annually')}
-                                    className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${selectedPeriod === 'annually'
-                                        ? 'bg-white text-gray-900 shadow-sm'
-                                        : 'text-gray-600 hover:text-gray-900'
-                                        }`}
-                                >
-                                    Annually
-                                </button>
-                            </div>
+                            <h2 className="text-base font-semibold text-gray-900">
+                                Subscription Plans {multipleBillingData?.billings && multipleBillingData.billings.length > 0 && (
+                                    <span>({multipleBillingData.billings.filter(billing =>
+                                        billing.plans.find(plan => plan.id === subscriptionData?.billing?.workspaceBilling?.planId)
+                                    ).length})</span>
+                                )}
+                            </h2>
+                            <button className="text-xs font-medium text-primary hover:underline">
+                                View All
+                            </button>
                         </div>
 
                         <div className="space-y-3">
-                            {/* Pro Plan */}
-                            <div className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex-1">
-                                        <h3 className="text-sm font-bold text-gray-900 mb-1">Pro</h3>
-                                        <p className="text-xs text-gray-600">For Organizations</p>
-                                    </div>
-                                    <div className="text-right mr-4">
-                                        <p className="text-xl font-bold text-gray-900">
-                                            ${selectedPeriod === 'monthly' ? '49.99' : '499.99'}
-                                        </p>
-                                        <p className="text-xs text-gray-500">per {selectedPeriod === 'monthly' ? 'month' : 'year'}</p>
-                                    </div>
-                                    <button
-                                        onClick={() => handleUpgrade('pro')}
-                                        className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                                    >
-                                        Upgrade
-                                    </button>
+                            {loadingMultipleBilling ? (
+                                <div className="text-center py-8">
+                                    <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+                                    <p className="text-sm text-gray-500 mt-2">Loading plans...</p>
                                 </div>
-                            </div>
+                            ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
+                                <>
+                                    {multipleBillingData.billings.map((billing) => {
+                                        // Find the active plan for this billing
+                                        const activePlan = billing.plans.find(
+                                            plan => plan.id === subscriptionData?.billing?.workspaceBilling?.planId
+                                        );
 
-                            {/* Enterprice Plan */}
-                            <div className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex-1">
-                                        <h3 className="text-sm font-bold text-gray-900 mb-1">Enterprice</h3>
-                                        <p className="text-xs text-gray-600">For Large Organizations</p>
-                                    </div>
-                                    <div className="text-right mr-4">
-                                        <p className="text-xl font-bold text-gray-900">
-                                            ${selectedPeriod === 'monthly' ? '99.99' : '999.99'}
-                                        </p>
-                                        <p className="text-xs text-gray-500">per {selectedPeriod === 'monthly' ? 'month' : 'year'}</p>
-                                    </div>
-                                    <button
-                                        onClick={() => handleUpgrade('enterprice')}
-                                        className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                                    >
-                                        Upgrade
-                                    </button>
-                                </div>
-                            </div>
+                                        // Only render if there's an active plan
+                                        if (!activePlan) return null;
 
-                            {/* Enterprise Plan */}
-                            <div className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex-1">
-                                        <h3 className="text-sm font-bold text-gray-900 mb-1">Enterprise</h3>
-                                        <p className="text-xs text-gray-600">For large teams</p>
-                                    </div>
-                                    <div className="text-right mr-4">
-                                        <p className="text-xl font-bold text-gray-900">
-                                            ${selectedPeriod === 'monthly' ? '199.99' : '1999.99'}
-                                        </p>
-                                        <p className="text-xs text-gray-500">per {selectedPeriod === 'monthly' ? 'month' : 'year'}</p>
-                                    </div>
-                                    <button
-                                        onClick={() => handleUpgrade('enterprise')}
-                                        className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                                    >
-                                        Upgrade
-                                    </button>
+                                        // Determine if subscription is annual based on workspace or subscription data
+                                        const isAnnual = subscriptionData?.billing?.workspaceBilling?.annualy || false;
+                                        const price = isAnnual ? activePlan.annualPrice : activePlan.monthlyPrice;
+                                        const showPrice = !activePlan.payAsYouGo;
+                                        const isFree = price === 0;
+
+                                        return (
+                                            <div
+                                                key={`${billing.billingId}-${activePlan.id}`}
+                                                className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors"
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <h3 className="text-sm font-bold text-gray-900">{activePlan.name}</h3>
+                                                            <span className={`text-xs font-medium px-2 py-0.5 rounded ${isAnnual
+                                                                ? 'bg-purple-100 text-purple-700'
+                                                                : 'bg-blue-100 text-blue-700'
+                                                                }`}>
+                                                                {isAnnual ? 'Annually' : 'Monthly'}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-xs text-gray-600">{activePlan.description} - {billing.billingName}</p>
+                                                        {activePlan.payAsYouGo && (
+                                                            <p className="text-xs text-amber-600 mt-1 font-medium">Pay as you go</p>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-right mr-4">
+                                                        {showPrice ? (
+                                                            <>
+                                                                {isFree ? (
+                                                                    <p className="text-xl font-bold text-gray-900">Free</p>
+                                                                ) : (
+                                                                    <>
+                                                                        <p className="text-xl font-bold text-gray-900">
+                                                                            ${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                        </p>
+                                                                        <p className="text-xs text-gray-500">
+                                                                            per {isAnnual ? 'year' : 'month'}
+                                                                        </p>
+                                                                    </>
+                                                                )}
+                                                            </>
+                                                        ) : (
+                                                            <p className="text-sm font-medium text-gray-900">Custom Pricing</p>
+                                                        )}
+                                                    </div>
+                                                    <button
+                                                        onClick={() => handleUpgrade(activePlan.id)}
+                                                        className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
+                                                    >
+                                                        Upgrade
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </>
+                            ) : (
+                                <div className="text-center py-8">
+                                    <p className="text-sm text-gray-500">No active plan</p>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     </div>
 
@@ -429,41 +500,68 @@ export default function BillingPage() {
                                 + Add New
                             </button>
                         </div>
-                        <div className="space-y-3">
-                            {paymentMethods.map((method) => (
-                                <div key={method.id} className="flex items-center justify-between p-3 border border-gray-200 rounded">
-                                    <div className="flex items-center gap-3">
-                                        {method.type === 'Account Credits' ? (
-                                            <CurrencyDollarIcon className="w-5 h-5 text-gray-600" />
-                                        ) : (
-                                            <CreditCardIcon className="w-5 h-5 text-gray-600" />
-                                        )}
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">
-                                                {method.type === 'Account Credits' ? 'Account Credits' : `${method.type} •••• ${method.last4}`}
-                                            </p>
-                                            {method.expiry && (
-                                                <p className="text-xs text-gray-500">Expires {method.expiry}</p>
+                        {paymentMethods.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-12">
+                                <CreditCardIcon className="w-12 h-12 text-gray-300 mb-3" />
+                                <p className="text-sm text-gray-500 mb-1">No payment methods</p>
+                                <p className="text-xs text-gray-400 mb-4">Add a payment method to continue</p>
+                                <button
+                                    onClick={() => setShowAddPaymentModal(true)}
+                                    className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
+                                >
+                                    Add Payment Method
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="space-y-3">{paymentMethods.slice(0, showAllPaymentMethods ? 10 : 3).map((method) => (
+                                    <div key={method.id} className="flex items-center justify-between p-3 border border-gray-200 rounded">
+                                        <div className="flex items-center gap-3">
+                                            {method.type === 'Account Credits' ? (
+                                                <CurrencyDollarIcon className="w-5 h-5 text-gray-600" />
+                                            ) : (
+                                                <CreditCardIcon className="w-5 h-5 text-gray-600" />
+                                            )}
+                                            <div>
+                                                <p className="text-sm font-medium text-gray-900">
+                                                    {method.type === 'Account Credits' ? 'Account Credits' : `${method.type} •••• ${method.last4}`}
+                                                </p>
+                                                {method.type === 'Account Credits' ? (
+                                                    <p className="text-xs text-gray-500">${credits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} available</p>
+                                                ) : method.expiry && (
+                                                    <p className="text-xs text-gray-500">Expires {method.expiry}</p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            {method.isDefault && (
+                                                <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-1 rounded">Default</span>
+                                            )}
+                                            {method.isSecondary && (
+                                                <span className="text-xs font-medium text-gray-700 bg-gray-100 px-2 py-1 rounded">Secondary</span>
                                             )}
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        {method.isDefault && (
-                                            <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-1 rounded">Default</span>
-                                        )}
-                                        {method.isSecondary && (
-                                            <span className="text-xs font-medium text-gray-700 bg-gray-100 px-2 py-1 rounded">Secondary</span>
-                                        )}
-                                    </div>
+                                ))}
                                 </div>
-                            ))}
-                        </div>
-                        <button
-                            onClick={() => setShowManagePaymentModal(true)}
-                            className="w-full mt-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                        >
-                            Manage Payment Methods
-                        </button>
+                                {paymentMethods.length > 3 && !showAllPaymentMethods && (
+                                    <button
+                                        onClick={() => setShowAllPaymentMethods(true)}
+                                        className="w-full mt-3 py-2 text-sm font-medium text-primary hover:underline"
+                                    >
+                                        View More
+                                    </button>
+                                )}
+                            </>
+                        )}
+                        {paymentMethods.length > 0 && (
+                            <button
+                                onClick={() => setShowManagePaymentModal(true)}
+                                className="w-full mt-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                            >
+                                Manage Payment Methods
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -476,7 +574,7 @@ export default function BillingPage() {
                                 <div key={index}>
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-sm text-gray-700">{item.name}</span>
-                                        <span className="text-sm font-semibold text-gray-900">${item.cost.toFixed(2)}</span>
+                                        <span className="text-sm font-medium text-gray-900">${item.cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                     <div className="w-full bg-gray-100 rounded-full h-2">
                                         <div
@@ -491,7 +589,7 @@ export default function BillingPage() {
                         <div className="mt-4 pt-4 border-t border-gray-200">
                             <div className="flex items-center justify-between">
                                 <span className="text-sm font-semibold text-gray-900">Total This Month</span>
-                                <span className="text-lg font-bold text-primary">${costBreakdown.reduce((sum, item) => sum + item.cost, 0).toFixed(2)}</span>
+                                <span className="text-lg font-bold text-primary">${costBreakdown.reduce((sum, item) => sum + item.cost, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </div>
                         </div>
                     </div>
@@ -539,18 +637,18 @@ export default function BillingPage() {
                 </div>
 
                 {/* Budget Management */}
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base font-semibold text-gray-900">Budget Management</h2>
-                        <button
-                            onClick={() => setShowBudgetModal(true)}
-                            className="text-xs font-medium text-primary hover:underline"
-                        >
-                            {monthlyBudget > 0 ? 'Edit Budget' : '+ Create Budget'}
-                        </button>
-                    </div>
+                {monthlyBudget && (
+                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-base font-semibold text-gray-900">Budget Management</h2>
+                            <button
+                                onClick={() => setShowBudgetModal(true)}
+                                className="text-xs font-medium text-primary hover:underline"
+                            >
+                                Edit Budget
+                            </button>
+                        </div>
 
-                    {monthlyBudget > 0 ? (
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <div>
@@ -558,13 +656,13 @@ export default function BillingPage() {
                                     <p className="text-xs text-gray-500 mt-1">December 2025</p>
                                 </div>
                                 <div className="text-right">
-                                    <p className="text-2xl font-bold text-gray-900">${monthlyBudget.toFixed(2)}</p>
+                                    <p className="text-2xl font-bold text-gray-900">${monthlyBudget.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                                 </div>
                             </div>
 
                             <div>
                                 <div className="flex items-center justify-between mb-2">
-                                    <span className="text-sm text-gray-700">Spent: ${((thisMonthCost / 20) * 31).toFixed(2)}</span>
+                                    <span className="text-sm text-gray-700">Spent: ${((thisMonthCost / 20) * 31).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     <span className="text-sm font-medium text-gray-900">
                                         {(((thisMonthCost / 20) * 31 / monthlyBudget) * 100).toFixed(0)}%
                                     </span>
@@ -577,11 +675,11 @@ export default function BillingPage() {
                                 </div>
                                 <div className="flex items-center justify-between mt-2">
                                     <span className="text-xs text-gray-500">
-                                        Remaining: ${Math.max(monthlyBudget - ((thisMonthCost / 20) * 31), 0).toFixed(2)}
+                                        Remaining: ${Math.max(monthlyBudget - ((thisMonthCost / 20) * 31), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
                                     {((thisMonthCost / 20) * 31) > monthlyBudget && (
                                         <span className="text-xs font-medium text-red-600">
-                                            Over budget by ${(((thisMonthCost / 20) * 31) - monthlyBudget).toFixed(2)}
+                                            Over budget by ${(((thisMonthCost / 20) * 31) - monthlyBudget).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </span>
                                     )}
                                 </div>
@@ -622,78 +720,82 @@ export default function BillingPage() {
                                 </div>
                             </div>
                         </div>
-                    ) : (
-                        <div className="text-center py-8">
-                            <ChartBarIcon className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                            <p className="text-sm text-gray-600 mb-4">No budget set for this month</p>
-                            <button
-                                onClick={() => setShowBudgetModal(true)}
-                                className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                            >
-                                Create Budget
-                            </button>
-                        </div>
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {/* Payment History */}
                 <div className="bg-white border border-gray-200 rounded-lg p-6">
                     <h2 className="text-base font-semibold text-gray-900 mb-4">Payment History</h2>
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="border-b border-gray-200">
-                                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Date</th>
-                                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Description</th>
-                                    <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Method</th>
-                                    <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Amount</th>
-                                    <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {paymentHistory.map((payment) => (
-                                    <tr key={payment.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                                        <td className="py-3 px-2">
-                                            <p className="text-xs text-gray-900">
-                                                {new Date(payment.date).toLocaleDateString('en-US', {
-                                                    month: 'short',
-                                                    day: 'numeric',
-                                                    year: 'numeric'
-                                                })}
-                                            </p>
-                                        </td>
-                                        <td className="py-3 px-2">
-                                            <p className="text-xs text-gray-900">{payment.description}</p>
-                                        </td>
-                                        <td className="py-3 px-2">
-                                            <p className="text-xs text-gray-600">{payment.method}</p>
-                                        </td>
-                                        <td className="py-3 px-2 text-right">
-                                            <p className="text-xs font-medium text-gray-900">${payment.amount.toFixed(2)}</p>
-                                        </td>
-                                        <td className="py-3 px-2 text-right">
-                                            <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.status === 'completed'
-                                                ? 'bg-green-50 text-green-700'
-                                                : 'bg-red-50 text-red-700'
-                                                }`}>
-                                                {payment.status === 'completed' ? (
-                                                    <CheckCircleIcon className="w-3 h-3" />
-                                                ) : (
-                                                    <XCircleIcon className="w-3 h-3" />
-                                                )}
-                                                {payment.status === 'completed' ? 'Completed' : 'Failed'}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className="mt-4 flex justify-center">
-                        <button className="text-xs font-medium text-primary hover:underline">
-                            View All Transactions
-                        </button>
-                    </div>
+                    {paymentHistory.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-12">
+                            <CreditCardIcon className="w-12 h-12 text-gray-300 mb-3" />
+                            <p className="text-sm text-gray-500 mb-1">No payment history</p>
+                            <p className="text-xs text-gray-400">Your payment transactions will appear here</p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead>
+                                        <tr className="border-b border-gray-200">
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Date</th>
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Description</th>
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Method</th>
+                                            <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Amount</th>
+                                            <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {paymentHistory.slice(0, showAllPaymentHistory ? 10 : 3).map((payment) => (
+                                            <tr key={payment.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                                <td className="py-3 px-2">
+                                                    <p className="text-xs text-gray-900">
+                                                        {new Date(payment.date).toLocaleDateString('en-US', {
+                                                            month: 'short',
+                                                            day: 'numeric',
+                                                            year: 'numeric'
+                                                        })}
+                                                    </p>
+                                                </td>
+                                                <td className="py-3 px-2">
+                                                    <p className="text-xs text-gray-900">{payment.description}</p>
+                                                </td>
+                                                <td className="py-3 px-2">
+                                                    <p className="text-xs text-gray-600">{payment.method}</p>
+                                                </td>
+                                                <td className="py-3 px-2 text-right">
+                                                    <p className="text-xs font-medium text-gray-900">${payment.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                </td>
+                                                <td className="py-3 px-2 text-right">
+                                                    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.status === 'completed'
+                                                        ? 'bg-green-50 text-green-700'
+                                                        : 'bg-red-50 text-red-700'
+                                                        }`}>
+                                                        {payment.status === 'completed' ? (
+                                                            <CheckCircleIcon className="w-3 h-3" />
+                                                        ) : (
+                                                            <XCircleIcon className="w-3 h-3" />
+                                                        )}
+                                                        {payment.status === 'completed' ? 'Completed' : 'Failed'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {paymentHistory.length > 3 && !showAllPaymentHistory && (
+                                <div className="mt-4 flex justify-center">
+                                    <button
+                                        onClick={() => setShowAllPaymentHistory(true)}
+                                        className="text-xs font-medium text-primary hover:underline"
+                                    >
+                                        View More
+                                    </button>
+                                </div>
+                            )}
+                        </>
+                    )}
                 </div>
 
             </div>

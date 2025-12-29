@@ -16,7 +16,7 @@ export default function DashboardLayout({ children, className = "" }: DashboardL
                 </div>
                 <div className="w-full flex flex-col h-screen">
                     <DefaultHeader />
-                    <div className={`flex-1 overflow-y-auto ${className}`}>
+                    <div className={`flex-1 overflow-y-auto bg-gray-50 ${className}`}>
                         {children}
                     </div>
                 </div>

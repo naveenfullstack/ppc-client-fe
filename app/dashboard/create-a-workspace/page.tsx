@@ -73,7 +73,6 @@ export default function CreateAWorkspacePage() {
                 // Mount the card fields component in the desired HTML tag.
                 component.mount('#card-element');
                 componentRef.current = component;
-                console.log('2Pay.js component mounted');
             } catch (error) {
                 console.error('Error initializing 2Pay.js:', error);
             }
@@ -230,8 +229,7 @@ export default function CreateAWorkspacePage() {
                             setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
                         },
                         onSuccess: (uploadedAssetId, uploadedS3Url) => {
-                            console.log("Logo uploaded successfully, assetId:", uploadedAssetId);
-                            console.log("S3 URL:", uploadedS3Url);
+                            // Logo uploaded successfully
                         }
                     });
 
@@ -288,7 +286,6 @@ export default function CreateAWorkspacePage() {
 
                             jsPaymentClientRef.current.tokens.generate(componentRef.current, billingDetails)
                                 .then((response: any) => {
-                                    console.log('2Pay.js response:', response);
                                     resolve(response);
                                 })
                                 .catch((error: any) => {
@@ -297,35 +294,20 @@ export default function CreateAWorkspacePage() {
                                 });
                         });
 
-                        // Extract card details if available
+                        // Extract the token from 2Pay.js response
                         const token = tokenResponse.token;
-                        const cardDetails = tokenResponse.card || {};
-                        let expiryMonth = 0;
-                        let expiryYear = 0;
 
-                        if (cardDetails.expirationDate) {
-                            // Format is usually MM/YY or MM/YYYY
-                            const parts = cardDetails.expirationDate.split('/');
-                            if (parts.length === 2) {
-                                expiryMonth = parseInt(parts[0], 10);
-                                expiryYear = parseInt(parts[1], 10);
-                                // Normalize 2-digit year to 4-digit
-                                if (expiryYear < 100) expiryYear += 2000;
-                            }
-                        }
-
-                        // Tokenization successful - add payment method to workspace data
+                        // Add payment method - backend will handle fetching card details from 2Checkout
                         workspaceData.paymentMethod = {
                             token: token,
-                            type: cardDetails.type || 'card',
-                            last4: cardDetails.last4 || '****',
-                            expiryMonth: expiryMonth,
-                            expiryYear: expiryYear,
-                            cardHolderName: paymentMethod.cardholderName
+                            cardHolderName: paymentMethod.cardholderName,
+                            type: 'card',
+                            last4: '0000',
+                            expiryMonth: 1,
+                            expiryYear: new Date().getFullYear()
                         };
 
                         setTokenizing(false);
-                        console.log("Card tokenized successfully");
                     } catch (tokenError: any) {
                         console.error('Tokenization error:', tokenError);
                         setToast({ message: `Card validation failed: ${tokenError.message}`, type: 'error' });
@@ -335,15 +317,11 @@ export default function CreateAWorkspacePage() {
                 }
 
                 // Only make API call if free plan OR tokenization succeeded for paid plans
-                console.log("Creating workspace with data:", workspaceData);
-
                 const response = await apiClient.post(API_ENDPOINTS.WORKSPACE, workspaceData, {
                     headers: {
                         'Authorization': `Bearer ${getAuthToken() || ''}`
                     }
                 });
-
-                console.log("Workspace created successfully:", response.data);
 
                 // Update local user data with new workspace
                 const currentUser = getUser();
@@ -386,7 +364,6 @@ export default function CreateAWorkspacePage() {
                 src={scriptUrl}
                 onLoad={() => {
                     setTwoPayReady(true);
-                    console.log('2Pay.js loaded successfully');
                 }}
                 onError={() => {
                     console.error('Failed to load payment service');

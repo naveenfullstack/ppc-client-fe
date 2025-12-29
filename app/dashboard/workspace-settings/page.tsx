@@ -224,7 +224,7 @@ export default function WorkspaceSettings() {
                     <div className="flex items-start gap-6">
                         <div className="relative">
                             <img
-                                src={selectedWorkspace.s3Url || '/images/logo/Logo.svg'}
+                                src={selectedWorkspace.s3Url || '/images/company.jpg'}
                                 alt={selectedWorkspace.companyName}
                                 className="w-20 h-20 rounded-lg object-cover border border-gray-200"
                             />
@@ -285,64 +285,6 @@ export default function WorkspaceSettings() {
                                 disabled
                                 className="w-full px-4 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-500"
                             />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Billing Information */}
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-base font-semibold text-gray-900">Billing Information</h2>
-                        <button
-                            onClick={() => router.push('/dashboard/billing')}
-                            className="px-4 py-2 bg-primary text-white text-sm rounded hover:opacity-95 transition-opacity inline-flex items-center gap-2"
-                        >
-                            Change Plan
-                        </button>
-                    </div>
-                    <div className="space-y-4">
-                        {/* Current Plan */}
-                        {currentPlan && (
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                <div className="flex items-start justify-between mb-2">
-                                    <div>
-                                        <h3 className="text-sm font-semibold text-gray-900">{currentPlan.name}</h3>
-                                        <p className="text-xs text-gray-600 mt-1">{currentPlan.description}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className="text-lg font-bold text-gray-900">
-                                            {currentPlan.payAsYouGo ? 'Pay as you go' : currentPlan.monthlyPrice === 0 ? 'FREE' : `$${currentPlan.monthlyPrice}`}
-                                        </div>
-                                        {!currentPlan.payAsYouGo && currentPlan.monthlyPrice > 0 && (
-                                            <p className="text-xs text-gray-500">per month</p>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="mt-3 pt-3 border-t border-blue-200">
-                                    <p className="text-xs font-medium text-gray-700 mb-2">Plan Features:</p>
-                                    <div className="space-y-1">
-                                        {currentPlan.features.slice(0, 3).map((feature) => (
-                                            <div key={feature.id} className="flex items-center gap-2">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-blue-600"></div>
-                                                <p className="text-xs text-gray-700">{feature.name}</p>
-                                            </div>
-                                        ))}
-                                        {currentPlan.features.length > 3 && (
-                                            <p className="text-xs text-gray-500 ml-3.5">+{currentPlan.features.length - 3} more features</p>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Billing Details */}
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-600">Next Billing Date</span>
-                                <span className="text-sm font-medium text-gray-900">
-                                    {new Date(selectedWorkspace.billingDate).toLocaleDateString()}
-                                </span>
-                            </div>
                         </div>
                     </div>
                 </div>

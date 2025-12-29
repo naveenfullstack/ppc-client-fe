@@ -11,11 +11,12 @@ import DeploymentsTab from "../components/DeploymentsTab";
 import SEOTab from "../components/seo/SEOTab";
 import DomainTab from "../components/domainTab";
 import Link from "next/link";
+import OverviewTab from "../components/overview";
 
 export default function WebsiteDetailsPage() {
     const router = useRouter();
     const params = useParams();
-    const [activeTab, setActiveTab] = useState<'analytics' | 'deployments' | 'seo' | 'domain'>('analytics');
+    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'env'>('overview');
 
     return (
         <DashboardLayout>
@@ -41,9 +42,18 @@ export default function WebsiteDetailsPage() {
                 </div>
 
                 {/* Tabs Navigation */}
-                <div className="bg-white rounded-lg">
+                <div className="rounded-lg">
                     <div className="border-b border-gray-200">
                         <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setActiveTab('overview')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overview'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                Overview
+                            </button>
                             <button
                                 onClick={() => setActiveTab('analytics')}
                                 className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'analytics'
@@ -63,15 +73,6 @@ export default function WebsiteDetailsPage() {
                                 Domain
                             </button>
                             <button
-                                onClick={() => setActiveTab('deployments')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'deployments'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
-                            >
-                                Deployments
-                            </button>
-                            <button
                                 onClick={() => setActiveTab('seo')}
                                 className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
                                     ? 'border-blue-600 text-blue-600'
@@ -80,20 +81,12 @@ export default function WebsiteDetailsPage() {
                             >
                                 SEO
                             </button>
-                            <button
-                                onClick={() => setActiveTab('seo')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
-                            >
-                                ENV
-                            </button>
                         </div>
                     </div>
 
                     {/* Tab Content */}
                     <div className="py-6">
+                        {activeTab === 'overview' && <OverviewTab />}
                         {activeTab === 'analytics' && <AnalyticsTab />}
                         {activeTab === 'domain' && <DomainTab />}
                         {activeTab === 'deployments' && <DeploymentsTab />}

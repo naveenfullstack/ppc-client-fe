@@ -48,7 +48,9 @@ export const API_ENDPOINTS = {
   SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
+  CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,
   EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
+  MULTIPLE_BILLING: `${API_BASE_URLS.ADMIN}/billing/multiple`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
@@ -56,6 +58,7 @@ export const API_ENDPOINTS = {
   USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
   USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
+  SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

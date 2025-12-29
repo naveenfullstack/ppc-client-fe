@@ -6,6 +6,8 @@ export const dynamic = 'force-dynamic';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+import Cookies from "js-cookie";
 
 interface Website {
     id: string;
@@ -23,6 +25,8 @@ export default function WebBuilderPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState<string>("all");
     const [isLargeScreen, setIsLargeScreen] = useState(true);
+    const { data: workspacesData } = useWorkspaces();
+    const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
 
     useEffect(() => {
         const checkScreenSize = () => {
@@ -39,38 +43,51 @@ export default function WebBuilderPage() {
         return () => window.removeEventListener('resize', checkScreenSize);
     }, []);
 
-    const [websites, setWebsites] = useState<Website[]>([
-        {
-            id: "1",
-            name: "My Portfolio",
-            domain: "naveend.com",
-            status: "published",
-            thumbnail: `https://image.thum.io/get/width/400/crop/600/https://naveend.com`,
-            visits: 1243,
-            lastModified: "2 hours ago",
-            createdAt: "Jan 15, 2024",
-        },
-        {
-            id: "2",
-            name: "E-Commerce Store",
-            domain: "ido.lk",
-            status: "published",
-            thumbnail: `https://image.thum.io/get/width/400/crop/600/https://ido.lk`,
-            visits: 3456,
-            lastModified: "1 day ago",
-            createdAt: "Jan 10, 2024",
-        },
-        {
-            id: "3",
-            name: "Landing Page",
-            domain: "fitwin.co",
-            status: "draft",
-            thumbnail: `https://image.thum.io/get/width/400/crop/600/https://fitwin.co`,
-            visits: 0,
-            lastModified: "3 days ago",
-            createdAt: "Jan 5, 2024",
-        },
-    ]);
+    // Get selected workspace from cookies
+    useEffect(() => {
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved && workspacesData?.workspaces) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                const workspace = workspacesData.workspaces.find(w => w.workspaceId === workspaceData.workspaceId);
+                if (workspace) {
+                    setSelectedWorkspace(workspace);
+                }
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
+            }
+        }
+    }, [workspacesData]);
+
+    // Transform workspace websites to match Website interface
+    const websites: Website[] = selectedWorkspace?.websites?.map((site: any) => {
+        const formatDate = (dateString: string) => {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffTime = Math.abs(now.getTime() - date.getTime());
+            const diffMinutes = Math.floor(diffTime / (1000 * 60));
+            const diffHours = Math.floor(diffTime / (1000 * 60 * 60));
+
+            if (diffMinutes < 1) return "Just now";
+            if (diffMinutes < 60) return `${diffMinutes}m ago`;
+            if (diffHours < 12) return `${diffHours}h ago`;
+
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        };
+
+        return {
+            id: site.id,
+            name: site.name,
+            domain: site.domain || `${site.slug}.pepcut.com`,
+            status: site.published ? 'published' : 'draft',
+            thumbnail: site.domain && site.domain.trim() !== ''
+                ? `https://image.thum.io/get/width/400/crop/600/https://${site.domain}`
+                : '/images/website.jpg',
+            visits: site.visits || 0,
+            lastModified: formatDate(site.updatedAt),
+            createdAt: formatDate(site.createdAt),
+        };
+    }) || [];
 
     const filteredWebsites = websites.filter((website) => {
         const matchesSearch = website.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -193,15 +210,19 @@ export default function WebBuilderPage() {
                                 {/* Content */}
                                 <div className="p-4">
                                     <h3 className="text-base font-semibold text-gray-900 mb-1 truncate">{website.name}</h3>
-                                    <a
-                                        href={`https://${website.domain}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="text-sm text-blue-600 hover:text-blue-700 hover:underline mb-3 truncate block"
-                                    >
-                                        {website.domain}
-                                    </a>
+                                    {website.domain && !website.domain.includes('pepcut.com') ? (
+                                        <a
+                                            href={`https://${website.domain}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="text-sm text-blue-600 hover:text-blue-700 hover:underline mb-3 truncate block"
+                                        >
+                                            {website.domain}
+                                        </a>
+                                    ) : (
+                                        <div className="h-5 mb-3"></div>
+                                    )}
 
                                     <div className="flex items-center justify-between text-xs text-gray-500">
                                         <div className="flex items-center gap-1">

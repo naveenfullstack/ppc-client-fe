@@ -78,8 +78,8 @@ export default function CreateWebsitePage() {
                         </svg>
                         Back to Websites
                     </button>
-                    <h1 className="text-2xl font-bold text-gray-900">Create New Website</h1>
-                    <p className="text-sm text-gray-600 mt-1">Enter your website details to get started</p>
+                    <h1 className="text-2xl font-bold text-gray-900">Create New Website | Web Application</h1>
+                    <p className="text-sm text-gray-600 mt-1">Enter your website or webapp details to get started</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
@@ -90,7 +90,7 @@ export default function CreateWebsitePage() {
                         <div className="space-y-4">
                             <div>
                                 <label htmlFor="websiteName" className="block text-sm font-medium text-gray-700 mb-2">
-                                    Website Name <span className="text-red-500">*</span>
+                                    Website or WebApp Name <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
