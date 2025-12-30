@@ -6,6 +6,7 @@ import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oau
 import { apiClient, API_ENDPOINTS, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/api";
 import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
+import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";
 
 function AuthContent() {
   const searchParams = useSearchParams();
@@ -32,6 +33,11 @@ function AuthContent() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [direction, setDirection] = useState<'left' | 'right'>('right');
+
+  useVisitorTracking({
+    sendToAPI: true,
+    cacheDuration: 24 * 60 * 60 * 1000,
+  });
 
   // Check if user is already authenticated
   useEffect(() => {
