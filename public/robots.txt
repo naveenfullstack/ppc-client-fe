@@ -1,23 +1,24 @@
-# Pepcut - All-in-One Business Management Platform
-# https://pepcut.com/robots.txt
+# SEO Disabled - Do Not Index
+# All robots are blocked from crawling this site
 
 User-agent: *
-Allow: /
+Disallow: /
 
-# Disallow admin and private areas
-Disallow: /dashboard/
-Disallow: /api/
-Disallow: /auth/
-
-# Sitemap
-Sitemap: https://pepcut.com/sitemap.xml
-
-# Crawl-delay for specific bots (optional)
+# Block all search engines
 User-agent: Googlebot
-Allow: /
+Disallow: /
 
 User-agent: Bingbot
-Allow: /
+Disallow: /
 
 User-agent: Slurp
-Allow: /
+Disallow: /
+
+User-agent: DuckDuckBot
+Disallow: /
+
+User-agent: Baiduspider
+Disallow: /
+
+User-agent: YandexBot
+Disallow: /
