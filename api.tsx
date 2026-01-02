@@ -51,6 +51,7 @@ export const API_ENDPOINTS = {
   CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,
   EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
   MULTIPLE_BILLING: `${API_BASE_URLS.ADMIN}/billing/multiple`,
+  WORK_REQ: `${API_BASE_URLS.MAIN}/main/workplaces/work-requests`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,

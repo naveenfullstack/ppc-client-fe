@@ -168,11 +168,11 @@ export default function DefaultSideMenu() {
                         href="/dashboard/media"
                     />
 
-                    <MenuItem
+                    {/* <MenuItem
                         icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
                         href="/dashboard/marketplace"
-                    />
+                    /> */}
 
                     <MenuItem
                         icon={<LuHammer className={IconSize} />}
@@ -192,16 +192,16 @@ export default function DefaultSideMenu() {
                         href="/dashboard/password-manager"
                     />
 
-                    <MenuItem
+                    {/* <MenuItem
                         icon={<FaRegUser className={IconSize} />}
                         label="Users"
                         href="/dashboard/users"
-                    />
+                    /> */}
                 </div>
 
-                <p className="uppercase text-xs text-gray-400">Apps</p>
+                {/* <p className="uppercase text-xs text-gray-400">Apps</p> */}
 
-                <div className="text-gray-700 space-y-1">
+                {/* <div className="text-gray-700 space-y-1">
                     <MenuItem
                         icon={<AiTwotoneShop className={IconSize} />}
                         label="E - Commerce"
@@ -232,7 +232,7 @@ export default function DefaultSideMenu() {
                         label="Bookings"
                         href="/dashboard/bookings/all"
                     />
-                </div>
+                </div> */}
 
             </div>
         </div>

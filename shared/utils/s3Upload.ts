@@ -1,4 +1,5 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
 
 export interface S3UploadOptions {
@@ -207,4 +208,50 @@ export function validateFile(
     }
 
     return { valid: true };
+}
+
+/**
+ * Generate a signed URL for downloading/viewing an S3 object
+ * @param s3Url - The full S3 URL (e.g., https://bucket.s3.region.amazonaws.com/path/to/file)
+ * @param expiresIn - URL expiration time in seconds (default: 900 = 15 minutes)
+ * @returns Promise with signed URL or error
+ */
+export async function generateSignedUrl(
+    s3Url: string,
+    expiresIn: number = 900 // 15 minutes in seconds
+): Promise<{ success: boolean; signedUrl?: string; error?: string }> {
+    try {
+        // Parse the S3 URL to extract bucket and key
+        const url = new URL(s3Url);
+        const pathParts = url.pathname.split('/').filter(part => part);
+        const key = pathParts.join('/');
+
+        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+
+        const s3Client = new S3Client({
+            region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION,
+            credentials: {
+                accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID!,
+                secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY!,
+            },
+        });
+
+        const command = new GetObjectCommand({
+            Bucket: bucketName,
+            Key: key,
+        });
+
+        const signedUrl = await getSignedUrl(s3Client, command, { expiresIn });
+
+        return {
+            success: true,
+            signedUrl,
+        };
+    } catch (error: any) {
+        console.error('Error generating signed URL:', error);
+        return {
+            success: false,
+            error: error.message || 'Failed to generate signed URL',
+        };
+    }
 }

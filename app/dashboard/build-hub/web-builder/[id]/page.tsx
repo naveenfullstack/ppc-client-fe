@@ -32,13 +32,6 @@ export default function WebsiteDetailsPage() {
                         </svg>
                         Back to Websites
                     </Link>
-
-                    <Link
-                        href={`/dashboard/build-hub/web-builder/${params.id}/edit`}
-                        className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-                    >
-                        Edit Website
-                    </Link>
                 </div>
 
                 {/* Tabs Navigation */}
