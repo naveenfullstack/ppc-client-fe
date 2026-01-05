@@ -110,19 +110,6 @@ export default function ApiPage() {
         }
     };
 
-    const handleRegenerateKey = (id: string, type: 'api' | 'secret') => {
-        setApiKeys(prev => prev.map(key => {
-            if (key.id === id) {
-                if (type === 'api') {
-                    return { ...key, apiKey: `pk_live_${Math.random().toString(36).substring(2, 42)}` };
-                } else {
-                    return { ...key, secretKey: `sk_live_${Math.random().toString(36).substring(2, 42)}` };
-                }
-            }
-            return key;
-        }));
-    };
-
     const handleDeleteKey = (id: string) => {
         if (confirm("Are you sure you want to delete this API key? This action cannot be undone.")) {
             setApiKeys(prev => prev.filter(key => key.id !== id));
@@ -134,7 +121,7 @@ export default function ApiPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6">
+            <div className="p-6 max-w-4xl">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
                     <div>
@@ -196,25 +183,6 @@ export default function ApiPage() {
                                 </button>
                             </div>
 
-                            {/* Analytics */}
-                            <div className="grid grid-cols-3 gap-3 mb-4">
-                                <div>
-                                    <p className="text-xs text-gray-600 mb-0.5">Success rate</p>
-                                    <p className="text-lg font-bold text-gray-900">{apiKey.successRate}%</p>
-                                    <p className="text-xs text-gray-500">This month</p>
-                                </div>
-                                <div>
-                                    <p className="text-xs text-gray-600 mb-0.5">API calls</p>
-                                    <p className="text-lg font-bold text-gray-900">{apiKey.requests.toLocaleString()}</p>
-                                    <p className="text-xs text-gray-500">This month</p>
-                                </div>
-                                <div>
-                                    <p className="text-xs text-gray-600 mb-0.5">Rate limit</p>
-                                    <p className="text-lg font-bold text-gray-900">{apiKey.rateLimit.toLocaleString()}</p>
-                                    <p className="text-xs text-gray-500">Requests per day</p>
-                                </div>
-                            </div>
-
                             {/* API Key */}
                             <div className="space-y-3">
                                 <div>
@@ -242,12 +210,6 @@ export default function ApiPage() {
                                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                                 </svg>
-                                            </button>
-                                            <button
-                                                onClick={() => handleRegenerateKey(apiKey.id, 'api')}
-                                                className="px-2.5 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-300 rounded-md transition-colors"
-                                            >
-                                                Regenerate
                                             </button>
                                         </div>
                                     </div>
@@ -285,12 +247,6 @@ export default function ApiPage() {
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                                 </svg>
                                             </button>
-                                            <button
-                                                onClick={() => handleRegenerateKey(apiKey.id, 'secret')}
-                                                className="px-2.5 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-300 rounded-md transition-colors"
-                                            >
-                                                Regenerate
-                                            </button>
                                         </div>
                                     </div>
                                     <div className="bg-gray-50 border border-gray-300 rounded-md px-3 py-2">
@@ -302,12 +258,6 @@ export default function ApiPage() {
 
                                 {/* Metadata */}
                                 <div className="flex items-center gap-4 pt-1">
-                                    <div className="flex items-center gap-1.5 text-xs text-gray-600">
-                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                        <span>Last used: {apiKey.lastUsed}</span>
-                                    </div>
                                     <div className="flex items-center gap-1.5 text-xs text-gray-600">
                                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />

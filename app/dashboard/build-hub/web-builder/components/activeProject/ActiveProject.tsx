@@ -6,9 +6,10 @@ import { FaLink } from "react-icons/fa6";
 import { IoDocumentOutline } from "react-icons/io5";
 import { MdOutlineFileDownload } from "react-icons/md";
 import { VscLoading } from "react-icons/vsc";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/api";
 import { uploadToS3, generateSignedUrl } from "@/shared/utils/s3Upload";
 import { getAuthToken } from "@/shared/utils/auth";
+import Toast from "@/shared/components/Toast";
 
 interface Attachment {
     assetId: string;
@@ -25,6 +26,8 @@ interface ProcessStep {
     lastUpdatedDate: string;
     isCompleted: boolean;
     attachments: Attachment[];
+    approvalReq?: boolean;
+    approval?: boolean;
 }
 
 interface Requirement {
@@ -83,6 +86,48 @@ export default function ActiveProject({
     const [attachments, setAttachments] = useState<File[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
+    const [approvingProcessId, setApprovingProcessId] = useState<string | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
+
+    // Handle approving a process step
+    const handleApproveProcess = async (requestId: string, processId: string) => {
+        setApprovingProcessId(processId);
+
+        try {
+            const token = getAuthToken();
+
+            const response = await apiClient.patch(
+                API_ENDPOINTS.WORK_REQ_PROCESS_APPROVE(requestId, processId),
+                {},
+                {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json',
+                        'apiKey': API_HEADERS.apiKey,
+                        'clientId': API_HEADERS.clientId,
+                    }
+                }
+            );
+
+            console.log('Process approved successfully:', response.data);
+
+            // Show success toast
+            setToast({ message: 'Process approved successfully!', type: 'success' });
+
+            // Refresh the dev requests to show updated data
+            // Parent component should handle refetching
+            setDevRequests([...devRequests]);
+
+        } catch (error: any) {
+            console.error('Error approving process:', error);
+            setToast({
+                message: error.response?.data?.message || error.message || 'Failed to approve process. Please try again.',
+                type: 'error'
+            });
+        } finally {
+            setApprovingProcessId(null);
+        }
+    };
 
     // Handle generating signed URLs for attachments
     const handleAttachmentClick = async (s3Url: string, fileName: string, e: React.MouseEvent) => {
@@ -96,11 +141,11 @@ export default function ActiveProject({
                 window.open(result.signedUrl, '_blank');
             } else {
                 console.error('Failed to generate signed URL:', result.error);
-                alert('Failed to open file. Please try again.');
+                setToast({ message: 'Failed to open file. Please try again.', type: 'error' });
             }
         } catch (error) {
             console.error('Error opening attachment:', error);
-            alert('Failed to open file. Please try again.');
+            setToast({ message: 'Failed to open file. Please try again.', type: 'error' });
         }
     };
 
@@ -341,8 +386,15 @@ export default function ActiveProject({
                                         ) : (
                                             <VscLoading className="text-orange-400 text-2xl animate-spin" />
                                         )}
-                                        <div className="space-y-1">
-                                            <p className="text-sm font-semibold">{processStep.name}</p>
+                                        <div className="space-y-2">
+                                            <div className="flex items-center gap-2">
+                                                <p className="text-sm font-semibold">{processStep.name}</p>
+                                                {processStep.approval && (
+                                                    <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full border border-green-200">
+                                                        Approved
+                                                    </span>
+                                                )}
+                                            </div>
                                             {processStep.domain && (
                                                 <a href={processStep.domain} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-600 text-sm font-semibold">
                                                     {processStep.domain.replace(/^https?:\/\//, '')}<FaLink />
@@ -377,13 +429,24 @@ export default function ActiveProject({
                                                 year: 'numeric'
                                             })}
                                         </p>
-                                        {/* {!processStep.isCompleted && (
+                                        {processStep.approvalReq && !processStep.approval && (
                                             <div className="flex justify-end">
-                                                <button className="bg-blue-600 text-white p-1 px-4 font-semibold text-sm rounded hover:bg-blue-700 transition-colors">
-                                                    Approve
+                                                <button
+                                                    onClick={() => handleApproveProcess(selectedRequest.id!, processStep.processId!)}
+                                                    disabled={approvingProcessId === processStep.processId}
+                                                    className="bg-blue-600 text-white p-1 px-4 font-semibold text-sm rounded hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed flex items-center gap-2"
+                                                >
+                                                    {approvingProcessId === processStep.processId ? (
+                                                        <>
+                                                            <VscLoading className="animate-spin" />
+                                                            Approving...
+                                                        </>
+                                                    ) : (
+                                                        'Approve'
+                                                    )}
                                                 </button>
                                             </div>
-                                        )} */}
+                                        )}
                                     </div>
                                 </div>
                             ))
@@ -737,6 +800,15 @@ export default function ActiveProject({
                     </div>
                 )}
             </div>
+
+            {/* Toast Notification */}
+            {toast && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
 
             {/* Development Requests List */}
             {!showRequestForm && devRequests.length > 0 && (

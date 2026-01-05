@@ -104,7 +104,7 @@ export default function BillingPage() {
             type: 'Account Credits',
             last4: '',
             expiry: '',
-            isDefault: false,
+            isDefault: (subscriptionData?.billing?.availableCredits || 0) > 0,
             isSecondary: false
         },
         // Then add other payment methods from API
@@ -129,7 +129,7 @@ export default function BillingPage() {
                 type: 'Account Credits',
                 last4: '',
                 expiry: '',
-                isDefault: false,
+                isDefault: (subscriptionData?.billing?.availableCredits || 0) > 0,
                 isSecondary: false
             },
             // Then add other payment methods from API

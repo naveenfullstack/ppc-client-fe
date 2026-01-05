@@ -52,6 +52,7 @@ export const API_ENDPOINTS = {
   EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
   MULTIPLE_BILLING: `${API_BASE_URLS.ADMIN}/billing/multiple`,
   WORK_REQ: `${API_BASE_URLS.MAIN}/main/workplaces/work-requests`,
+  WORK_REQ_PROCESS_APPROVE: (requestId: string, processId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/work-requests/${requestId}/process/${processId}/approve`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
