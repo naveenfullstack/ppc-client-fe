@@ -323,19 +323,26 @@ export default function CreateAWorkspacePage() {
                     }
                 });
 
-                // Update local user data with new workspace
+                // Update local user data with new workspace and set as selected
                 const currentUser = getUser();
                 if (currentUser && response.data.workspace?.workspaceId) {
+                    const newWorkspaceId = response.data.workspace.workspaceId;
+
+                    // Update user with new workspace
                     const updatedUser = {
                         ...currentUser,
-                        workspaces: [...(currentUser.workspaces || []), response.data.workspace.workspaceId]
+                        workspaces: [...(currentUser.workspaces || []), newWorkspaceId]
                     };
                     setUser(updatedUser);
+
+                    // Set the newly created workspace as selected
+                    document.cookie = `selectedWorkspace=${newWorkspaceId}; path=/; max-age=31536000`;
                 }
 
                 setToast({ message: 'Workspace created successfully!', type: 'success' });
                 setTimeout(() => {
-                    router.push("/dashboard");
+                    // Full page refresh to reload all data with new workspace
+                    window.location.href = "/dashboard";
                 }, 1500);
             } catch (error: any) {
                 console.error("Failed to create workspace:", error);

@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
+import Link from "next/link";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -51,12 +52,12 @@ export default function Dashboard() {
                 <h1 className="text-4xl font-bold mb-3 leading-tight">Welcome to Pepcut!</h1>
                 <p className="text-blue-100 text-lg mb-6">Your all-in-one business management platform. Let's get started on building something amazing.</p>
                 <div className="flex items-center gap-4">
-                  <button className="bg-white text-blue-700 px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-50 transition-colors text-sm">
-                    Create Workspace
-                  </button>
-                  {/* <button className="bg-white/10 backdrop-blur-sm text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-white/20 transition-colors text-sm border border-white/20">
-                          Watch Tutorial
-                        </button> */}
+                  <Link
+                    href="/dashboard/create-a-workspace"
+                    className="bg-white text-blue-700 px-5 py-2.5 rounded-lg font-semibold hover:bg-white/90 transition-colors text-sm"
+                  >
+                    Go to Workspaces
+                  </Link>
                 </div>
               </div>
             </div>

@@ -12,6 +12,7 @@ import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
+import { TbWorldWww } from "react-icons/tb";
 
 
 export default function DefaultSideMenu() {
@@ -166,6 +167,12 @@ export default function DefaultSideMenu() {
                         icon={<FiImage className={IconSize} />}
                         label="Media"
                         href="/dashboard/media"
+                    />
+
+                    <MenuItem
+                        icon={<TbWorldWww className={IconSize} />}
+                        label="Domain"
+                        href="/dashboard/domain"
                     />
 
                     {/* <MenuItem

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'dev';
@@ -47,12 +48,15 @@ export const API_ENDPOINTS = {
   LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
   SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
+
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
   CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,
+
   EARLY_ACCESS: `${API_BASE_URLS.MAIN}/main/early-access`,
   MULTIPLE_BILLING: `${API_BASE_URLS.ADMIN}/billing/multiple`,
   WORK_REQ: `${API_BASE_URLS.MAIN}/main/workplaces/work-requests`,
   WORK_REQ_PROCESS_APPROVE: (requestId: string, processId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/work-requests/${requestId}/process/${processId}/approve`,
+  USER_ANALYTICS: (workspaceId: string, projectId: string) => `${API_BASE_URLS.MAIN}/v1/analytics/overall?workspaceId=${workspaceId}&projectId=${projectId}`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
@@ -61,6 +65,14 @@ export const API_ENDPOINTS = {
   USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
   SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
+
+  // Domain
+  DOMAIN: `${API_BASE_URLS.MAIN}/main/domain`,
+  DOMAIN_STATUS: `${API_BASE_URLS.MAIN}/main/domain/status`,
+  DOMAIN_DELETE: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/remove/${workspaceId}/${zoneId}`,
+  DNS: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
+  DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
+  DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}/${recordId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)
@@ -69,6 +81,20 @@ export const apiClient = axios.create({
   withCredentials: false,
   timeout: 30000,
 });
+
+// Add request interceptor to include Bearer token
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = Cookies.get('pepcut_auth_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
 // Add response interceptor for error handling
 apiClient.interceptors.response.use(
