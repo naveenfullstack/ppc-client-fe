@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'dev';
-const ACTIVE_ENV: Environment = 'dev'; // Change this to 'local' or 'dev' as needed
+const ACTIVE_ENV: Environment = 'local'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
@@ -73,6 +73,12 @@ export const API_ENDPOINTS = {
   DNS: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
   DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
   DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}/${recordId}`,
+
+  APP_DOMAIN: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains`,
+  APP_DOMAIN_BY_ID: (websiteId: string, workspaceId: string, domainId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains/${domainId}`,
+  SEO: `${API_BASE_URLS.MAIN}/main/workplaces/seo`,
+  ADD_SEO: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}`,
+  REMOVE_SEO: (websiteId: string, workspaceId: string, seoId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}/${seoId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)
@@ -166,6 +172,7 @@ export interface SuperAdmin {
 }
 
 export interface Workspace {
+  websites: any;
   s3Url: string | undefined;
   workspaceId: string;
   companyName: string;

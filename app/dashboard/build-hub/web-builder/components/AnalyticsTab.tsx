@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAnalytics } from "@/shared/hooks/useAnalytics";
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import Cookies from "js-cookie";
 
 interface AnalyticsData {
@@ -59,41 +60,48 @@ interface AnalyticsData {
 
 export default function AnalyticsTab() {
     const params = useParams();
+    const { data: workspacesData } = useWorkspaces();
     const [workspaceId, setWorkspaceId] = useState<string>("");
     const [projectId, setProjectId] = useState<string>("");
     const [isPublished, setIsPublished] = useState<boolean>(false);
 
-    // Get workspace and project info from cookies and URL
+    // Get workspace and project info from live data and cookies
     useEffect(() => {
         const selectedWorkspaceData = Cookies.get('pepcut_selected_workspace');
 
-        if (selectedWorkspaceData) {
+        if (selectedWorkspaceData && workspacesData?.workspaces) {
             try {
-                const workspace = JSON.parse(selectedWorkspaceData);
-                const wsId = workspace?.workspaceId;
+                const savedWorkspace = JSON.parse(selectedWorkspaceData);
+                const wsId = savedWorkspace?.workspaceId;
                 const prjId = params?.id as string;
 
                 if (wsId && prjId) {
                     setWorkspaceId(wsId);
                     setProjectId(prjId);
 
-                    // Check if website is published
-                    const websiteData = workspace?.websites?.find((site: any) => site.id === prjId);
-                    const publishedStatus = websiteData?.published === true;
-                    setIsPublished(publishedStatus);
+                    // Get fresh workspace data from the hook
+                    const workspace = workspacesData.workspaces.find(w => w.workspaceId === wsId);
 
-                    console.log('Analytics Tab - Website Data:', {
+                    // Check if website has production domain from fresh data
+                    const websiteData = workspace?.websites?.find((site: any) => site.id === prjId);
+                    const hasProductionDomain = Array.isArray(websiteData?.domain)
+                        ? websiteData.domain.some((d: any) => d.environment === 'production')
+                        : false;
+                    setIsPublished(hasProductionDomain);
+
+                    console.log('Analytics Tab - Fresh Website Data:', {
                         projectId: prjId,
                         websiteData,
-                        published: websiteData?.published,
-                        publishedStatus
+                        domains: websiteData?.domain,
+                        hasProductionDomain,
+                        domainCheck: websiteData?.domain?.map((d: any) => ({ name: d.name, env: d.environment }))
                     });
                 }
             } catch (err) {
                 console.error("Error parsing workspace data:", err);
             }
         }
-    }, [params?.id]);
+    }, [params?.id, workspacesData]);
 
     // Use the analytics hook - only enabled when published
     const { data: analyticsData, isLoading, error: apiError, refetch } = useAnalytics({
@@ -136,7 +144,7 @@ export default function AnalyticsTab() {
                     </div>
 
                     {/* Message */}
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Website Not Published Yet</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Website Domain not Production yet</h3>
                     <p className="text-sm text-gray-600">In order to see analytics, website should be published</p>
                 </div>
             </div>

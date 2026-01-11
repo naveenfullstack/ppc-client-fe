@@ -26,6 +26,18 @@ export default function SEODetailView({ data, onBack }: SEODetailProps) {
         return 'border-red-600';
     };
 
+    const getStatusColor = (status: string) => {
+        if (status === 'good') return 'text-green-600';
+        if (status === 'warning') return 'text-yellow-600';
+        return 'text-red-600';
+    };
+
+    const getStatusBgColor = (status: string) => {
+        if (status === 'good') return 'bg-green-50 border-green-200';
+        if (status === 'warning') return 'bg-yellow-50 border-yellow-200';
+        return 'bg-red-50 border-red-200';
+    };
+
     return (
         <div className="space-y-4">
             {/* Back Button */}
@@ -73,6 +85,140 @@ export default function SEODetailView({ data, onBack }: SEODetailProps) {
                     <div className="text-sm font-semibold text-gray-900">{data.performance?.speedIndex || 'N/A'}</div>
                 </div>
             </div>
+
+            {/* Scoring Breakdown */}
+            {data.scoringBreakdown && (
+                <div className="space-y-3">
+                    {/* SEO Breakdown */}
+                    {data.scoringBreakdown.seo && (
+                        <div className="bg-white border border-gray-200 rounded p-3">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xs font-semibold text-gray-900">SEO Score Breakdown</h3>
+                                <div className="flex items-center gap-2">
+                                    <span className={`text-sm font-bold ${getScoreColor(data.scoringBreakdown.seo.score)}`}>
+                                        {data.scoringBreakdown.seo.score}/{data.scoringBreakdown.seo.maxScore}
+                                    </span>
+                                    <span className="text-xs text-gray-500">({data.scoringBreakdown.seo.percentage})</span>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                {data.scoringBreakdown.seo.categories?.map((category: any, idx: number) => (
+                                    <div key={idx} className={`p-2 rounded border ${getStatusBgColor(category.status)}`}>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <span className="text-xs font-semibold text-gray-900">{category.name}</span>
+                                            <span className={`text-xs font-bold ${getStatusColor(category.status)}`}>
+                                                {category.pointsEarned}/{category.pointsPossible}
+                                            </span>
+                                        </div>
+                                        {category.issues && category.issues.length > 0 && (
+                                            <div className="space-y-1 mt-2">
+                                                {category.issues.map((issue: string, i: number) => (
+                                                    <div key={i} className="flex items-start gap-1">
+                                                        <FiAlertTriangle className="text-amber-600 text-xs mt-0.5 flex-shrink-0" />
+                                                        <span className="text-xs text-gray-700">{issue}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {category.recommendations && category.recommendations.length > 0 && (
+                                            <div className="space-y-1 mt-1">
+                                                {category.recommendations.map((rec: string, i: number) => (
+                                                    <div key={i} className="flex items-start gap-1">
+                                                        <span className="text-blue-600 text-xs mt-0.5">💡</span>
+                                                        <span className="text-xs text-gray-600 italic">{rec}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Performance Breakdown */}
+                    {data.scoringBreakdown.performance && (
+                        <div className="bg-white border border-gray-200 rounded p-3">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xs font-semibold text-gray-900">Performance Score Breakdown</h3>
+                                <div className="flex items-center gap-2">
+                                    <span className={`text-sm font-bold ${getScoreColor(data.scoringBreakdown.performance.score)}`}>
+                                        {data.scoringBreakdown.performance.score}/{data.scoringBreakdown.performance.maxScore}
+                                    </span>
+                                    <span className="text-xs text-gray-500">({data.scoringBreakdown.performance.percentage})</span>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                {data.scoringBreakdown.performance.categories?.map((category: any, idx: number) => (
+                                    <div key={idx} className={`p-2 rounded border ${getStatusBgColor(category.status)}`}>
+                                        <div className="flex items-center justify-between mb-1">
+                                            <span className="text-xs font-semibold text-gray-900">{category.name}</span>
+                                            <span className={`text-xs font-bold ${getStatusColor(category.status)}`}>
+                                                {category.pointsEarned}/{category.pointsPossible}
+                                            </span>
+                                        </div>
+                                        {category.issues && category.issues.length > 0 && (
+                                            <div className="space-y-1 mt-2">
+                                                {category.issues.map((issue: string, i: number) => (
+                                                    <div key={i} className="flex items-start gap-1">
+                                                        <FiAlertTriangle className="text-amber-600 text-xs mt-0.5 flex-shrink-0" />
+                                                        <span className="text-xs text-gray-700">{issue}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {category.recommendations && category.recommendations.length > 0 && (
+                                            <div className="space-y-1 mt-1">
+                                                {category.recommendations.map((rec: string, i: number) => (
+                                                    <div key={i} className="flex items-start gap-1">
+                                                        <span className="text-blue-600 text-xs mt-0.5">💡</span>
+                                                        <span className="text-xs text-gray-600 italic">{rec}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Content Breakdown */}
+                    {data.scoringBreakdown.content && (
+                        <div className="bg-white border border-gray-200 rounded p-3">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-xs font-semibold text-gray-900">Content Score Breakdown</h3>
+                                <div className="flex items-center gap-2">
+                                    <span className={`text-sm font-bold ${getScoreColor(data.scoringBreakdown.content.score)}`}>
+                                        {data.scoringBreakdown.content.score}/{data.scoringBreakdown.content.maxScore}
+                                    </span>
+                                    <span className="text-xs text-gray-500">({data.scoringBreakdown.content.percentage})</span>
+                                </div>
+                            </div>
+                            {data.scoringBreakdown.content.issues && data.scoringBreakdown.content.issues.length > 0 && (
+                                <div className="space-y-1 mb-2">
+                                    {data.scoringBreakdown.content.issues.map((issue: string, i: number) => (
+                                        <div key={i} className="flex items-start gap-1 p-2 bg-red-50 border border-red-200 rounded">
+                                            <FiAlertTriangle className="text-red-600 text-xs mt-0.5 flex-shrink-0" />
+                                            <span className="text-xs text-gray-700">{issue}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {data.scoringBreakdown.content.recommendations && data.scoringBreakdown.content.recommendations.length > 0 && (
+                                <div className="space-y-1">
+                                    {data.scoringBreakdown.content.recommendations.map((rec: string, i: number) => (
+                                        <div key={i} className="flex items-start gap-1 p-2 bg-blue-50 border border-blue-200 rounded">
+                                            <span className="text-blue-600 text-xs mt-0.5">💡</span>
+                                            <span className="text-xs text-gray-600 italic">{rec}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Basic Info & Meta Tags */}
             <div className="grid grid-cols-2 gap-3">

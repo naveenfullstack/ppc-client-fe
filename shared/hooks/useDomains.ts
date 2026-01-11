@@ -28,7 +28,7 @@ interface DomainStatusResponse {
   domains: DomainRecord[];
 }
 
-export const useDomains = (workspaceId: string | null) => {
+export const useDomains = (workspaceId: string | null, autoFetch: boolean = true) => {
   const [domains, setDomains] = useState<DomainRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,11 +109,11 @@ export const useDomains = (workspaceId: string | null) => {
   };
 
   useEffect(() => {
-    // Only fetch if workspaceId changed and not already fetching
-    if (workspaceId && workspaceId !== lastFetchedWorkspaceRef.current && !isFetchingRef.current) {
+    // Only fetch if autoFetch is enabled, workspaceId changed and not already fetching
+    if (autoFetch && workspaceId && workspaceId !== lastFetchedWorkspaceRef.current && !isFetchingRef.current) {
       fetchDomains();
     }
-  }, [workspaceId]);
+  }, [workspaceId, autoFetch]);
 
   return {
     domains,
@@ -123,5 +123,6 @@ export const useDomains = (workspaceId: string | null) => {
     fetchDomains,
     deleteDomain,
     addDomain,
+    isCached: lastFetchedWorkspaceRef.current === workspaceId && domains.length > 0,
   };
 };

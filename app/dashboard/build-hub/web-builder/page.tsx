@@ -75,14 +75,19 @@ export default function WebBuilderPage() {
             return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         };
 
+        // Get production domain from domain array
+        const productionDomain = Array.isArray(site.domain)
+            ? site.domain.find((d: any) => d.environment === 'production')
+            : null;
+
+        const domainName = productionDomain?.name || `${site.slug}.pepcut.com`;
+
         return {
             id: site.id,
             name: site.name,
-            domain: site.domain || `${site.slug}.pepcut.com`,
+            domain: domainName,
             status: site.published ? 'published' : 'draft',
-            thumbnail: site.domain && site.domain.trim() !== ''
-                ? `https://image.thum.io/get/width/400/crop/600/https://${site.domain}`
-                : '/images/website.jpg',
+            thumbnail: '/images/website.jpg',
             visits: site.visits || 0,
             lastModified: formatDate(site.updatedAt),
             createdAt: formatDate(site.createdAt),
@@ -210,13 +215,16 @@ export default function WebBuilderPage() {
                                 {/* Content */}
                                 <div className="p-4">
                                     <h3 className="text-base font-semibold text-gray-900 mb-1 truncate">{website.name}</h3>
-                                    {website.domain && !website.domain.includes('pepcut.com') ? (
+                                    {website.domain ? (
                                         <a
                                             href={`https://${website.domain}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             onClick={(e) => e.stopPropagation()}
-                                            className="text-sm text-blue-600 hover:text-blue-700 hover:underline mb-3 truncate block"
+                                            className={`text-sm mb-3 truncate block ${website.domain.includes('pepcut.com')
+                                                    ? 'text-gray-600 hover:text-gray-700'
+                                                    : 'text-blue-600 hover:text-blue-700 hover:underline'
+                                                }`}
                                         >
                                             {website.domain}
                                         </a>
