@@ -88,7 +88,7 @@ export default function SEOTab() {
         setIsScanning(true);
         try {
             const response = await apiClient.post(`${API_ENDPOINTS.SEO}/overall`, {
-                urls: ["https://pepcut.com/", "https://fitwin.co", "https://smilelineconsulting.co.uk"]
+                urls: urls
             });
 
             if (response.data.success && response.data.results) {
@@ -171,7 +171,7 @@ export default function SEOTab() {
             // Refetch workspace data - useEffect will update currentWebsite automatically
             await refetchWorkspaces();
             console.log('Refetched workspace data after adding SEO path');
-            
+
             setNewSEOPath('');
             setToast({ message: 'SEO path added successfully', type: 'success' });
         } catch (error: any) {
@@ -196,7 +196,7 @@ export default function SEOTab() {
             // Refetch workspace data - useEffect will update currentWebsite automatically
             await refetchWorkspaces();
             console.log('Refetched workspace data after deleting SEO path');
-            
+
             setToast({ message: 'SEO path removed successfully', type: 'success' });
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to remove SEO path';
@@ -370,6 +370,26 @@ export default function SEOTab() {
                 <div className="text-center">
                     <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mb-3"></div>
                     <p className="text-sm text-gray-600">Loading SEO details...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Check if there's no production domain
+    const hasProductionDomain = currentWebsite?.domain?.some((d: any) => d.environment === 'production');
+
+    // Show no production domain state
+    if (!hasProductionDomain && currentWebsite) {
+        return (
+            <div className="flex items-center justify-center py-16 border border-gray-300 bg-white rounded max-w-4xl">
+                <div className="text-center max-w-md">
+                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 mb-4">
+                        <svg className="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Website Domain not Production yet</h3>
+                    <p className="text-sm text-gray-500">In order to see SEO analysis, website should have a production domain</p>
                 </div>
             </div>
         );
