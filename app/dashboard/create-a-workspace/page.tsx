@@ -37,13 +37,13 @@ export default function CreateAWorkspacePage() {
     const [uploadProgress, setUploadProgress] = useState(0);
     const [assetId, setAssetId] = useState("");
     const [s3Url, setS3Url] = useState("");
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
+    const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
     const [formData, setFormData] = useState({
-        companyName: ""
+        companyName: "",
+        cardholderName: ""
     });
     const [paymentMethod, setPaymentMethod] = useState({
         cardNumber: '',
-        cardholderName: '',
         expiryMonth: '',
         expiryYear: '',
         cvv: ''
@@ -116,12 +116,12 @@ export default function CreateAWorkspacePage() {
         }
     }, [router]);
 
-    // Auto-select pay-as-you-go plan or first plan when plans are loaded
+    // Auto-select Business plan by default
     useEffect(() => {
         if (pricingPlans.length > 0 && !selectedPlan) {
-            const payAsYouGoPlan = pricingPlans.find((p: PricingPlan) => p.payAsYouGo);
-            if (payAsYouGoPlan) {
-                setSelectedPlan(payAsYouGoPlan.id);
+            const businessPlan = pricingPlans.find((p: PricingPlan) => p.id === '0de858b2-e179-4255-8561-8f488897618d');
+            if (businessPlan) {
+                setSelectedPlan(businessPlan.id);
             } else {
                 setSelectedPlan(pricingPlans[0].id);
             }
@@ -141,7 +141,7 @@ export default function CreateAWorkspacePage() {
         });
 
         if (!validation.valid) {
-            setToast({ message: validation.error || 'Invalid file', type: 'error' });
+            setMessage({ text: validation.error || 'Invalid file', type: 'error' });
             return;
         }
 
@@ -226,7 +226,7 @@ export default function CreateAWorkspacePage() {
                         onProgress: (progress) => setUploadProgress(progress),
                         onError: (error) => {
                             console.error("Upload error:", error);
-                            setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
+                            setMessage({ text: `Failed to upload logo: ${error.message}`, type: 'error' });
                         },
                         onSuccess: (uploadedAssetId, uploadedS3Url) => {
                             // Logo uploaded successfully
@@ -237,14 +237,14 @@ export default function CreateAWorkspacePage() {
                         setAssetId(result.assetId);
                         setS3Url(result.s3Url);
                     } else {
-                        setToast({ message: `Failed to upload logo: ${result.error}`, type: 'error' });
+                        setMessage({ text: `Failed to upload logo: ${result.error}`, type: 'error' });
                         setUploadingLogo(false);
                         setUploadProgress(0);
                         return;
                     }
                 } catch (error: any) {
                     console.error("Failed to upload logo:", error);
-                    setToast({ message: `Failed to upload logo: ${error.message}`, type: 'error' });
+                    setMessage({ text: `Failed to upload logo: ${error.message}`, type: 'error' });
                     setUploadingLogo(false);
                     setUploadProgress(0);
                     return;
@@ -278,13 +278,11 @@ export default function CreateAWorkspacePage() {
                                 return;
                             }
 
-                            const billingDetails = {
+                            jsPaymentClientRef.current.tokens.generate(componentRef.current, {
                                 billing: {
-                                    name: paymentMethod.cardholderName
+                                    name: formData.cardholderName
                                 }
-                            };
-
-                            jsPaymentClientRef.current.tokens.generate(componentRef.current, billingDetails)
+                            })
                                 .then((response: any) => {
                                     resolve(response);
                                 })
@@ -297,20 +295,16 @@ export default function CreateAWorkspacePage() {
                         // Extract the token from 2Pay.js response
                         const token = tokenResponse.token;
 
-                        // Add payment method - backend will handle fetching card details from 2Checkout
+                        // Add payment method with token and cardholder name
                         workspaceData.paymentMethod = {
                             token: token,
-                            cardHolderName: paymentMethod.cardholderName,
-                            type: 'card',
-                            last4: '0000',
-                            expiryMonth: 1,
-                            expiryYear: new Date().getFullYear()
+                            cardHolderName: formData.cardholderName
                         };
 
                         setTokenizing(false);
                     } catch (tokenError: any) {
                         console.error('Tokenization error:', tokenError);
-                        setToast({ message: `Card validation failed: ${tokenError.message}`, type: 'error' });
+                        setMessage({ text: `Card validation failed: ${tokenError.message}`, type: 'error' });
                         setTokenizing(false);
                         return; // Stop execution - do not make API call
                     }
@@ -339,7 +333,7 @@ export default function CreateAWorkspacePage() {
                     document.cookie = `selectedWorkspace=${newWorkspaceId}; path=/; max-age=31536000`;
                 }
 
-                setToast({ message: 'Workspace created successfully!', type: 'success' });
+                setMessage({ text: 'Workspace created successfully!', type: 'success' });
                 setTimeout(() => {
                     // Full page refresh to reload all data with new workspace
                     window.location.href = "/dashboard";
@@ -347,7 +341,7 @@ export default function CreateAWorkspacePage() {
             } catch (error: any) {
                 console.error("Failed to create workspace:", error);
                 const errorMessage = error.response?.data?.message || error.message || "Unknown error";
-                setToast({ message: `Failed to create workspace: ${errorMessage}`, type: 'error' });
+                setMessage({ text: `Failed to create workspace: ${errorMessage}`, type: 'error' });
             }
         }
     };
@@ -363,7 +357,7 @@ export default function CreateAWorkspacePage() {
     }
 
     const isSandbox = process.env.NEXT_PUBLIC_2CHECKOUT_SANDBOX === 'true';
-    const scriptUrl = 'https://2pay-js.2checkout.com/v1/2pay.js';
+    const scriptUrl = process.env.NEXT_PUBLIC_2CHECKOUT_SCRIPT_URL || '';
 
     return (
         <div className="flex min-h-screen text-black">
@@ -374,16 +368,10 @@ export default function CreateAWorkspacePage() {
                 }}
                 onError={() => {
                     console.error('Failed to load payment service');
-                    setToast({ message: 'Failed to load payment service. Please refresh the page.', type: 'error' });
+                    setMessage({ text: 'Failed to load payment service. Please refresh the page.', type: 'error' });
                 }}
             />
-            {toast && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
+
             {(() => {
                 const user = getUser();
                 const hasWorkspaces = user?.workspaces && Array.isArray(user.workspaces) && user.workspaces.length > 0;
@@ -573,7 +561,9 @@ export default function CreateAWorkspacePage() {
                                                         <div className="text-2xl font-bold text-gray-900">
                                                             {plan.payAsYouGo ? 'Pay as you go' : plan.monthlyPrice === 0 ? 'FREE' : `$${plan.monthlyPrice}`}
                                                         </div>
-                                                        {!plan.payAsYouGo && plan.monthlyPrice > 0 && (
+                                                        {plan.payAsYouGo ? (
+                                                            <p className="text-xs text-gray-500 mt-0.5">$11.9 per month base fee + usage</p>
+                                                        ) : !plan.payAsYouGo && plan.monthlyPrice > 0 && (
                                                             <p className="text-xs text-gray-500 mt-0.5">per month</p>
                                                         )}
                                                     </div>
@@ -609,27 +599,21 @@ export default function CreateAWorkspacePage() {
                                 </div>
                                 <div className="p-6 space-y-4">
                                     <div className="max-w-xl space-y-4">
-                                        {/* Card Holder Name */}
                                         <div className="space-y-2 max-w-[551px]">
-                                            <label htmlFor="cardholderName" className="block text-sm font-medium text-gray-700">
-                                                Cardholder Name <span className="text-red-500">*</span>
-                                            </label>
                                             <input
                                                 type="text"
                                                 id="cardholderName"
-                                                value={paymentMethod.cardholderName}
-                                                onChange={(e) => setPaymentMethod({ ...paymentMethod, cardholderName: e.target.value })}
+                                                name="cardholderName"
+                                                value={formData.cardholderName}
+                                                onChange={handleInputChange}
                                                 className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                                                 placeholder="John Doe"
                                                 required
+                                                disabled={tokenizing}
                                             />
                                         </div>
-
                                         {/* Card Number, Expiry, CVV replaced by 2Pay.js component */}
                                         <div className="space-y-2">
-                                            <label className="block text-sm font-medium text-gray-700">
-                                                Card Details <span className="text-red-500">*</span>
-                                            </label>
                                             <div id="card-element" className="w-full min-h-[150px]">
                                                 {/* 2Pay.js iframe will be mounted here */}
                                             </div>
@@ -668,7 +652,7 @@ export default function CreateAWorkspacePage() {
                                 type="submit"
                                 disabled={
                                     (currentStep === 2 && !selectedPlan) ||
-                                    (currentStep === 3 && requiresPayment() && (!paymentMethod.cardholderName || !twoPayReady)) ||
+                                    (currentStep === 3 && requiresPayment() && (!twoPayReady || !formData.cardholderName.trim())) ||
                                     uploadingLogo ||
                                     tokenizing
                                 }
@@ -687,6 +671,34 @@ export default function CreateAWorkspacePage() {
                                 ) : currentStep === (requiresPayment() ? 3 : 2) ? 'Create Workspace' : 'Continue'}
                             </button>
                         </div>
+
+                        {/* Message Display */}
+                        {message && (
+                            <div className={`mt-4 p-4 rounded-lg border ${
+                                message.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
+                                message.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' :
+                                message.type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' :
+                                'bg-blue-50 border-blue-200 text-blue-800'
+                            }`}>
+                                <div className="flex items-start gap-3">
+                                    {message.type === 'error' && <IoAlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
+                                    {message.type === 'success' && <IoCheckmark className="w-5 h-5 flex-shrink-0 mt-0.5" />}
+                                    {message.type === 'warning' && <IoAlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
+                                    {message.type === 'info' && <IoAlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium">{message.text}</p>
+                                    </div>
+                                    <button
+                                        onClick={() => setMessage(null)}
+                                        className="text-current hover:opacity-70 transition-opacity"
+                                    >
+                                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </form>
                 </div>
             </div>

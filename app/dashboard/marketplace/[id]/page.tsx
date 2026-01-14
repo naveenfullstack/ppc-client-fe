@@ -5,12 +5,24 @@ export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
 
 export default function AppDetailPage() {
     const params = useParams();
     const router = useRouter();
     const [currentSlide, setCurrentSlide] = useState(0);
+    const [showStickyHeader, setShowStickyHeader] = useState(false);
+
+    useEffect(() => {
+        const handleScroll = () => {
+            // Show sticky header when scrolled past 200px
+            setShowStickyHeader(window.scrollY > 200);
+        };
+
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
 
     const mediaItems = [
         { type: 'video', src: 'https://www.youtube.com/embed/6nD1_OVQWhc' },
@@ -29,42 +41,45 @@ export default function AppDetailPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 max-w-[1100px] mx-auto space-y-6">
-                {/* Header */}
-                <div className="bg-white rounded-lg p-4 flex items-start justify-between gap-4">
-                    <div className="flex gap-3">
+            <div className={`bg-white border-b border-gray-200 transition-transform duration-300 sticky top-0 z-10 w-full`}>
+                <div className="max-w-6xl px-6 py-3 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Link
+                            href="/dashboard/marketplace"
+                            className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </Link>
                         <img
-                            className="w-16 h-16 rounded flex-shrink-0"
+                            className="w-10 h-10 rounded flex-shrink-0"
                             src="https://lh3.googleusercontent.com/COxitqgJr1sJnIDe8-jiKhxDx1FrYbtRHKJ9z_hELisAlapwE9LUPh6fcXIfb5vwpbMl4xl9H9TRFPc5NOO8Sb3VSgIBrfRYvW6cUA"
                             alt="app-icon"
                         />
                         <div>
-                            <h1 className="text-lg font-semibold text-gray-900">Google & YouTube</h1>
-                            <p className="text-xs text-gray-600 mt-1">
-                                <span className="inline-flex items-center">
-                                    <svg className="w-3.5 h-3.5 text-yellow-500 mr-0.5" fill="currentColor" viewBox="0 0 20 20">
-                                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                                    </svg>
-                                    4.8 (4,237)
-                                </span>
+                            <h2 className="text-sm font-semibold text-gray-900">Google & YouTube</h2>
+                            <p className="text-xs text-gray-600 flex items-center gap-1">
+                                Free to install. Additional charges may apply.
                             </p>
-                            <p className="text-xs text-gray-900 font-medium mt-2">Pricing</p>
-                            <p className="text-xs text-gray-600">Free to install. Additional charges may apply.</p>
                         </div>
                     </div>
-                    <button className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors">
+                    <button
+                        onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
+                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
+                    >
                         Install
                     </button>
                 </div>
+            </div>
 
-                <hr className="w-full text-black/10" />
-
+            <div className="max-w-6xl space-y-6 p-6">
                 {/* Media Gallery */}
-                <div className="bg-white rounded-lg p-4">
+                <div className="bg-white rounded-lg">
                     {/* Mobile Slider (< 769px) */}
                     <div className="block lg:hidden">
                         <div className="relative overflow-hidden">
-                            <div 
+                            <div
                                 className="flex transition-transform duration-500 ease-out"
                                 style={{ transform: `translateX(-${currentSlide * 100}%)` }}
                             >
@@ -93,7 +108,7 @@ export default function AppDetailPage() {
                                     </div>
                                 ))}
                             </div>
-                            
+
                             {/* Navigation Buttons */}
                             <button
                                 onClick={prevSlide}
@@ -118,9 +133,8 @@ export default function AppDetailPage() {
                                     <button
                                         key={index}
                                         onClick={() => setCurrentSlide(index)}
-                                        className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                                            index === currentSlide ? 'bg-gray-900 w-4' : 'bg-gray-300'
-                                        }`}
+                                        className={`w-2 h-2 rounded-full transition-all duration-300 ${index === currentSlide ? 'bg-gray-900 w-4' : 'bg-gray-300'
+                                            }`}
                                     />
                                 ))}
                             </div>

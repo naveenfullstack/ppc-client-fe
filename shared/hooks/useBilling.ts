@@ -24,18 +24,18 @@ interface PricingPlan {
 interface BillingData {
     billing: {
         id: string;
+        billingName?: string;
         plans: PricingPlan[];
     };
 }
 
-const BILLING_ID = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
-
-export const useBilling = () => {
+export const useBilling = (billingId?: string) => {
     return useQuery<BillingData>({
-        queryKey: ['billing', BILLING_ID],
+        queryKey: ['billing', billingId],
         queryFn: async () => {
             const token = getAuthToken();
-            const response = await apiClient.get(API_ENDPOINTS.BILLING_BY_ID(BILLING_ID), {
+            const id = billingId || "0a0e11d0-2420-4383-aeda-c2a09c65004a";
+            const response = await apiClient.get(API_ENDPOINTS.BILLING_BY_ID(id), {
                 headers: {
                     'Authorization': `Bearer ${token || ''}`
                 }
@@ -46,11 +46,13 @@ export const useBilling = () => {
             
             return {
                 billing: {
-                    id: BILLING_ID,
+                    id: id,
+                    billingName: response.data?.billing?.billingName || response.data?.billingName,
                     plans: plansData || []
                 }
             };
         },
+        enabled: !!billingId || true, // Only fetch if billingId is provided or use default
         staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
         gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
         retry: 2,

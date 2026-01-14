@@ -5,6 +5,7 @@ import {
     HiOutlineTrash as TrashIcon,
     HiOutlineXMark as XMarkIcon
 } from 'react-icons/hi2';
+import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 
 interface PaymentMethod {
     id: string;
@@ -13,11 +14,13 @@ interface PaymentMethod {
     expiry: string;
     isDefault: boolean;
     isSecondary: boolean;
+    token: string;
 }
 
 interface ManagePaymentModalProps {
     isOpen: boolean;
     paymentMethods: PaymentMethod[];
+    loadingMethodId?: string;
     onSetDefault: (methodId: string) => void;
     onSetSecondary: (methodId: string) => void;
     onDelete: (methodId: string) => void;
@@ -28,6 +31,7 @@ interface ManagePaymentModalProps {
 export default function ManagePaymentModal({
     isOpen,
     paymentMethods,
+    loadingMethodId,
     onSetDefault,
     onSetSecondary,
     onDelete,
@@ -53,62 +57,77 @@ export default function ManagePaymentModal({
                     {paymentMethods.map((method) => (
                         <div key={method.id} className="border border-gray-200 rounded-lg p-3">
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3 flex-1">
-                                    {method.type === 'Account Credits' ? (
-                                        <div className="w-10 h-10 bg-blue-50 rounded flex items-center justify-center flex-shrink-0">
-                                            <CurrencyDollarIcon className="w-6 h-6 text-primary" />
-                                        </div>
-                                    ) : (
-                                        <div className="w-10 h-10 bg-gray-50 rounded flex items-center justify-center flex-shrink-0">
-                                            <CreditCardIcon className="w-6 h-6 text-gray-600" />
-                                        </div>
-                                    )}
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <p className="text-sm font-medium text-gray-900">
-                                                {method.type === 'Account Credits' ? 'Account Credits' : `${method.type} •••• ${method.last4}`}
-                                            </p>
-                                            {method.isDefault && (
-                                                <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-0.5 rounded">Default</span>
-                                            )}
-                                            {method.isSecondary && (
-                                                <span className="text-xs font-medium text-gray-600 bg-gray-50 px-2 py-0.5 rounded">Secondary</span>
-                                            )}
-                                        </div>
-                                        {method.expiry && (
-                                            <p className="text-xs text-gray-500">Expires {method.expiry}</p>
+                                {method.type === 'Account Credits' ? (
+                                    <div className="w-10 h-10 bg-blue-50 rounded flex items-center justify-center flex-shrink-0">
+                                        <CurrencyDollarIcon className="w-6 h-6 text-primary" />
+                                    </div>
+                                ) : (
+                                    <div className="w-10 h-10 bg-gray-50 rounded flex items-center justify-center flex-shrink-0">
+                                        <CreditCardIcon className="w-6 h-6 text-gray-600" />
+                                    </div>
+                                )}
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-sm font-medium text-gray-900">
+                                            {method.type === 'Account Credits' ? 'Account Credits' : `${method.type} •••• ${method.last4}`}
+                                        </p>
+                                        {method.isDefault && (
+                                            <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-0.5 rounded">Default</span>
+                                        )}
+                                        {method.isSecondary && (
+                                            <span className="text-xs font-medium text-gray-600 bg-gray-50 px-2 py-0.5 rounded">Secondary</span>
                                         )}
                                     </div>
+                                    {method.expiry && (
+                                        <p className="text-xs text-gray-500">Expires {method.expiry}</p>
+                                    )}
                                 </div>
                                 <div className="flex items-center gap-1">
-                                    {/* Show "Set as Default" for non-default items */}
-                                    {!method.isDefault && (
-                                        <button
-                                            onClick={() => onSetDefault(method.id)}
-                                            className="p-1.5 text-primary hover:bg-blue-50 rounded transition-colors"
-                                            title="Set as Default"
-                                        >
+                                    {/* Set as Default */}
+                                    <button
+                                        onClick={() => onSetDefault(method.id)}
+                                        disabled={loadingMethodId !== undefined}
+                                        className={`p-1.5 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${method.isDefault
+                                                ? 'text-primary bg-blue-50'
+                                                : 'text-primary hover:bg-blue-50'
+                                            }`}
+                                        title="Set as Default"
+                                    >
+                                        {loadingMethodId === method.id ? (
+                                            <AiOutlineLoading3Quarters className="animate-spin w-4 h-4" />
+                                        ) : (
                                             <StarIcon className="w-4 h-4" />
-                                        </button>
-                                    )}
-                                    {/* Show "Set as Secondary" only for credit cards (not Account Credits) when not secondary */}
-                                    {!method.isSecondary && method.id !== '0' && (
-                                        <button
-                                            onClick={() => onSetSecondary(method.id)}
-                                            className="p-1.5 text-gray-400 hover:bg-gray-50 rounded transition-colors"
-                                            title="Set as Secondary"
-                                        >
+                                        )}
+                                    </button>
+                                    {/* Set as Secondary */}
+                                    <button
+                                        onClick={() => onSetSecondary(method.id)}
+                                        disabled={loadingMethodId !== undefined}
+                                        className={`p-1.5 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${method.isSecondary
+                                                ? 'text-gray-600 bg-gray-100'
+                                                : 'text-gray-600 hover:bg-gray-50'
+                                            }`}
+                                        title="Set as Secondary"
+                                    >
+                                        {loadingMethodId === method.id ? (
+                                            <AiOutlineLoading3Quarters className="animate-spin w-4 h-4" />
+                                        ) : (
                                             <StarIcon className="w-4 h-4" />
-                                        </button>
-                                    )}
-                                    {/* Delete button for credit cards only */}
+                                        )}
+                                    </button>
+                                    {/* Delete button for credit cards only (Account Credits cannot be removed) */}
                                     {method.id !== '0' && (
                                         <button
                                             onClick={() => onDelete(method.id)}
-                                            className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
+                                            disabled={loadingMethodId !== undefined}
+                                            className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                             title="Remove"
                                         >
-                                            <TrashIcon className="w-4 h-4" />
+                                            {loadingMethodId === method.id ? (
+                                                <AiOutlineLoading3Quarters className="animate-spin w-4 h-4" />
+                                            ) : (
+                                                <TrashIcon className="w-4 h-4" />
+                                            )}
                                         </button>
                                     )}
                                 </div>
@@ -119,14 +138,16 @@ export default function ManagePaymentModal({
 
                 <button
                     onClick={onAddNew}
-                    className="w-full py-2 text-sm font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors mb-3"
+                    disabled={loadingMethodId !== undefined}
+                    className="w-full py-2 text-sm font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors mb-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     + Add New Payment Method
                 </button>
 
                 <button
                     onClick={onClose}
-                    className="w-full py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                    disabled={loadingMethodId !== undefined}
+                    className="w-full py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     Close
                 </button>

@@ -102,10 +102,6 @@ export default function DefaultSideMenu() {
     return (
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
             <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
-                <div className="flex items-center gap-4">
-                    <img src="/images/logo/Logo.svg" alt="dashboard-logo" className="max-w-28" />
-                    <img src="/images/logo/logo-dark.svg" alt="dashboard-logo" className="hidden" />
-                </div>
 
                 {!mounted || isLoading ? (
                     <div className="flex gap-3 w-full border p-2 rounded border-black/15">
@@ -175,11 +171,11 @@ export default function DefaultSideMenu() {
                         href="/dashboard/domain"
                     />
 
-                    {/* <MenuItem
+                    <MenuItem
                         icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
                         href="/dashboard/marketplace"
-                    /> */}
+                    />
 
                     <MenuItem
                         icon={<LuHammer className={IconSize} />}
@@ -199,11 +195,18 @@ export default function DefaultSideMenu() {
                         href="/dashboard/password-manager"
                     />
 
-                    {/* <MenuItem
-                        icon={<FaRegUser className={IconSize} />}
-                        label="Users"
-                        href="/dashboard/users"
-                    /> */}
+                    <MenuItem
+                        icon={<AiTwotoneShop className={IconSize} />}
+                        label="Meta Console"
+                        subItems={[
+                            { id: "1", label: "Facebook", href: "/reporting/analytics" },
+                            { id: "2", label: "Instagram", href: "/reporting/analytics" },
+                            { id: "3", label: "WhatsApp", href: "/reporting/analytics" },
+                            { id: "4", label: "Threads", href: "/reporting/analytics" },
+                            { id: "5", label: "Meta Adds", href: "/reporting/analytics" },
+                            { id: "6", label: "Boosts", href: "/reporting/analytics" },
+                        ]}
+                    />
                 </div>
 
                 {/* <p className="uppercase text-xs text-gray-400">Apps</p> */}

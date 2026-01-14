@@ -79,6 +79,12 @@ export const API_ENDPOINTS = {
   SEO: `${API_BASE_URLS.MAIN}/main/workplaces/seo`,
   ADD_SEO: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}`,
   REMOVE_SEO: (websiteId: string, workspaceId: string, seoId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}/${seoId}`,
+
+  // Billing
+  SET_DEFAULT_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-default`,
+  SET_SECONDARY_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-secondary`,
+  BUDGET: (billingId: string) => `${API_BASE_URLS.MAIN}/billing/budget/${billingId}`,
+  PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

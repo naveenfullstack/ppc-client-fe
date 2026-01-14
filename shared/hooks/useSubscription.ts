@@ -3,6 +3,8 @@ import { apiClient, API_ENDPOINTS } from '@/api';
 import { getAuthToken } from '@/shared/utils/auth';
 
 interface PaymentMethod {
+    cardType: any;
+    cardType: any;
     secondary: boolean;
     last4: string;
     default: boolean;

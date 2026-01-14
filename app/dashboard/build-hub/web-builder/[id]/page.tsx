@@ -4,7 +4,6 @@
 export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { useRouter, useParams } from "next/navigation";
 import { useState } from "react";
 import AnalyticsTab from "../components/AnalyticsTab";
 import DeploymentsTab from "../components/DeploymentsTab";
@@ -14,8 +13,6 @@ import Link from "next/link";
 import OverviewTab from "../components/overview";
 
 export default function WebsiteDetailsPage() {
-    const router = useRouter();
-    const params = useParams();
     const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'env'>('overview');
 
     return (

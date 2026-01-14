@@ -56,7 +56,7 @@ export default function Dashboard() {
                     href="/dashboard/create-a-workspace"
                     className="bg-white text-blue-700 px-5 py-2.5 rounded-lg font-semibold hover:bg-white/90 transition-colors text-sm"
                   >
-                    Go to Workspaces
+                    Create a Workspace
                   </Link>
                 </div>
               </div>

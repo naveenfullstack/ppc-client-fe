@@ -23,6 +23,7 @@ import {
 import BudgetModal from './popups/BudgetModal';
 import AddPaymentModal from './popups/AddPaymentModal';
 import ManagePaymentModal from './popups/ManagePaymentModal';
+import { API_ENDPOINTS, apiClient } from "@/api";
 
 interface PaymentDue {
     id: string;
@@ -36,7 +37,7 @@ export default function BillingPage() {
     const { data: workspacesData } = useWorkspaces();
 
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
-    const { data: subscriptionData, isLoading: loadingSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
+    const { data: subscriptionData, isLoading: loadingSubscription, refetch: refetchSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
 
     // Collect all billing IDs from workspace and subscription
     const billingIds = React.useMemo(() => {
@@ -72,7 +73,7 @@ export default function BillingPage() {
     const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
     const [showAllPaymentHistory, setShowAllPaymentHistory] = useState(false);
     const [showBudgetModal, setShowBudgetModal] = useState(false);
-    const [monthlyBudget, setMonthlyBudget] = useState(100.00);
+    const [monthlyBudget, setMonthlyBudget] = useState(0);
     const [budgetAmount, setBudgetAmount] = useState('');
     const [budgetActions, setBudgetActions] = useState({
         sendEmail: true,
@@ -80,21 +81,25 @@ export default function BillingPage() {
         pauseServices: false,
         alertThreshold: 80
     });
+    const [budgetLoading, setBudgetLoading] = useState(false);
     const [showAddPaymentModal, setShowAddPaymentModal] = useState(false);
     const [showManagePaymentModal, setShowManagePaymentModal] = useState(false);
+    const [paymentMethodLoading, setPaymentMethodLoading] = useState<string | undefined>(undefined);
     const [openedFromManage, setOpenedFromManage] = useState(false);
     const [newPaymentMethod, setNewPaymentMethod] = useState({
-        cardNumber: '',
         cardholderName: '',
-        expiryMonth: '',
-        expiryYear: '',
-        cvv: '',
         setAsDefault: false
     });
+    const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
+    const [loadingPaymentHistory, setLoadingPaymentHistory] = useState(false);
 
     // Get real data from subscription API
     const credits = subscriptionData?.billing?.availableCredits || 0;
     const thisMonthCost = subscriptionData?.billing?.monthToDateCost || 0;
+
+    // Get budget data from API
+    const apiBudget = subscriptionData?.billing?.monthlyBudget?.amount || 0;
+    const apiBudgetActions = subscriptionData?.billing?.monthlyBudget?.actions || null;
 
     // Transform real payment methods data and add Account Credits at the top
     const realPaymentMethods = [
@@ -104,17 +109,19 @@ export default function BillingPage() {
             type: 'Account Credits',
             last4: '',
             expiry: '',
-            isDefault: (subscriptionData?.billing?.availableCredits || 0) > 0,
-            isSecondary: false
+            isDefault: subscriptionData?.billing?.paymentMethods?.every(pm => !pm.default) ?? false,
+            isSecondary: false,
+            token: ''
         },
         // Then add other payment methods from API
         ...(subscriptionData?.billing?.paymentMethods?.map((pm, index) => ({
             id: (index + 1).toString(),
-            type: pm.type.charAt(0).toUpperCase() + pm.type.slice(1),
+            type: pm.cardType?.charAt(0).toUpperCase() + pm.cardType?.slice(1) || 'Card',
             last4: pm.last4,
             expiry: `${pm.expiryMonth}/${pm.expiryYear}`,
             isDefault: pm.default,
-            isSecondary: pm.secondary
+            isSecondary: pm.secondary,
+            token: pm.token || ''
         })) || [])
     ];
 
@@ -129,17 +136,19 @@ export default function BillingPage() {
                 type: 'Account Credits',
                 last4: '',
                 expiry: '',
-                isDefault: (subscriptionData?.billing?.availableCredits || 0) > 0,
-                isSecondary: false
+                isDefault: subscriptionData?.billing?.paymentMethods?.every(pm => !pm.default) ?? false,
+                isSecondary: false,
+                token: ''
             },
             // Then add other payment methods from API
             ...(subscriptionData?.billing?.paymentMethods?.map((pm, index) => ({
                 id: (index + 1).toString(),
-                type: pm.type.charAt(0).toUpperCase() + pm.type.slice(1),
+                type: pm.cardType?.charAt(0).toUpperCase() + pm.cardType?.slice(1) || 'Card',
                 last4: pm.last4,
                 expiry: `${pm.expiryMonth}/${pm.expiryYear}`,
                 isDefault: pm.default,
-                isSecondary: pm.secondary
+                isSecondary: pm.secondary,
+                token: pm.token || ''
             })) || [])
         ];
         setPaymentMethods(transformed);
@@ -167,7 +176,7 @@ export default function BillingPage() {
         { month: 'Dec', cost: 47.80 }
     ]);
 
-    const paymentHistory = subscriptionData?.billing?.paymentHistory || [];
+
 
     // Transform payment due data
     const paymentDue: PaymentDue[] = subscriptionData?.billing?.workspaceBilling?.paymentDue?.due ? [
@@ -194,49 +203,157 @@ export default function BillingPage() {
         }
     }, [workspacesData]);
 
-    const handleUpgrade = (planId: string) => {
-        // Implement upgrade logic
-        console.log('Upgrade to plan:', planId);
+    // Sync budget data from API
+    useEffect(() => {
+        if (subscriptionData?.billing?.monthlyBudget) {
+            const budget = subscriptionData.billing.monthlyBudget;
+            // Only set budget if it has a budget property with a value
+            if (budget.budget && budget.budget > 0) {
+                setMonthlyBudget(budget.budget);
+                if (budget.threshold !== undefined || budget.sendEmail !== undefined || budget.pauseServices !== undefined) {
+                    setBudgetActions({
+                        sendEmail: budget.sendEmail ?? true,
+                        sendNotification: budget.sendNotification ?? true,
+                        pauseServices: budget.pauseServices ?? false,
+                        alertThreshold: budget.threshold ?? 80
+                    });
+                }
+            } else {
+                // Empty budget object or no amount - reset to 0
+                setMonthlyBudget(0);
+            }
+        }
+    }, [subscriptionData]);
+
+    // Fetch payment history from API
+    useEffect(() => {
+        const fetchPaymentHistory = async () => {
+            if (!selectedWorkspace?.workspaceId) return;
+
+            setLoadingPaymentHistory(true);
+            try {
+                const response = await apiClient.get(API_ENDPOINTS.PAYMENT_HISTORY(selectedWorkspace.workspaceId));
+                if (response.data?.success && response.data?.payments) {
+                    setPaymentHistory(response.data.payments);
+                }
+            } catch (error) {
+                console.error('Error fetching payment history:', error);
+                setPaymentHistory([]);
+            } finally {
+                setLoadingPaymentHistory(false);
+            }
+        };
+
+        fetchPaymentHistory();
+    }, [selectedWorkspace?.workspaceId]);
+
+    const handleUpgrade = (billingId: string, planId: string) => {
+        // Navigate to plans selection page
+        router.push(`/dashboard/billing/plans/${billingId}?planId=${planId}`);
     };
 
-    const handleSetBudget = () => {
-        if (budgetAmount && parseFloat(budgetAmount) > 0) {
-            setMonthlyBudget(parseFloat(budgetAmount));
+    const handleSetBudget = async () => {
+        // Determine if creating new budget or updating existing
+        const isEdit = monthlyBudget > 0;
+
+        // In edit mode, allow empty budgetAmount (use existing budget)
+        // In create mode, require budgetAmount
+        if (!isEdit && (!budgetAmount || parseFloat(budgetAmount) <= 0)) {
+            return;
+        }
+
+        setBudgetLoading(true);
+        try {
+            const billingId = selectedWorkspace?.subscriptionId;
+            if (!billingId) {
+                console.error('No billing ID found');
+                return;
+            }
+
+            // Use budgetAmount if provided, otherwise use existing monthlyBudget
+            const finalBudget = budgetAmount && parseFloat(budgetAmount) > 0
+                ? parseFloat(budgetAmount)
+                : monthlyBudget;
+
+            if (isEdit) {
+                // PUT - Edit existing budget (only budget and threshold)
+                const payload = {
+                    budget: finalBudget,
+                    threshold: budgetActions.alertThreshold
+                };
+                await apiClient.put(API_ENDPOINTS.BUDGET(billingId), payload);
+            } else {
+                // POST - Create new budget (full payload)
+                const payload = {
+                    budget: finalBudget,
+                    sendEmail: budgetActions.sendEmail,
+                    pauseServices: budgetActions.pauseServices,
+                    threshold: budgetActions.alertThreshold
+                };
+                await apiClient.post(API_ENDPOINTS.BUDGET(billingId), payload);
+            }
+
+            // Update local state
+            setMonthlyBudget(finalBudget);
             setShowBudgetModal(false);
             setBudgetAmount('');
-            console.log('Budget actions:', budgetActions);
+
+            // Refetch subscription data to get updated budget
+            await refetchSubscription();
+        } catch (error) {
+            console.error('Error setting budget:', error);
+        } finally {
+            setBudgetLoading(false);
         }
     };
 
-    const handleAddPaymentMethod = async () => {
-        // Integrate with 2Checkout sandbox
+    const handleRemoveBudget = async () => {
+        setBudgetLoading(true);
         try {
-            const cardType = newPaymentMethod.cardNumber.startsWith('4') ? 'Visa' :
-                newPaymentMethod.cardNumber.startsWith('5') ? 'Mastercard' :
-                    newPaymentMethod.cardNumber.startsWith('3') ? 'Amex' : 'Card';
+            const billingId = selectedWorkspace?.subscriptionId;
+            if (!billingId) {
+                console.error('No billing ID found');
+                return;
+            }
 
-            // Prepare data for 2Checkout API
-            const paymentData = {
-                merchantCode: process.env.NEXT_PUBLIC_2CHECKOUT_MERCHANT_CODE,
-                cardNumber: newPaymentMethod.cardNumber.replace(/\s/g, ''),
-                cardholderName: newPaymentMethod.cardholderName,
-                expiryMonth: newPaymentMethod.expiryMonth,
-                expiryYear: newPaymentMethod.expiryYear,
-                cvv: newPaymentMethod.cvv,
-            };
+            // DELETE budget
+            await apiClient.delete(API_ENDPOINTS.BUDGET(billingId));
 
-            // TODO: Call 2Checkout API to tokenize card
-            // For now, storing locally with mock token
-            console.log('2Checkout Payment Data:', paymentData);
+            // Reset local state
+            setMonthlyBudget(0);
+            setBudgetAmount('');
+            setBudgetActions({
+                sendEmail: true,
+                sendNotification: true,
+                pauseServices: false,
+                alertThreshold: 80
+            });
+
+            // Refetch subscription data
+            await refetchSubscription();
+        } catch (error) {
+            console.error('Error removing budget:', error);
+        } finally {
+            setBudgetLoading(false);
+        }
+    };
+
+    const handleAddPaymentMethod = async (token: string) => {
+        // Integrate with 2Checkout using the token
+        try {
+            console.log('2Checkout Token:', token);
+
+            // TODO: Call backend API to save payment method with token
+            // The backend will use the token to get card details from 2Checkout
 
             const newMethod = {
                 id: Date.now().toString(),
-                type: cardType,
-                last4: newPaymentMethod.cardNumber.slice(-4),
-                expiry: `${newPaymentMethod.expiryMonth}/${newPaymentMethod.expiryYear}`,
+                type: 'Card', // Backend will determine the actual card type
+                last4: '****', // Backend will provide this from 2Checkout
+                expiry: 'MM/YY', // Backend will provide this from 2Checkout
                 isDefault: newPaymentMethod.setAsDefault,
                 isSecondary: false,
-                token: `2co_${Date.now()}` // Mock token, replace with actual 2Checkout token
+                token: token
             };
 
             if (newPaymentMethod.setAsDefault) {
@@ -251,38 +368,137 @@ export default function BillingPage() {
             setShowAddPaymentModal(false);
             setOpenedFromManage(false);
             setNewPaymentMethod({
-                cardNumber: '',
                 cardholderName: '',
-                expiryMonth: '',
-                expiryYear: '',
-                cvv: '',
                 setAsDefault: false
             });
         } catch (error) {
             console.error('Error adding payment method:', error);
-            // TODO: Show error message to user
+            // Error will be shown in the modal
         }
     };
 
-    const handleSetDefaultPayment = (methodId: string) => {
-        setPaymentMethods(prev => prev.map(method => ({
-            ...method,
-            isDefault: method.id === methodId,
-            isSecondary: method.id === methodId ? false : method.isSecondary
-        })));
+    const handleSetDefaultPayment = async (methodId: string) => {
+        setPaymentMethodLoading(methodId);
+        try {
+            const subscriptionId = subscriptionData?.billing?.subscriptionId;
+            if (!subscriptionId) {
+                console.error('No subscription ID found');
+                return;
+            }
+
+            const method = paymentMethods.find(m => m.id === methodId);
+            if (!method) return;
+
+            // If the method is currently secondary, remove secondary first
+            if (method.isSecondary) {
+                const removeSecondaryPayload: any = {
+                    subscriptionId,
+                    token: methodId === '0' ? '' : method.token,
+                    remove: true
+                };
+                await apiClient.post(API_ENDPOINTS.SET_SECONDARY_PAYMENT_METHOD, removeSecondaryPayload);
+            }
+
+            // Now set as default
+            let payload: any = {
+                subscriptionId
+            };
+
+            // If setting account credits as default
+            if (methodId === '0') {
+                payload.type = 'credits';
+            } else {
+                // If setting a payment card as default
+                payload.type = 'payment';
+                payload.token = method.token;
+            }
+
+            await apiClient.post(API_ENDPOINTS.SET_DEFAULT_PAYMENT_METHOD, payload);
+
+            // Refetch subscription data to update workspace billing
+            await refetchSubscription();
+
+            // Update local state
+            setPaymentMethods(prev => prev.map(m => ({
+                ...m,
+                isDefault: m.id === methodId,
+                isSecondary: m.id === methodId ? false : m.isSecondary
+            })));
+        } catch (error) {
+            console.error('Error setting default payment method:', error);
+        } finally {
+            setPaymentMethodLoading(undefined);
+        }
     };
 
-    const handleSetSecondaryPayment = (methodId: string) => {
-        setPaymentMethods(prev => prev.map(method => ({
-            ...method,
-            isSecondary: method.id === methodId,
-            isDefault: method.id === methodId ? false : method.isDefault
-        })));
+    const handleSetSecondaryPayment = async (methodId: string) => {
+        setPaymentMethodLoading(methodId);
+        try {
+            const subscriptionId = subscriptionData?.billing?.subscriptionId;
+            if (!subscriptionId) {
+                console.error('No subscription ID found');
+                return;
+            }
+
+            const method = paymentMethods.find(m => m.id === methodId);
+            if (!method) return;
+
+            // If the method is currently default, remove default first
+            if (method.isDefault) {
+                const removeDefaultPayload: any = {
+                    subscriptionId,
+                    type: methodId === '0' ? 'credits' : 'payment',
+                    remove: true
+                };
+                if (methodId !== '0') {
+                    removeDefaultPayload.token = method.token;
+                }
+                await apiClient.post(API_ENDPOINTS.SET_DEFAULT_PAYMENT_METHOD, removeDefaultPayload);
+            }
+
+            // Now set as secondary
+            let payload: any = {
+                subscriptionId
+            };
+
+            // If setting account credits as secondary
+            if (methodId === '0') {
+                // For account credits, just use subscriptionId (no token needed)
+                payload.token = '';
+            } else {
+                // If setting a payment card as secondary
+                payload.token = method.token;
+            }
+
+            await apiClient.post(API_ENDPOINTS.SET_SECONDARY_PAYMENT_METHOD, payload);
+
+            // Refetch subscription data to update workspace billing
+            await refetchSubscription();
+
+            // Update local state
+            setPaymentMethods(prev => prev.map(m => ({
+                ...m,
+                isSecondary: m.id === methodId,
+                isDefault: m.id === methodId ? false : m.isDefault
+            })));
+        } catch (error) {
+            console.error('Error setting secondary payment method:', error);
+        } finally {
+            setPaymentMethodLoading(undefined);
+        }
     };
 
-    const handleDeletePaymentMethod = (methodId: string) => {
+    const handleDeletePaymentMethod = async (methodId: string) => {
         if (methodId === '0') return; // Can't delete Account Credits
-        setPaymentMethods(prev => prev.filter(method => method.id !== methodId));
+        setPaymentMethodLoading(methodId);
+        try {
+            // TODO: Call backend API to delete payment method
+            setPaymentMethods(prev => prev.filter(method => method.id !== methodId));
+        } catch (error) {
+            console.error('Error deleting payment method:', error);
+        } finally {
+            setPaymentMethodLoading(undefined);
+        }
     };
 
     const formatCardNumber = (value: string) => {
@@ -313,53 +529,6 @@ export default function BillingPage() {
         <DashboardLayout className="p-6 bg-gray-50">
             <div className="space-y-6">
                 <h1 className="text-2xl font-bold text-gray-900">Billing</h1>
-
-                {/* Billing Summary */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    {/* Credits */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-5">
-                        <div className="flex items-center justify-between mb-2">
-                            <p className="text-xs font-medium text-gray-600">Available Credits</p>
-                            <CurrencyDollarIcon className="w-4 h-4 text-gray-400" />
-                        </div>
-                        <p className="text-2xl font-bold text-gray-900">${credits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    </div>
-
-                    {/* This Month Cost */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-5">
-                        <div className="flex items-center justify-between mb-2">
-                            <p className="text-xs font-medium text-gray-600">Month to Date Cost</p>
-                            <ChartBarIcon className="w-4 h-4 text-gray-400" />
-                        </div>
-                        <p className="text-2xl font-bold text-gray-900">${thisMonthCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                        <p className="text-xs text-gray-500 mt-2">Dec 1 - Dec 20</p>
-                    </div>
-
-                    {/* Monthly Forecast */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-5">
-                        <div className="flex items-center justify-between mb-2">
-                            <p className="text-xs font-medium text-gray-600">Monthly Forecast</p>
-                            <ChartBarIcon className="w-4 h-4 text-gray-400" />
-                        </div>
-                        <p className="text-2xl font-bold text-gray-900">${((thisMonthCost / 20) * 31).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                        <button
-                            onClick={() => setShowBudgetModal(true)}
-                            className="mt-3 w-full py-1.5 text-xs font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors"
-                        >
-                            {monthlyBudget > 0 ? 'Manage Budget' : 'Set Budget'}
-                        </button>
-                    </div>
-
-                    {/* Next Billing Date */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-5">
-                        <div className="flex items-center justify-between mb-2">
-                            <p className="text-xs font-medium text-gray-600">Next Billing</p>
-                            <CalendarIcon className="w-4 h-4 text-gray-400" />
-                        </div>
-                        <p className="text-2xl font-bold text-gray-900">Jan 1</p>
-                        <p className="text-xs text-gray-500 mt-2">2026</p>
-                    </div>
-                </div>
 
                 {/* Payment Due */}
                 {paymentDue.length > 0 && (
@@ -401,7 +570,10 @@ export default function BillingPage() {
                                     ).length})</span>
                                 )}
                             </h2>
-                            <button className="text-xs font-medium text-primary hover:underline">
+                            <button
+                                onClick={() => router.push('/dashboard/billing/subscriptions')}
+                                className="text-xs font-medium text-primary hover:underline"
+                            >
                                 View All
                             </button>
                         </div>
@@ -471,7 +643,7 @@ export default function BillingPage() {
                                                         )}
                                                     </div>
                                                     <button
-                                                        onClick={() => handleUpgrade(activePlan.id)}
+                                                        onClick={() => handleUpgrade(billing.billingId, activePlan.id)}
                                                         className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
                                                     >
                                                         Upgrade
@@ -565,89 +737,31 @@ export default function BillingPage() {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Cost Breakdown */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
-                        <h2 className="text-base font-semibold text-gray-900 mb-4">Cost Breakdown</h2>
-                        <div className="space-y-3">
-                            {costBreakdown.map((item, index) => (
-                                <div key={index}>
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-sm text-gray-700">{item.name}</span>
-                                        <span className="text-sm font-medium text-gray-900">${item.cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                    </div>
-                                    <div className="w-full bg-gray-100 rounded-full h-2">
-                                        <div
-                                            className="bg-primary h-2 rounded-full transition-all"
-                                            style={{ width: `${item.percentage}%` }}
-                                        ></div>
-                                    </div>
-                                    <p className="text-xs text-gray-500 mt-1">{item.percentage}% of total</p>
-                                </div>
-                            ))}
-                        </div>
-                        <div className="mt-4 pt-4 border-t border-gray-200">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm font-semibold text-gray-900">Total This Month</span>
-                                <span className="text-lg font-bold text-primary">${costBreakdown.reduce((sum, item) => sum + item.cost, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Monthly Costs Chart */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
-                        <h2 className="text-base font-semibold text-gray-900 mb-4">Monthly Costs (2025)</h2>
-                        <div className="h-64">
-                            <div className="flex items-end justify-between h-full gap-2">
-                                {monthlyCosts.map((data, index) => {
-                                    const maxCost = Math.max(...monthlyCosts.map(m => m.cost));
-                                    const heightPercent = (data.cost / maxCost) * 100;
-                                    const isCurrentMonth = data.month === 'Dec';
-
-                                    return (
-                                        <div key={index} className="flex-1 flex flex-col items-center justify-end h-full group">
-                                            <div className="relative flex-1 w-full flex items-end">
-                                                <div
-                                                    className={`w-full rounded-t transition-all ${isCurrentMonth
-                                                        ? 'bg-primary'
-                                                        : 'bg-gray-300 group-hover:bg-primary/70'
-                                                        }`}
-                                                    style={{ height: `${heightPercent}%` }}
-                                                >
-                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded whitespace-nowrap">
-                                                        ${data.cost.toFixed(2)}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <p className={`text-xs mt-2 ${isCurrentMonth ? 'font-semibold text-primary' : 'text-gray-600'}`}>
-                                                {data.month}
-                                            </p>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        <div className="mt-4 pt-4 border-t border-gray-200">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm font-semibold text-gray-900">Total This Year</span>
-                                <span className="text-lg font-bold text-primary">${monthlyCosts.reduce((sum, item) => sum + item.cost, 0).toFixed(2)}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 {/* Budget Management */}
-                {monthlyBudget && (
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
-                        <div className="flex items-center justify-between mb-4">
-                            <h2 className="text-base font-semibold text-gray-900">Budget Management</h2>
-                            <button
-                                onClick={() => setShowBudgetModal(true)}
-                                className="text-xs font-medium text-primary hover:underline"
-                            >
-                                Edit Budget
-                            </button>
-                        </div>
+                <div className="bg-white border border-gray-200 rounded-lg p-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-base font-semibold text-gray-900">Budget Management</h2>
+                        {monthlyBudget > 0 && (
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setShowBudgetModal(true)}
+                                    disabled={budgetLoading}
+                                    className="text-xs font-medium text-primary hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    Edit Budget
+                                </button>
+                                <button
+                                    onClick={handleRemoveBudget}
+                                    disabled={budgetLoading}
+                                    className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {budgetLoading ? 'Removing...' : 'Remove Budget'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {monthlyBudget > 0 ? (
 
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
@@ -720,13 +834,29 @@ export default function BillingPage() {
                                 </div>
                             </div>
                         </div>
-                    </div>
-                )}
+                    ) : (
+                        <div className="flex flex-col items-center justify-center py-12">
+                            <ChartBarIcon className="w-12 h-12 text-gray-300 mb-3" />
+                            <p className="text-sm text-gray-500 mb-1">No budget set</p>
+                            <p className="text-xs text-gray-400 mb-4">Set a monthly budget to track your spending</p>
+                            <button
+                                onClick={() => setShowBudgetModal(true)}
+                                className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
+                            >
+                                Create Budget
+                            </button>
+                        </div>
+                    )}
+                </div>
 
                 {/* Payment History */}
                 <div className="bg-white border border-gray-200 rounded-lg p-6">
                     <h2 className="text-base font-semibold text-gray-900 mb-4">Payment History</h2>
-                    {paymentHistory.length === 0 ? (
+                    {loadingPaymentHistory ? (
+                        <div className="flex items-center justify-center py-12">
+                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                        </div>
+                    ) : paymentHistory.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12">
                             <CreditCardIcon className="w-12 h-12 text-gray-300 mb-3" />
                             <p className="text-sm text-gray-500 mb-1">No payment history</p>
@@ -739,45 +869,72 @@ export default function BillingPage() {
                                     <thead>
                                         <tr className="border-b border-gray-200">
                                             <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Date</th>
-                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Description</th>
-                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Method</th>
-                                            <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Amount</th>
-                                            <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Status</th>
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Billing Name</th>
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Payment Method</th>
+                                            <th className="text-left py-3 px-2 text-xs font-semibold text-gray-600">Card</th>
+                                            <th className="text-center py-3 px-2 text-xs font-semibold text-gray-600">Paid by Credits</th>
+                                            <th className="text-center py-3 px-2 text-xs font-semibold text-gray-600">Status</th>
+                                            <th className="text-right py-3 px-2 text-xs font-semibold text-gray-600">Amount USD</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {paymentHistory.slice(0, showAllPaymentHistory ? 10 : 3).map((payment) => (
-                                            <tr key={payment.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                                                <td className="py-3 px-2">
-                                                    <p className="text-xs text-gray-900">
-                                                        {new Date(payment.date).toLocaleDateString('en-US', {
-                                                            month: 'short',
-                                                            day: 'numeric',
-                                                            year: 'numeric'
-                                                        })}
-                                                    </p>
+                                            <tr key={payment.paymentId} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                                                <td className="py-3 px-2 text-xs text-gray-900">
+                                                    {new Date(payment.paidOn).toLocaleDateString('en-US', {
+                                                        month: 'short',
+                                                        day: 'numeric',
+                                                        year: 'numeric'
+                                                    })}
                                                 </td>
-                                                <td className="py-3 px-2">
-                                                    <p className="text-xs text-gray-900">{payment.description}</p>
+                                                <td className="py-3 px-2 text-xs text-gray-900">
+                                                    {payment.billingName || '-'}
                                                 </td>
-                                                <td className="py-3 px-2">
-                                                    <p className="text-xs text-gray-600">{payment.method}</p>
+                                                <td className="py-3 px-2 text-xs text-gray-600 capitalize">
+                                                    {payment.paidBy || '-'}
                                                 </td>
-                                                <td className="py-3 px-2 text-right">
-                                                    <p className="text-xs font-medium text-gray-900">${payment.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                <td className="py-3 px-2 text-xs text-gray-600">
+                                                    {payment.last4 && payment.last4 !== '****' ? payment.last4 : '-'}
                                                 </td>
-                                                <td className="py-3 px-2 text-right">
-                                                    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.status === 'completed'
+                                                <td className="py-3 px-2 text-center">
+                                                    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.paidByAccountCredits
                                                         ? 'bg-green-50 text-green-700'
-                                                        : 'bg-red-50 text-red-700'
+                                                        : 'bg-gray-50 text-gray-700'
                                                         }`}>
-                                                        {payment.status === 'completed' ? (
-                                                            <CheckCircleIcon className="w-3 h-3" />
+                                                        {payment.paidByAccountCredits ? (
+                                                            <>
+                                                                <CheckCircleIcon className="w-3 h-3" />
+                                                                Yes
+                                                            </>
                                                         ) : (
-                                                            <XCircleIcon className="w-3 h-3" />
+                                                            'No'
                                                         )}
-                                                        {payment.status === 'completed' ? 'Completed' : 'Failed'}
                                                     </span>
+                                                </td>
+                                                <td className="py-3 px-2 text-center">
+                                                    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.status === 'success'
+                                                            ? 'bg-green-50 text-green-700'
+                                                            : payment.status === 'failed'
+                                                                ? 'bg-red-50 text-red-700'
+                                                                : 'bg-gray-50 text-gray-700'
+                                                        }`}>
+                                                        {payment.status === 'success' ? (
+                                                            <>
+                                                                <CheckCircleIcon className="w-3 h-3" />
+                                                                Success
+                                                            </>
+                                                        ) : payment.status === 'failed' ? (
+                                                            <>
+                                                                <XCircleIcon className="w-3 h-3" />
+                                                                Failed
+                                                            </>
+                                                        ) : (
+                                                            'Not Recorded'
+                                                        )}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-2 text-right text-xs font-medium text-gray-900">
+                                                    ${payment.amount?.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}
                                                 </td>
                                             </tr>
                                         ))}
@@ -803,10 +960,12 @@ export default function BillingPage() {
             {/* Modals */}
             <BudgetModal
                 isOpen={showBudgetModal}
+                isEdit={monthlyBudget > 0}
                 budgetAmount={budgetAmount}
                 monthlyBudget={monthlyBudget}
                 thisMonthCost={thisMonthCost}
                 budgetActions={budgetActions}
+                isLoading={budgetLoading}
                 onBudgetAmountChange={setBudgetAmount}
                 onBudgetActionsChange={setBudgetActions}
                 onSetBudget={handleSetBudget}
@@ -825,11 +984,7 @@ export default function BillingPage() {
                 onClose={() => {
                     setShowAddPaymentModal(false);
                     setNewPaymentMethod({
-                        cardNumber: '',
                         cardholderName: '',
-                        expiryMonth: '',
-                        expiryYear: '',
-                        cvv: '',
                         setAsDefault: false
                     });
                 }}
@@ -838,20 +993,16 @@ export default function BillingPage() {
                     setOpenedFromManage(false);
                     setShowManagePaymentModal(true);
                     setNewPaymentMethod({
-                        cardNumber: '',
                         cardholderName: '',
-                        expiryMonth: '',
-                        expiryYear: '',
-                        cvv: '',
                         setAsDefault: false
                     });
                 }}
-                formatCardNumber={formatCardNumber}
             />
 
             <ManagePaymentModal
                 isOpen={showManagePaymentModal}
                 paymentMethods={paymentMethods}
+                loadingMethodId={paymentMethodLoading}
                 onSetDefault={handleSetDefaultPayment}
                 onSetSecondary={handleSetSecondaryPayment}
                 onDelete={handleDeletePaymentMethod}
