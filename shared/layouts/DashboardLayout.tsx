@@ -10,7 +10,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children, className = "" }: DashboardLayoutProps) {
     return (
         <ProtectedRoute>
-            <div className="flex min-h-screen bg-white">
+            <div className="flex min-h-screen bg-white text-black">
                 <div className="min-[900px]:flex max-[900px]:hidden w-full max-w-[250px]">
                     <DefaultSideMenu />
                 </div>

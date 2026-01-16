@@ -128,7 +128,7 @@ export default function WebBuilderPage() {
                         </p>
                         <button
                             onClick={() => router.push('/dashboard')}
-                            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors inline-flex items-center gap-2"
+                            className="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-medium rounded transition-colors inline-flex items-center gap-2"
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -142,14 +142,14 @@ export default function WebBuilderPage() {
                     {/* Header */}
                     <div className="flex items-center justify-between">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">Websites</h1>
-                            <p className="text-sm text-gray-600 mt-1">Manage and create your websites</p>
+                            <h1 className="text-xl font-semibold text-gray-900">Websites</h1>
+                            <p className="text-xs text-gray-500 mt-1">Manage and create your websites</p>
                         </div>
                         <button
                             onClick={() => router.push('/dashboard/build-hub/web-builder/create-website')}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2"
+                            className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors flex items-center gap-1.5"
                         >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                             </svg>
                             Create Website
@@ -171,7 +171,7 @@ export default function WebBuilderPage() {
                                         placeholder="Search websites..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="w-full pl-10 pr-4 py-2 text-sm text-gray-900 placeholder-gray-400 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        className="w-full pl-10 pr-4 py-2 text-xs text-gray-900 placeholder-gray-400 bg-white border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                     />
                                 </div>
                             </div>
@@ -179,7 +179,7 @@ export default function WebBuilderPage() {
                                 <select
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="w-full px-4 py-2 text-sm text-gray-900 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    className="w-full px-4 py-2 text-xs text-gray-900 bg-white border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                 >
                                     <option value="all">All Status</option>
                                     <option value="published">Published</option>
@@ -259,11 +259,11 @@ export default function WebBuilderPage() {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                             </svg>
                             <h3 className="mt-4 text-sm font-medium text-gray-900">No websites found</h3>
-                            <p className="mt-1 text-sm text-gray-500">Get started by creating a new website.</p>
+                            <p className="mt-1 text-xs text-gray-500">Get started by creating a new website.</p>
                             <div className="mt-6">
                                 <button
                                     onClick={() => router.push('/dashboard/build-hub/web-builder/create-website')}
-                                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors"
                                 >
                                     Create Website
                                 </button>

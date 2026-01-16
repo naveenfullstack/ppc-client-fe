@@ -30,35 +30,27 @@ export default function Dashboard() {
   return (
     <DashboardLayout>
       <div className="p-6">
-        {/* Welcome Header */}
+        {/* Welcome Banner */}
         <div className="mb-6">
-          <div className="bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-800 rounded-xl px-8 py-10 text-white relative overflow-hidden min-h-[250px] flex items-center">
-            {/* Decorative Elements */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl -mr-48 -mt-48"></div>
-            <div className="absolute bottom-0 left-1/3 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl -mb-36"></div>
-            <div className="absolute top-1/2 right-1/4 w-64 h-64 bg-indigo-400/10 rounded-full blur-2xl"></div>
+          <div className="bg-gradient-to-r from-blue-600 via-blue-700 to-blue-800 rounded-lg px-6 py-8 text-white relative overflow-hidden">
+            {/* Subtle decorative elements */}
+            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-32 -mt-32"></div>
+            <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-white/5 rounded-full blur-2xl"></div>
 
-            {/* Geometric Shapes */}
-            <div className="absolute top-8 right-12 w-16 h-16 border-2 border-white/20 rounded-lg rotate-12"></div>
-            <div className="absolute bottom-12 right-32 w-12 h-12 bg-white/10 rounded-full"></div>
-            <div className="absolute top-16 right-1/3 w-8 h-8 border-2 border-white/20 rounded-full"></div>
-
-            <div className="relative z-10 flex items-center justify-between w-full">
+            <div className="relative z-10 flex items-center justify-between">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center bg-white/20 backdrop-blur-sm rounded-full px-4 py-1.5 mb-4">
-                  <span className="w-2 h-2 bg-green-400 rounded-full mr-2 animate-pulse"></span>
+                <div className="inline-flex items-center bg-white/10 rounded-full px-3 py-1 mb-3">
+                  <span className="w-1.5 h-1.5 bg-green-400 rounded-full mr-2"></span>
                   <span className="text-xs font-medium">All Systems Operational</span>
                 </div>
-                <h1 className="text-4xl font-bold mb-3 leading-tight">Welcome to Pepcut!</h1>
-                <p className="text-blue-100 text-lg mb-6">Your all-in-one business management platform. Let's get started on building something amazing.</p>
-                <div className="flex items-center gap-4">
-                  <Link
-                    href="/dashboard/create-a-workspace"
-                    className="bg-white text-blue-700 px-5 py-2.5 rounded-lg font-semibold hover:bg-white/90 transition-colors text-sm"
-                  >
-                    Create a Workspace
-                  </Link>
-                </div>
+                <h1 className="text-2xl font-semibold mb-2">Welcome to Pepcut</h1>
+                <p className="text-gray-300 text-sm mb-4">Your all-in-one business management platform. Let's get started on building something amazing.</p>
+                <Link
+                  href="/dashboard/create-a-workspace"
+                  className="inline-block bg-white text-gray-900 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors"
+                >
+                  Create Workspace
+                </Link>
               </div>
             </div>
           </div>
@@ -68,39 +60,39 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
           {/* Current Billing */}
           <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-base font-semibold text-gray-900 mb-4">Current Billing</h3>
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">Current Billing</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <span className="text-sm text-gray-600">Active Plan</span>
-                <span className="text-sm font-semibold text-gray-900">Starter (Free)</span>
+                <span className="text-xs text-gray-600">Active Plan</span>
+                <span className="text-xs font-medium text-gray-900">Starter (Free)</span>
               </div>
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <span className="text-sm text-gray-600">Usage This Month</span>
-                <span className="text-sm font-semibold text-gray-900">$0.00</span>
+                <span className="text-xs text-gray-600">Usage This Month</span>
+                <span className="text-xs font-medium text-gray-900">$0.00</span>
               </div>
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                <span className="text-sm text-gray-600">Next Billing Date</span>
-                <span className="text-sm font-semibold text-gray-900">—</span>
+                <span className="text-xs text-gray-600">Next Billing Date</span>
+                <span className="text-xs font-medium text-gray-900">—</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600">Payment Method</span>
-                <span className="text-sm text-gray-500">No card added</span>
+                <span className="text-xs text-gray-600">Payment Method</span>
+                <span className="text-xs text-gray-500">No card added</span>
               </div>
             </div>
-            <button className="w-full mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors">
+            <button className="w-full mt-4 bg-primary text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/90 transition-colors">
               Upgrade to Pro
             </button>
           </div>
 
           {/* Resource Usage */}
           <div className="bg-white border border-gray-200 rounded-lg p-5">
-            <h3 className="text-base font-semibold text-gray-900 mb-4">Resource Usage</h3>
-            <div className="space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">Resource Usage</h3>
+            <div className="space-y-3">
 
               {/* Storage */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-gray-700">Storage</span>
+                  <span className="text-xs font-medium text-gray-700">Storage</span>
                   <span className="text-xs text-gray-500">0.5 GB / 1 GB</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -111,7 +103,7 @@ export default function Dashboard() {
               {/* Bandwidth */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-gray-700">Bandwidth</span>
+                  <span className="text-xs font-medium text-gray-700">Bandwidth</span>
                   <span className="text-xs text-gray-500">2.3 GB / 5 GB</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -122,7 +114,7 @@ export default function Dashboard() {
               {/* Web Requests */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-gray-700">Web Requests</span>
+                  <span className="text-xs font-medium text-gray-700">Web Requests</span>
                   <span className="text-xs text-gray-500">45.2K / 100K</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -133,7 +125,7 @@ export default function Dashboard() {
               {/* Staff Members */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-gray-700">Staff Members</span>
+                  <span className="text-xs font-medium text-gray-700">Staff Members</span>
                   <span className="text-xs text-gray-500">1 / 2</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -144,7 +136,7 @@ export default function Dashboard() {
               {/* API Calls */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-gray-700">API Calls</span>
+                  <span className="text-xs font-medium text-gray-700">API Calls</span>
                   <span className="text-xs text-gray-500">12.5K / 50K</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-1.5">
@@ -160,17 +152,14 @@ export default function Dashboard() {
         <div className="mb-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold text-gray-900">Staff Members</h3>
-              <span className="text-sm text-gray-500">2 members</span>
+              <h3 className="text-sm font-semibold text-gray-900">Staff Members</h3>
+              <span className="text-xs text-gray-500">2 members</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-2 text-xs font-medium text-gray-600 uppercase w-12">
-                      <input type="checkbox" className="rounded border-gray-300" />
-                    </th>
                     <th className="text-left py-3 px-3 text-xs font-medium text-gray-600 uppercase">Name</th>
                     <th className="text-left py-3 px-3 text-xs font-medium text-gray-600 uppercase">Workspace</th>
                     <th className="text-left py-3 px-3 text-xs font-medium text-gray-600 uppercase">Email</th>
@@ -180,9 +169,6 @@ export default function Dashboard() {
                 <tbody>
                   {/* User 1 */}
                   <tr className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="py-3 px-2">
-                      <input type="checkbox" className="rounded border-gray-300" />
-                    </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
@@ -208,9 +194,6 @@ export default function Dashboard() {
 
                   {/* User 2 */}
                   <tr className="hover:bg-gray-50">
-                    <td className="py-3 px-2">
-                      <input type="checkbox" className="rounded border-gray-300" />
-                    </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
@@ -239,8 +222,8 @@ export default function Dashboard() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-gray-200 flex items-center justify-between">
-              <button className="text-sm text-blue-600 font-medium hover:text-blue-700">
-                + Add Member
+              <button className="bg-primary text-white px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/90 transition-colors">
+                Add Member
               </button>
               <span className="text-xs text-gray-500">1 / 2 slots used</span>
             </div>

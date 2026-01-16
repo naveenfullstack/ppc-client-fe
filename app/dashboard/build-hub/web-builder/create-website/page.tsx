@@ -71,25 +71,25 @@ export default function CreateWebsitePage() {
                 <div className="mb-6">
                     <button
                         onClick={() => router.back()}
-                        className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
+                        className="flex items-center gap-2 text-xs text-gray-600 hover:text-gray-900 mb-4"
                     >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                         </svg>
                         Back to Websites
                     </button>
-                    <h1 className="text-2xl font-bold text-gray-900">Create New Website | Web Application</h1>
-                    <p className="text-sm text-gray-600 mt-1">Enter your website or webapp details to get started</p>
+                    <h1 className="text-xl font-semibold text-gray-900">Create New Website | Web Application</h1>
+                    <p className="text-xs text-gray-500 mt-1">Enter your website or webapp details to get started</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Basic Information */}
-                    <div className="bg-white rounded-lg border border-gray-200 p-6">
-                        <h2 className="text-lg font-semibold text-gray-900 mb-4">Basic Information</h2>
+                    <div className="bg-white rounded border border-gray-200 p-6">
+                        <h2 className="text-base font-semibold text-gray-900 mb-4">Basic Information</h2>
 
                         <div className="space-y-4">
                             <div>
-                                <label htmlFor="websiteName" className="block text-sm font-medium text-gray-700 mb-2">
+                                <label htmlFor="websiteName" className="block text-xs font-medium text-gray-700 mb-1">
                                     Website or WebApp Name <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -99,12 +99,12 @@ export default function CreateWebsitePage() {
                                     onChange={handleWebsiteNameChange}
                                     placeholder="e.g., My Portfolio Website"
                                     required
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-xs text-gray-900 placeholder:text-gray-400"
                                 />
                             </div>
 
                             <div>
-                                <label htmlFor="slug" className="block text-sm font-medium text-gray-700 mb-2">
+                                <label htmlFor="slug" className="block text-xs font-medium text-gray-700 mb-1">
                                     Slug <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -114,13 +114,13 @@ export default function CreateWebsitePage() {
                                     onChange={handleSlugChange}
                                     placeholder="my-portfolio-website"
                                     required
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-xs text-gray-900 placeholder:text-gray-400"
                                 />
                                 <p className="text-xs text-gray-500 mt-1">URL-friendly identifier (auto-generated, but you can edit it)</p>
                             </div>
 
                             <div>
-                                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
+                                <label htmlFor="description" className="block text-xs font-medium text-gray-700 mb-1">
                                     Description
                                 </label>
                                 <textarea
@@ -129,12 +129,12 @@ export default function CreateWebsitePage() {
                                     onChange={(e) => setDescription(e.target.value)}
                                     placeholder="Brief description of your website..."
                                     rows={3}
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400 resize-none"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-xs text-gray-900 placeholder:text-gray-400 resize-none"
                                 />
                             </div>
 
                             <div>
-                                <label htmlFor="tags" className="block text-sm font-medium text-gray-700 mb-2">
+                                <label htmlFor="tags" className="block text-xs font-medium text-gray-700 mb-1">
                                     Tags
                                 </label>
                                 <div className="flex gap-2">
@@ -145,12 +145,12 @@ export default function CreateWebsitePage() {
                                         onChange={(e) => setTagInput(e.target.value)}
                                         onKeyDown={handleTagInputKeyDown}
                                         placeholder="Add a tag..."
-                                        className="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
+                                        className="flex-1 px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-xs text-gray-900 placeholder:text-gray-400"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleAddTag}
-                                        className="px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg transition-colors"
+                                        className="px-3 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-medium rounded transition-colors"
                                     >
                                         Add
                                     </button>
@@ -161,15 +161,15 @@ export default function CreateWebsitePage() {
                                         {tags.map((tag) => (
                                             <span
                                                 key={tag}
-                                                className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full"
+                                                className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded"
                                             >
                                                 {tag}
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveTag(tag)}
-                                                    className="hover:text-blue-900"
+                                                    className="hover:text-gray-900"
                                                 >
-                                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                                    <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                                                         <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
                                                     </svg>
                                                 </button>
@@ -186,14 +186,14 @@ export default function CreateWebsitePage() {
                         <button
                             type="button"
                             onClick={() => router.back()}
-                            className="px-6 py-2.5 text-sm font-medium text-gray-700 hover:text-gray-900 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                            className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={!websiteName || !slug}
-                            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors"
+                            className="px-4 py-2 bg-gray-900 hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded transition-colors"
                         >
                             Create Website
                         </button>

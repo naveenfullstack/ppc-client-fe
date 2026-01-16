@@ -3,9 +3,12 @@
 export const dynamic = 'force-dynamic';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
+import useMarketplace from '@/shared/hooks/useMarketplace';
+import MarketplaceSkeleton from '@/shared/components/skeletons/MarketplaceSkeleton';
 
 export default function Marketplace() {
     const router = useRouter();
+    const { data, isLoading, isError } = useMarketplace();
 
     return (
         <DashboardLayout className="max-[769px]:p-4 p-6 space-y-6">
@@ -55,126 +58,45 @@ export default function Marketplace() {
             </div>
 
             {/* Apps Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {/* Card One */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/1')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
+            <div>
+                {isLoading ? (
+                    <MarketplaceSkeleton />
+                ) : isError ? (
+                    <div className="col-span-full text-center text-sm text-red-500 py-8">Failed to load apps.</div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        {data?.apps?.length ? (
+                            data.apps.map((app) => {
+                                const img = app.appIcon?.s3Url || '/images/icons/default-app.png';
+                                const price = typeof app.startingPrice === 'number' ? app.startingPrice : undefined;
+                                const priceLabel = price === 0
+                                    ? 'Free trial available'
+                                    : (typeof price === 'number' && price > 0
+                                        ? `Starting from $${price.toFixed(2)}`
+                                        : 'Free trial available');
 
-                {/* Card Two */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/2')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
+                                return (
+                                    <div
+                                        key={app.appId}
+                                        onClick={() => router.push(`/dashboard/marketplace/${app.appId}`)}
+                                        className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
+                                    >
+                                        <div className="flex gap-3">
+                                            <img className="w-12 h-12 rounded flex-shrink-0 object-cover" src={img} alt={app.appName} />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-semibold text-sm text-gray-900 truncate">{app.appName}</p>
+                                                <p className="text-xs text-gray-500 mt-0.5">{priceLabel}</p>
+                                                <p className="text-xs text-gray-600 mt-2 line-clamp-2">{app.description || 'No description available'}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <div className="col-span-full text-center text-sm text-gray-500 py-8">No apps found.</div>
+                        )}
                     </div>
-                </div>
-
-                {/* Card Three */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/3')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Card Four */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/4')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Card Five */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/5')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Card Six */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/6')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Card Seven */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/7')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Card Eight */}
-                <div 
-                    onClick={() => router.push('/dashboard/marketplace/8')}
-                    className="bg-white rounded-lg border border-gray-200 p-4 hover:border-gray-300 transition-colors cursor-pointer"
-                >
-                    <div className="flex gap-3">
-                        <img className="w-12 h-12 rounded flex-shrink-0" src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png" alt="app-icon" />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-gray-900 truncate">App Name</p>
-                            <p className="text-xs text-gray-500 mt-0.5">Free trial available</p>
-                            <p className="text-xs text-gray-600 mt-2 line-clamp-2">Put your products where people go to find ideas to try and buy</p>
-                        </div>
-                    </div>
-                </div>
+                )}
             </div>
         </DashboardLayout>
     );

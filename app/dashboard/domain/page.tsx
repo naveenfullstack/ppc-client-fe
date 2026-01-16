@@ -151,7 +151,7 @@ export default function Domain() {
                             </button>
                             <button
                                 onClick={() => setShowAddModal(true)}
-                                className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
+                                className="px-3 py-1.5 text-xs font-medium text-white bg-black border border-gray-900 rounded"
                             >
                                 Add Domain
                             </button>
@@ -159,7 +159,7 @@ export default function Domain() {
                     </div>
 
                     {/* Search and Filter */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 bg-white">
                         <div className="flex-1 relative">
                             <BiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
                             <input
@@ -362,7 +362,7 @@ export default function Domain() {
                             <div className="flex items-center justify-center gap-2">
                                 <button
                                     onClick={() => setShowAddModal(true)}
-                                    className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-black border border-gray-900 rounded"
                                 >
                                     Add Domain
                                 </button>

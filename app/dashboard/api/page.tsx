@@ -125,16 +125,13 @@ export default function ApiPage() {
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900 mb-1">API Keys</h1>
+                        <h1 className="text-xl font-semibold text-gray-900 mb-1">API Keys</h1>
                         <p className="text-sm text-gray-600">Manage your API keys and monitor usage</p>
                     </div>
                     <button
                         onClick={() => setIsCreateModalOpen(true)}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2"
+                        className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-medium rounded-md transition-colors"
                     >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                        </svg>
                         Create API Key
                     </button>
                 </div>
@@ -143,17 +140,17 @@ export default function ApiPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
                         <p className="text-xs text-gray-600 mb-1">Total API Keys</p>
-                        <p className="text-2xl font-bold text-gray-900">{apiKeys.length}</p>
+                        <p className="text-xl font-semibold text-gray-900">{apiKeys.length}</p>
                     </div>
 
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
                         <p className="text-xs text-gray-600 mb-1">Active Keys</p>
-                        <p className="text-2xl font-bold text-gray-900">{activeKeys}</p>
+                        <p className="text-xl font-semibold text-gray-900">{activeKeys}</p>
                     </div>
 
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
                         <p className="text-xs text-gray-600 mb-1">Total Requests</p>
-                        <p className="text-2xl font-bold text-gray-900">{totalRequests.toLocaleString()}</p>
+                        <p className="text-xl font-semibold text-gray-900">{totalRequests.toLocaleString()}</p>
                     </div>
                 </div>
 
@@ -164,7 +161,7 @@ export default function ApiPage() {
                             {/* Header */}
                             <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2">
-                                    <h3 className="text-base font-semibold text-gray-900">{apiKey.name}</h3>
+                                    <h3 className="text-sm font-semibold text-gray-900">{apiKey.name}</h3>
                                     <label className="relative inline-flex items-center cursor-pointer">
                                         <input
                                             type="checkbox"
@@ -177,7 +174,7 @@ export default function ApiPage() {
                                 </div>
                                 <button
                                     onClick={() => handleDeleteKey(apiKey.id)}
-                                    className="px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md border border-red-200 transition-colors"
+                                    className="px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md border border-red-200 transition-colors"
                                 >
                                     Remove integration
                                 </button>
@@ -274,9 +271,9 @@ export default function ApiPage() {
                 {isCreateModalOpen && (
                     <div className="fixed inset-0 bg-black/40 bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-md">
-                            <h2 className="text-xl font-semibold text-gray-900 mb-4">Create New API Key</h2>
+                            <h2 className="text-lg font-semibold text-gray-900 mb-4">Create New API Key</h2>
                             <div className="mb-4">
-                                <label htmlFor="keyName" className="block text-sm font-medium text-gray-700 mb-2">
+                                <label htmlFor="keyName" className="block text-xs font-medium text-gray-700 mb-2">
                                     API Key Name <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -285,7 +282,7 @@ export default function ApiPage() {
                                     value={newKeyName}
                                     onChange={(e) => setNewKeyName(e.target.value)}
                                     placeholder="e.g., Production API, Mobile App API"
-                                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
                                 />
                             </div>
                             <div className="flex items-center justify-end gap-3">
@@ -294,14 +291,14 @@ export default function ApiPage() {
                                         setIsCreateModalOpen(false);
                                         setNewKeyName("");
                                     }}
-                                    className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                                    className="px-3 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={handleCreateKey}
                                     disabled={!newKeyName.trim()}
-                                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors"
+                                    className="px-3 py-1.5 bg-primary hover:bg-primary/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md transition-colors"
                                 >
                                     Create API Key
                                 </button>

@@ -85,6 +85,16 @@ export const API_ENDPOINTS = {
   SET_SECONDARY_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-secondary`,
   BUDGET: (billingId: string) => `${API_BASE_URLS.MAIN}/billing/budget/${billingId}`,
   PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
+
+  // Marketplace
+  MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
+  MARKETPLACE_DETAILED: (appId: string) => `${API_BASE_URLS.ADMIN}/apps/detailed/${appId}`,
+
+  // Password Manager
+  PASSWORDS: `${API_BASE_URLS.MAIN}/main/passwords/`,
+  PASSWORDS_BY_WORKSPACE_ID: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${workspaceId}`,
+  PASSWORDS_BY_ID: (passwordId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${passwordId}`,
+
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

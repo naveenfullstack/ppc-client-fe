@@ -7,7 +7,7 @@ import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
 import { useRouter } from "next/navigation";
 import { AiTwotoneShop } from "react-icons/ai";
-import { FaRegUser } from "react-icons/fa6";
+import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useState, useEffect } from "react";
@@ -209,10 +209,10 @@ export default function DefaultSideMenu() {
                     />
                 </div>
 
-                {/* <p className="uppercase text-xs text-gray-400">Apps</p> */}
+                <p className="uppercase text-xs text-gray-400">Apps</p>
 
-                {/* <div className="text-gray-700 space-y-1">
-                    <MenuItem
+                <div className="text-gray-700 space-y-1">
+                    {/* <MenuItem
                         icon={<AiTwotoneShop className={IconSize} />}
                         label="E - Commerce"
                         subItems={[
@@ -235,14 +235,14 @@ export default function DefaultSideMenu() {
                             { id: "4", label: "Stock Moves", href: "/reporting/analytics" },
                             { id: "5", label: "Locations", href: "/reporting/analytics" }
                         ]}
-                    />
+                    /> */}
 
                     <MenuItem
-                        icon={<FaRegUser className={IconSize} />}
-                        label="Bookings"
-                        href="/dashboard/bookings/all"
+                        icon={<FiDatabase className={IconSize} />}
+                        label="CMS"
+                        href="/dashboard/apps/cms"
                     />
-                </div> */}
+                </div>
 
             </div>
         </div>
