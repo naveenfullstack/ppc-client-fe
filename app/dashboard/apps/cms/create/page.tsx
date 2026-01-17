@@ -1,0 +1,856 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import DashboardLayout from "@/shared/layouts/DashboardLayout";
+import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight, FiChevronLeft, FiSave, FiX, FiArrowLeft } from "react-icons/fi";
+import { IoMdMenu } from "react-icons/io";
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
+type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" |
+    "binary" | "code" | "decimal128" | "double" | "int32" | "int64" | "maxkey" | "minkey" |
+    "null" | "objectid" | "bsonregexp" | "bsonsymbol" | "timestamp" | "undefined";
+
+interface SchemaField {
+    id: string;
+    name: string;
+    type: FieldType;
+    required: boolean;
+    children?: SchemaField[];
+    collapsed?: boolean;
+}
+
+function SortableFieldItem({
+    field,
+    level,
+    render,
+    children,
+}: {
+    field: SchemaField;
+    level: number;
+    render?: (listeners: any, attributes: any, setNodeRef: any, isDragging: boolean, style: React.CSSProperties) => React.ReactNode;
+    children?: React.ReactNode;
+}) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id: field.id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+    };
+
+    if (render) {
+        return (
+            <div ref={setNodeRef} style={style} {...attributes}>
+                {render(listeners, attributes, setNodeRef, isDragging, style)}
+            </div>
+        );
+    }
+
+    return (
+        <div ref={setNodeRef} style={style} {...attributes}>
+            {children}
+        </div>
+    );
+}
+
+export default function CreateCollectionPage() {
+    const router = useRouter();
+    const [collectionName, setCollectionName] = useState("");
+    const [description, setDescription] = useState("");
+    const [tags, setTags] = useState<string[]>([]);
+    const [currentTag, setCurrentTag] = useState("");
+    const [fields, setFields] = useState<SchemaField[]>([]);
+    const [jsonInput, setJsonInput] = useState("");
+    const [showJsonInput, setShowJsonInput] = useState(false);
+    const [hasBackup, setHasBackup] = useState(false);
+    const [showModal, setShowModal] = useState(false);
+    const [modalConfig, setModalConfig] = useState<{
+        title: string;
+        message: string;
+        type: 'confirm' | 'alert';
+        onConfirm?: () => void;
+    }>({
+        title: '',
+        message: '',
+        type: 'alert'
+    });
+
+    const generateId = () => `field_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    const sensors = useSensors(
+        useSensor(PointerSensor),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+
+    const showAlert = (title: string, message: string) => {
+        setModalConfig({ title, message, type: 'alert' });
+        setShowModal(true);
+    };
+
+    const showConfirm = (title: string, message: string, onConfirm: () => void) => {
+        setModalConfig({ title, message, type: 'confirm', onConfirm });
+        setShowModal(true);
+    };
+
+    const handleModalConfirm = () => {
+        if (modalConfig.onConfirm) {
+            modalConfig.onConfirm();
+        }
+        setShowModal(false);
+    };
+
+    const handleModalCancel = () => {
+        setShowModal(false);
+    };
+
+    // Load backup status on mount
+    useEffect(() => {
+        const backup = localStorage.getItem('cms_schema_backup');
+        setHasBackup(!!backup);
+    }, []);
+
+    // Save schema to localStorage whenever fields change
+    useEffect(() => {
+        if (fields.length > 0) {
+            localStorage.setItem('cms_schema_current', JSON.stringify(fields));
+        } else {
+            localStorage.removeItem('cms_schema_current');
+        }
+    }, [fields]);
+
+    const handleAddTag = () => {
+        const trimmedTag = currentTag.trim();
+        if (trimmedTag && !tags.includes(trimmedTag)) {
+            setTags([...tags, trimmedTag]);
+            setCurrentTag("");
+        }
+    };
+
+    const handleRemoveTag = (tagToRemove: string) => {
+        setTags(tags.filter(tag => tag !== tagToRemove));
+    };
+
+    const handleTagKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            handleAddTag();
+        }
+    };
+
+    const detectFieldType = (value: any): FieldType => {
+        if (value === null) return "null";
+        if (value === undefined) return "undefined";
+        if (Array.isArray(value)) return "array";
+        if (typeof value === "object") return "object";
+        if (typeof value === "boolean") return "boolean";
+        if (typeof value === "number") {
+            if (Number.isInteger(value)) return "int32";
+            return "double";
+        }
+        if (typeof value === "string") {
+            // Check if it's a date
+            if (!isNaN(Date.parse(value)) && value.includes("T")) return "date";
+            // Check if it's an email
+            if (value.includes("@") && value.includes(".")) return "email";
+            // Check if it's an ObjectId pattern
+            if (/^[0-9a-fA-F]{24}$/.test(value)) return "objectid";
+            return "string";
+        }
+        return "string";
+    };
+
+    const jsonToSchemaFields = (obj: any, parentKey = ""): SchemaField[] => {
+        const fields: SchemaField[] = [];
+
+        for (const [key, value] of Object.entries(obj)) {
+            const fieldType = detectFieldType(value);
+            const field: SchemaField = {
+                id: generateId(),
+                name: key,
+                type: fieldType,
+                required: false,
+            };
+
+            if (fieldType === "object" && value !== null) {
+                field.children = jsonToSchemaFields(value as any, key);
+            } else if (fieldType === "array" && Array.isArray(value) && value.length > 0) {
+                // For arrays, use the first element as the template
+                const firstElement = value[0];
+                if (typeof firstElement === "object" && firstElement !== null) {
+                    field.children = jsonToSchemaFields(firstElement, key);
+                } else {
+                    // For primitive arrays, create a single child field
+                    field.children = [{
+                        id: generateId(),
+                        name: "item",
+                        type: detectFieldType(firstElement),
+                        required: false,
+                    }];
+                }
+            }
+
+            fields.push(field);
+        }
+
+        return fields;
+    };
+
+    const handleJsonPaste = () => {
+        try {
+            const parsed = JSON.parse(jsonInput);
+            const newFields = jsonToSchemaFields(parsed);
+            setFields(newFields);
+            setJsonInput("");
+            setShowJsonInput(false);
+        } catch (error) {
+            showAlert("Invalid JSON", "Invalid JSON format. Please check your input.");
+        }
+    };
+
+    const handleClearSchema = () => {
+        showConfirm(
+            "Clear Schema",
+            "Are you sure you want to clear the entire schema? You can restore it later if needed.",
+            () => {
+                // Backup current schema before clearing
+                if (fields.length > 0) {
+                    localStorage.setItem('cms_schema_backup', JSON.stringify(fields));
+                    setHasBackup(true);
+                }
+                setFields([]);
+                setShowJsonInput(false);
+            }
+        );
+    };
+
+    const handleRestoreSchema = () => {
+        const backup = localStorage.getItem('cms_schema_backup');
+        if (backup) {
+            try {
+                const restoredFields = JSON.parse(backup);
+                setFields(restoredFields);
+                localStorage.removeItem('cms_schema_backup');
+                setHasBackup(false);
+            } catch (error) {
+                showAlert("Restore Failed", "Failed to restore schema backup.");
+            }
+        }
+    };
+
+    const addField = (parentId?: string) => {
+        const newField: SchemaField = {
+            id: generateId(),
+            name: "",
+            type: "string",
+            required: false,
+        };
+
+        if (!parentId) {
+            setFields([...fields, newField]);
+        } else {
+            setFields(addFieldToParent(fields, parentId, newField));
+        }
+    };
+
+    const addFieldToParent = (fieldList: SchemaField[], parentId: string, newField: SchemaField): SchemaField[] => {
+        return fieldList.map(field => {
+            if (field.id === parentId) {
+                return {
+                    ...field,
+                    children: [...(field.children || []), newField]
+                };
+            }
+            if (field.children) {
+                return {
+                    ...field,
+                    children: addFieldToParent(field.children, parentId, newField)
+                };
+            }
+            return field;
+        });
+    };
+
+    const updateField = (fieldId: string, updates: Partial<SchemaField>) => {
+        setFields(updateFieldInList(fields, fieldId, updates));
+    };
+
+    const updateFieldInList = (fieldList: SchemaField[], fieldId: string, updates: Partial<SchemaField>): SchemaField[] => {
+        return fieldList.map(field => {
+            if (field.id === fieldId) {
+                const updatedField = { ...field, ...updates };
+                // Initialize children array for object/array types
+                if ((updates.type === "object" || updates.type === "array") && !updatedField.children) {
+                    updatedField.children = [];
+                }
+                // Remove children if changing from object/array to primitive type
+                if (updates.type && updates.type !== "object" && updates.type !== "array") {
+                    delete updatedField.children;
+                }
+                return updatedField;
+            }
+            if (field.children) {
+                return {
+                    ...field,
+                    children: updateFieldInList(field.children, fieldId, updates)
+                };
+            }
+            return field;
+        });
+    };
+
+    const deleteField = (fieldId: string) => {
+        setFields(deleteFieldFromList(fields, fieldId));
+    };
+
+    const deleteFieldFromList = (fieldList: SchemaField[], fieldId: string): SchemaField[] => {
+        return fieldList.filter(field => {
+            if (field.id === fieldId) return false;
+            if (field.children) {
+                field.children = deleteFieldFromList(field.children, fieldId);
+            }
+            return true;
+        });
+    };
+
+    const toggleCollapse = (fieldId: string) => {
+        setFields(toggleFieldCollapse(fields, fieldId));
+    };
+
+    const toggleFieldCollapse = (fieldList: SchemaField[], fieldId: string): SchemaField[] => {
+        return fieldList.map(field => {
+            if (field.id === fieldId) {
+                return { ...field, collapsed: !field.collapsed };
+            }
+            if (field.children) {
+                return {
+                    ...field,
+                    children: toggleFieldCollapse(field.children, fieldId)
+                };
+            }
+            return field;
+        });
+    };
+
+    const handleDragEnd = (event: DragEndEvent, parentId?: string) => {
+        const { active, over } = event;
+
+        if (!over || active.id === over.id) {
+            return;
+        }
+
+        if (!parentId) {
+            // Reorder top-level fields
+            const oldIndex = fields.findIndex(field => field.id === active.id);
+            const newIndex = fields.findIndex(field => field.id === over.id);
+
+            if (oldIndex !== -1 && newIndex !== -1) {
+                setFields(arrayMove(fields, oldIndex, newIndex));
+            }
+        } else {
+            // Reorder nested fields
+            setFields(reorderNestedFields(fields, parentId, active.id as string, over.id as string));
+        }
+    };
+
+    const reorderNestedFields = (fieldList: SchemaField[], parentId: string, activeId: string, overId: string): SchemaField[] => {
+        return fieldList.map(field => {
+            if (field.id === parentId && field.children) {
+                const oldIndex = field.children.findIndex(child => child.id === activeId);
+                const newIndex = field.children.findIndex(child => child.id === overId);
+
+                if (oldIndex !== -1 && newIndex !== -1) {
+                    return {
+                        ...field,
+                        children: arrayMove(field.children, oldIndex, newIndex)
+                    };
+                }
+            }
+            if (field.children) {
+                return {
+                    ...field,
+                    children: reorderNestedFields(field.children, parentId, activeId, overId)
+                };
+            }
+            return field;
+        });
+    };
+
+    const renderField = (field: SchemaField, level: number = 0, parentId?: string) => {
+        const hasChildren = field.type === "object" || field.type === "array";
+        const isCollapsed = field.collapsed && hasChildren;
+
+        return (
+            <SortableFieldItem
+                key={field.id}
+                field={field}
+                level={level}
+                render={(listeners, attributes, setNodeRef, isDragging, style) => (
+                    <div className="mb-2">
+                        <div
+                            className="flex items-center gap-2 p-2 bg-white border border-gray-200 rounded hover:border-gray-300 transition-colors"
+                            style={{ marginLeft: `${level * 20}px` }}
+                        >
+                            <div {...listeners} className="cursor-move text-gray-400 hover:text-gray-600">
+                                <IoMdMenu className="text-sm" />
+                            </div>
+
+                            <input
+                                type="text"
+                                value={field.name}
+                                onChange={(e) => updateField(field.id, { name: e.target.value })}
+                                placeholder="Field name"
+                                className="flex-1 text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+
+                            <select
+                                value={field.type}
+                                onChange={(e) => updateField(field.id, { type: e.target.value as FieldType })}
+                                className="text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            >
+                                <option value="object">Object</option>
+                                <option value="array">Array</option>
+                                <option value="number">Number</option>
+                                <option value="boolean">Boolean</option>
+                                <option value="date">Date</option>
+                                <option value="email">Email</option>
+                                <option value="int32">Int32</option>
+                                <option value="int64">Int64</option>
+                                <option value="string">String</option>
+                                <option value="double">Double</option>
+                                <option value="decimal128">Decimal128</option>
+                                <option value="objectid">ObjectId</option>
+                                <option value="timestamp">Timestamp</option>
+                                <option value="binary">Binary</option>
+                                <option value="code">Code</option>
+                                <option value="bsonregexp">BSONRegExp</option>
+                                <option value="bsonsymbol">BSONSymbol</option>
+                                <option value="null">Null</option>
+                                <option value="undefined">Undefined</option>
+                                <option value="maxkey">MaxKey</option>
+                                <option value="minkey">MinKey</option>
+                            </select>
+
+                            <label className="flex items-center gap-1 text-xs text-gray-600">
+                                <input
+                                    type="checkbox"
+                                    checked={field.required}
+                                    onChange={(e) => updateField(field.id, { required: e.target.checked })}
+                                    className="w-3 h-3"
+                                />
+                                Required
+                            </label>
+
+                            {hasChildren && (
+                                <button
+                                    onClick={() => addField(field.id)}
+                                    className="text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                                    title="Add nested field"
+                                >
+                                    <FiPlus />
+                                </button>
+                            )}
+
+                            <button
+                                onClick={() => deleteField(field.id)}
+                                className="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                            >
+                                <FiTrash2 />
+                            </button>
+
+                            {hasChildren && (
+                                <button
+                                    onClick={() => toggleCollapse(field.id)}
+                                    className="text-xs px-2 py-1 text-gray-500 hover:bg-gray-100 rounded transition-colors"
+                                    title={isCollapsed ? "Expand" : "Collapse"}
+                                >
+                                    {isCollapsed ? <FiChevronRight /> : <FiChevronDown />}
+                                </button>
+                            )}
+                        </div>
+
+                        {hasChildren && !isCollapsed && field.children && (
+                            <div className="mt-1">
+                                <DndContext
+                                    sensors={sensors}
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={(event) => handleDragEnd(event, field.id)}
+                                >
+                                    <SortableContext
+                                        items={field.children.map(child => child.id)}
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        {field.children.map(child => renderField(child, level + 1, field.id))}
+                                    </SortableContext>
+                                </DndContext>
+                            </div>
+                        )}
+                    </div>
+                )}
+            />
+        );
+    };
+
+    const generatePreviewData = (fieldList: SchemaField[]): any => {
+        const obj: any = {};
+        fieldList.forEach(field => {
+            if (!field.name) return;
+
+            switch (field.type) {
+                case "string":
+                case "email":
+                    obj[field.name] = "Sample text";
+                    break;
+                case "number":
+                case "double":
+                    obj[field.name] = 0.0;
+                    break;
+                case "int32":
+                    obj[field.name] = 0;
+                    break;
+                case "int64":
+                    obj[field.name] = 0;
+                    break;
+                case "decimal128":
+                    obj[field.name] = "0.00";
+                    break;
+                case "boolean":
+                    obj[field.name] = false;
+                    break;
+                case "date":
+                case "timestamp":
+                    obj[field.name] = new Date().toISOString();
+                    break;
+                case "objectid":
+                    obj[field.name] = "507f1f77bcf86cd799439011";
+                    break;
+                case "binary":
+                    obj[field.name] = "<Binary Data>";
+                    break;
+                case "code":
+                    obj[field.name] = "function() { }";
+                    break;
+                case "bsonregexp":
+                    obj[field.name] = "/pattern/i";
+                    break;
+                case "bsonsymbol":
+                    obj[field.name] = "symbol";
+                    break;
+                case "null":
+                    obj[field.name] = null;
+                    break;
+                case "undefined":
+                    obj[field.name] = undefined;
+                    break;
+                case "maxkey":
+                    obj[field.name] = "MaxKey";
+                    break;
+                case "minkey":
+                    obj[field.name] = "MinKey";
+                    break;
+                case "object":
+                    obj[field.name] = field.children ? generatePreviewData(field.children) : {};
+                    break;
+                case "array":
+                    obj[field.name] = field.children ? [generatePreviewData(field.children)] : [];
+                    break;
+            }
+        });
+        return obj;
+    };
+
+    const generateFullPreview = () => {
+        return generatePreviewData(fields);
+    };
+
+    const handleSave = () => {
+        if (!collectionName.trim()) {
+            showAlert("Collection Name Required", "Please enter a collection name");
+            return;
+        }
+        if (fields.length === 0) {
+            showAlert("Schema Required", "Please add at least one field");
+            return;
+        }
+
+        // Here you would save the schema to your backend
+        console.log({
+            name: collectionName,
+            description,
+            tags,
+            schema: fields,
+            preview: generateFullPreview()
+        });
+
+        // Clear localStorage after successful save
+        localStorage.removeItem('cms_schema_current');
+        localStorage.removeItem('cms_schema_backup');
+
+        // Navigate back to CMS page
+        router.push("/dashboard/apps/cms");
+    };
+
+    return (
+        <DashboardLayout>
+            {/* Modal */}
+            {showModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+                        <div className="p-6">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                                {modalConfig.title}
+                            </h3>
+                            <p className="text-sm text-gray-600 mb-6">
+                                {modalConfig.message}
+                            </p>
+                            <div className="flex items-center justify-end gap-3">
+                                {modalConfig.type === 'confirm' && (
+                                    <button
+                                        onClick={handleModalCancel}
+                                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                )}
+                                <button
+                                    onClick={handleModalConfirm}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                >
+                                    {modalConfig.type === 'confirm' ? 'OK' : 'OK'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Header */}
+            <div className="p-4 pb-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => router.push("/dashboard/apps/cms")}
+                            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"
+                        >
+                            <FiArrowLeft className="text-lg" />
+                        </button>
+                        <div>
+                            <h1 className="text-xl font-semibold text-gray-900">Create Collection</h1>
+                            <p className="text-xs text-gray-500 mt-1">Define your collection schema</p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={handleSave}
+                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+                    >
+                        <FiSave className="text-sm" />
+                        Create Collection
+                    </button>
+                </div>
+
+                {/* Collection Details */}
+                <div className="bg-white border border-gray-200 rounded p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Collection Name *
+                            </label>
+                            <input
+                                type="text"
+                                value={collectionName}
+                                onChange={(e) => setCollectionName(e.target.value)}
+                                placeholder="e.g., Blog Posts"
+                                className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Description
+                            </label>
+                            <input
+                                type="text"
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="Brief description of this collection"
+                                className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Tags
+                            </label>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    value={currentTag}
+                                    onChange={(e) => setCurrentTag(e.target.value)}
+                                    onKeyPress={handleTagKeyPress}
+                                    placeholder="Add a tag and press Enter"
+                                    className="flex-1 text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                />
+                                <button
+                                    onClick={handleAddTag}
+                                    className="px-3 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1"
+                                >
+                                    <FiPlus className="text-xs" />
+                                    Add
+                                </button>
+                            </div>
+                            {tags.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                    {tags.map((tag) => (
+                                        <span
+                                            key={tag}
+                                            className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded"
+                                        >
+                                            {tag}
+                                            <button
+                                                onClick={() => handleRemoveTag(tag)}
+                                                className="text-gray-500 hover:text-red-600 transition-colors"
+                                            >
+                                                <FiX className="text-xs" />
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Schema Builder - Split View */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
+                {/* Left Side - Schema Structure */}
+                <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <h2 className="text-xs font-semibold text-gray-900">Schema Structure</h2>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            {fields.length === 0 ? (
+                                <>
+                                    {hasBackup && (
+                                        <button
+                                            onClick={handleRestoreSchema}
+                                            className="px-2 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                        >
+                                            Restore
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={() => setShowJsonInput(!showJsonInput)}
+                                        className="px-2 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                    >
+                                        {showJsonInput ? "Hide JSON" : "Add JSON"}
+                                    </button>
+                                </>
+                            ) : (
+                                <button
+                                    onClick={handleClearSchema}
+                                    className="px-2 py-1 text-xs font-medium text-red-600 bg-white border border-red-300 rounded hover:bg-red-50 transition-colors"
+                                >
+                                    Clear Schema
+                                </button>
+                            )}
+                            <button
+                                onClick={() => addField()}
+                                className="px-2 py-1 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1"
+                            >
+                                <FiPlus className="text-xs" />
+                                Add Field
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* JSON Input Section */}
+                    {showJsonInput && (
+                        <div className="p-4 bg-gray-50 border-b border-gray-200">
+                            <label className="block text-xs font-medium text-gray-700 mb-2">
+                                Paste JSON Schema
+                            </label>
+                            <textarea
+                                value={jsonInput}
+                                onChange={(e) => setJsonInput(e.target.value)}
+                                placeholder='{"name": "John", "age": 30, "email": "john@example.com"}'
+                                className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                                rows={6}
+                            />
+                            <div className="flex items-center gap-2 mt-2">
+                                <button
+                                    onClick={handleJsonPaste}
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                >
+                                    Import Schema
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setJsonInput("");
+                                        setShowJsonInput(false);
+                                    }}
+                                    className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="p-4 max-h-[600px] overflow-y-auto">
+                        {fields.length === 0 ? (
+                            <div className="text-center py-12">
+                                <p className="text-xs text-gray-500 mb-3">No fields added yet</p>
+                                <button
+                                    onClick={() => addField()}
+                                    className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                >
+                                    Add First Field
+                                </button>
+                            </div>
+                        ) : (
+                            <DndContext
+                                sensors={sensors}
+                                collisionDetection={closestCenter}
+                                onDragEnd={(event) => handleDragEnd(event)}
+                            >
+                                <SortableContext
+                                    items={fields.map(field => field.id)}
+                                    strategy={verticalListSortingStrategy}
+                                >
+                                    {fields.map(field => renderField(field))}
+                                </SortableContext>
+                            </DndContext>
+                        )}
+                    </div>
+                </div>
+
+                {/* Right Side - Preview */}
+                <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
+                        <h2 className="text-xs font-semibold text-gray-900">Schema Preview</h2>
+                    </div>
+                    <div className="p-4 max-h-[600px] overflow-y-auto">
+                        {fields.length === 0 ? (
+                            <div className="text-center py-12">
+                                <p className="text-xs text-gray-500">Add fields to see preview</p>
+                            </div>
+                        ) : (
+                            <pre className="text-xs text-gray-800 bg-gray-50 p-4 rounded overflow-x-auto">
+                                {JSON.stringify(generateFullPreview(), null, 2)}
+                            </pre>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </DashboardLayout>
+    );
+}

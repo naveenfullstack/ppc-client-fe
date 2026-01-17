@@ -30,6 +30,7 @@ export default function PasswordManagerPage() {
     const [showAddModal, setShowAddModal] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
+    const [isViewMode, setIsViewMode] = useState(false);
     const [editingPasswordId, setEditingPasswordId] = useState<string | null>(null);
     const [showModalPassword, setShowModalPassword] = useState(false);
     const [newBackupCode, setNewBackupCode] = useState("");
@@ -184,8 +185,26 @@ export default function PasswordManagerPage() {
         }
     };
 
+    const handleView = (password: Password) => {
+        setIsViewMode(true);
+        setIsEditMode(false);
+        setEditingPasswordId(password.passwordId);
+        setNewPassword({
+            name: password.name,
+            username: password.username,
+            url: password.url,
+            password: password.password,
+            backupCodes: password.backupCodes,
+            googleAuth: password.googleAuth,
+            email: password.email,
+            notes: password.notes
+        });
+        setShowAddModal(true);
+    };
+
     const handleEdit = (password: Password) => {
         setIsEditMode(true);
+        setIsViewMode(false);
         setEditingPasswordId(password.passwordId);
         setNewPassword({
             name: password.name,
@@ -235,7 +254,7 @@ export default function PasswordManagerPage() {
                         </div>
                         <button
                             onClick={() => setShowAddModal(true)}
-                            className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors flex items-center gap-1.5 flex-shrink-0"
+                            className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5 flex-shrink-0"
                         >
                             <FiPlus className="text-sm" />
                             Add Password
@@ -403,16 +422,22 @@ export default function PasswordManagerPage() {
                                             <td className="px-4 py-2.5">
                                                 <div className="flex items-center gap-3">
                                                     <button
-                                                        onClick={() => handleDelete(password.passwordId)}
-                                                        className="text-xs text-red-600 hover:underline"
+                                                        onClick={() => handleView(password)}
+                                                        className="text-xs text-gray-600 hover:underline"
                                                     >
-                                                        Delete
+                                                        View
                                                     </button>
                                                     <button
                                                         onClick={() => handleEdit(password)}
                                                         className="text-xs text-blue-600 hover:underline"
                                                     >
                                                         Edit
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDelete(password.passwordId)}
+                                                        className="text-xs text-red-600 hover:underline"
+                                                    >
+                                                        Delete
                                                     </button>
                                                 </div>
                                             </td>
@@ -431,12 +456,13 @@ export default function PasswordManagerPage() {
                             {/* Modal Header */}
                             <div className="flex items-center justify-between p-4 border-b border-gray-200">
                                 <h2 className="text-base font-semibold text-gray-900">
-                                    {isEditMode ? "Edit Password" : "Add Password"}
+                                    {isViewMode ? "View Password" : isEditMode ? "Edit Password" : "Add Password"}
                                 </h2>
                                 <button
                                     onClick={() => {
                                         setShowAddModal(false);
                                         setIsEditMode(false);
+                                        setIsViewMode(false);
                                         setEditingPasswordId(null);
                                         setNewPassword({
                                             name: "",
@@ -462,13 +488,19 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Name
                                     </label>
-                                    <input
-                                        type="text"
-                                        value={newPassword.name}
-                                        onChange={(e) => setNewPassword({ ...newPassword, name: e.target.value })}
-                                        placeholder="GitHub"
-                                        className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    />
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
+                                            {newPassword.name || <span className="text-gray-400">—</span>}
+                                        </div>
+                                    ) : (
+                                        <input
+                                            type="text"
+                                            value={newPassword.name}
+                                            onChange={(e) => setNewPassword({ ...newPassword, name: e.target.value })}
+                                            placeholder="GitHub"
+                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                        />
+                                    )}
                                 </div>
 
                                 {/* Username */}
@@ -476,13 +508,19 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Username
                                     </label>
-                                    <input
-                                        type="text"
-                                        value={newPassword.username}
-                                        onChange={(e) => setNewPassword({ ...newPassword, username: e.target.value })}
-                                        placeholder="john.doe"
-                                        className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    />
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
+                                            {newPassword.username || <span className="text-gray-400">—</span>}
+                                        </div>
+                                    ) : (
+                                        <input
+                                            type="text"
+                                            value={newPassword.username}
+                                            onChange={(e) => setNewPassword({ ...newPassword, username: e.target.value })}
+                                            placeholder="john.doe"
+                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                        />
+                                    )}
                                 </div>
 
                                 {/* Email */}
@@ -490,13 +528,19 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Email
                                     </label>
-                                    <input
-                                        type="email"
-                                        value={newPassword.email}
-                                        onChange={(e) => setNewPassword({ ...newPassword, email: e.target.value })}
-                                        placeholder="john@example.com"
-                                        className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    />
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
+                                            {newPassword.email || <span className="text-gray-400">—</span>}
+                                        </div>
+                                    ) : (
+                                        <input
+                                            type="email"
+                                            value={newPassword.email}
+                                            onChange={(e) => setNewPassword({ ...newPassword, email: e.target.value })}
+                                            placeholder="john@example.com"
+                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                        />
+                                    )}
                                 </div>
 
                                 {/* URL */}
@@ -504,14 +548,33 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         URL
                                     </label>
-                                    <input
-                                        type="text"
-                                        value={newPassword.url}
-                                        onChange={(e) => setNewPassword({ ...newPassword, url: e.target.value })}
-                                        placeholder="https://github.com"
-                                        className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                    />
-                                    <p className="text-xs text-gray-500 mt-1">Enter the full URL including https://</p>
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50">
+                                            {newPassword.url ? (
+                                                <a
+                                                    href={newPassword.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-blue-600 hover:underline break-all"
+                                                >
+                                                    {newPassword.url}
+                                                </a>
+                                            ) : (
+                                                <span className="text-gray-400">—</span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <input
+                                                type="text"
+                                                value={newPassword.url}
+                                                onChange={(e) => setNewPassword({ ...newPassword, url: e.target.value })}
+                                                placeholder="https://github.com"
+                                                className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                            />
+                                            <p className="text-xs text-gray-500 mt-1">Enter the full URL including https://</p>
+                                        </>
+                                    )}
                                 </div>
 
                                 {/* Password */}
@@ -520,24 +583,58 @@ export default function PasswordManagerPage() {
                                         Password
                                     </label>
                                     <div className="relative">
-                                        <input
-                                            type={showModalPassword ? "text" : "password"}
-                                            value={newPassword.password}
-                                            onChange={(e) => setNewPassword({ ...newPassword, password: e.target.value })}
-                                            placeholder="••••••••"
-                                            className="w-full text-xs px-3 py-2 pr-8 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowModalPassword(!showModalPassword)}
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                        >
-                                            {showModalPassword ? (
-                                                <FiEyeOff className="text-sm" />
-                                            ) : (
-                                                <FiEye className="text-sm" />
-                                            )}
-                                        </button>
+                                        {isViewMode ? (
+                                            <>
+                                                <div className="w-full text-xs px-3 py-2 pr-16 border border-gray-200 rounded bg-gray-50 text-gray-900 font-mono break-all">
+                                                    {showModalPassword ? newPassword.password : '••••••••'}
+                                                </div>
+                                                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowModalPassword(!showModalPassword)}
+                                                        className="p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
+                                                    >
+                                                        {showModalPassword ? (
+                                                            <FiEyeOff className="text-sm" />
+                                                        ) : (
+                                                            <FiEye className="text-sm" />
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(newPassword.password)}
+                                                        className="p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
+                                                    >
+                                                        {copiedValue === newPassword.password ? (
+                                                            <FiCheck className="text-sm text-green-600" />
+                                                        ) : (
+                                                            <FiCopy className="text-sm" />
+                                                        )}
+                                                    </button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <input
+                                                    type={showModalPassword ? "text" : "password"}
+                                                    value={newPassword.password}
+                                                    onChange={(e) => setNewPassword({ ...newPassword, password: e.target.value })}
+                                                    placeholder="••••••••"
+                                                    className="w-full text-xs px-3 py-2 pr-8 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowModalPassword(!showModalPassword)}
+                                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                                >
+                                                    {showModalPassword ? (
+                                                        <FiEyeOff className="text-sm" />
+                                                    ) : (
+                                                        <FiEye className="text-sm" />
+                                                    )}
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 
@@ -546,57 +643,99 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Backup Codes
                                     </label>
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            value={newBackupCode}
-                                            onChange={(e) => setNewBackupCode(e.target.value)}
-                                            onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddBackupCode())}
-                                            placeholder="ABC-123-DEF"
-                                            className="flex-1 text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleAddBackupCode}
-                                            className="px-3 py-2 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors"
-                                        >
-                                            Add
-                                        </button>
-                                    </div>
-                                    {newPassword.backupCodes.length > 0 && (
-                                        <div className="mt-2 flex flex-wrap gap-1.5">
-                                            {newPassword.backupCodes.map((code, index) => (
-                                                <div
-                                                    key={index}
-                                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono bg-gray-100 text-gray-700 rounded"
-                                                >
-                                                    <span>{code}</span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveBackupCode(index)}
-                                                        className="text-gray-500 hover:text-red-600 transition-colors"
-                                                    >
-                                                        <FiX className="text-xs" />
-                                                    </button>
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50">
+                                            {newPassword.backupCodes.length > 0 ? (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {newPassword.backupCodes.map((code, index) => (
+                                                        <span
+                                                            key={index}
+                                                            className="inline-block px-2 py-1 text-xs font-mono bg-gray-200 text-gray-700 rounded"
+                                                        >
+                                                            {code}
+                                                        </span>
+                                                    ))}
                                                 </div>
-                                            ))}
+                                            ) : (
+                                                <span className="text-gray-400">—</span>
+                                            )}
                                         </div>
+                                    ) : (
+                                        <>
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={newBackupCode}
+                                                    onChange={(e) => setNewBackupCode(e.target.value)}
+                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddBackupCode())}
+                                                    placeholder="ABC-123-DEF"
+                                                    className="flex-1 text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleAddBackupCode}
+                                                    className="px-3 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                            {newPassword.backupCodes.length > 0 && (
+                                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                                    {newPassword.backupCodes.map((code, index) => (
+                                                        <div
+                                                            key={index}
+                                                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono bg-gray-100 text-gray-700 rounded"
+                                                        >
+                                                            <span>{code}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleRemoveBackupCode(index)}
+                                                                className="text-gray-500 hover:text-red-600 transition-colors"
+                                                            >
+                                                                <FiX className="text-xs" />
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <p className="text-xs text-gray-500 mt-1">Add backup codes one by one</p>
+                                        </>
                                     )}
-                                    <p className="text-xs text-gray-500 mt-1">Add backup codes one by one</p>
                                 </div>
 
                                 {/* Google Auth */}
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="checkbox"
-                                        id="googleAuth"
-                                        checked={newPassword.googleAuth}
-                                        onChange={(e) => setNewPassword({ ...newPassword, googleAuth: e.target.checked })}
-                                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                    />
-                                    <label htmlFor="googleAuth" className="text-xs text-gray-700">
-                                        Enable Google Authenticator (2FA)
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Google Authenticator (2FA)
                                     </label>
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 flex items-center gap-2">
+                                            {newPassword.googleAuth ? (
+                                                <>
+                                                    <FiCheck className="text-green-600 text-base" />
+                                                    <span className="text-gray-900">Enabled</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <FiX className="text-red-500 text-base" />
+                                                    <span className="text-gray-600">Disabled</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                id="googleAuth"
+                                                checked={newPassword.googleAuth}
+                                                onChange={(e) => setNewPassword({ ...newPassword, googleAuth: e.target.checked })}
+                                                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                            />
+                                            <label htmlFor="googleAuth" className="text-xs text-gray-700">
+                                                Enable Google Authenticator (2FA)
+                                            </label>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Notes */}
@@ -604,48 +743,79 @@ export default function PasswordManagerPage() {
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
                                         Notes
                                     </label>
-                                    <textarea
-                                        value={newPassword.notes}
-                                        onChange={(e) => setNewPassword({ ...newPassword, notes: e.target.value })}
-                                        placeholder="Additional notes..."
-                                        rows={3}
-                                        className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                                    />
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900 min-h-[72px] whitespace-pre-wrap">
+                                            {newPassword.notes || <span className="text-gray-400">—</span>}
+                                        </div>
+                                    ) : (
+                                        <textarea
+                                            value={newPassword.notes}
+                                            onChange={(e) => setNewPassword({ ...newPassword, notes: e.target.value })}
+                                            placeholder="Additional notes..."
+                                            rows={3}
+                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                                        />
+                                    )}
                                 </div>
                             </div>
 
                             {/* Modal Footer */}
                             <div className="flex items-center justify-end gap-2 p-4 border-t border-gray-200">
-                                <button
-                                    onClick={() => {
-                                        setShowAddModal(false);
-                                        setIsEditMode(false);
-                                        setEditingPasswordId(null);
-                                        setNewPassword({
-                                            name: "",
-                                            username: "",
-                                            url: "",
-                                            password: "",
-                                            backupCodes: [],
-                                            googleAuth: false,
-                                            email: "",
-                                            notes: ""
-                                        });
-                                    }}
-                                    className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={handleAddPassword}
-                                    disabled={isLoading}
-                                    className={`px-4 py-2 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors flex items-center justify-center ${isLoading ? 'opacity-60 cursor-not-allowed' : ''}`}
-                                >
-                                    {isLoading ? (
-                                        <span className="animate-spin mr-2 w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-                                    ) : null}
-                                    {isEditMode ? "Update Password" : "Add Password"}
-                                </button>
+                                {isViewMode ? (
+                                    <button
+                                        onClick={() => {
+                                            setShowAddModal(false);
+                                            setIsViewMode(false);
+                                            setEditingPasswordId(null);
+                                            setNewPassword({
+                                                name: "",
+                                                username: "",
+                                                url: "",
+                                                password: "",
+                                                backupCodes: [],
+                                                googleAuth: false,
+                                                email: "",
+                                                notes: ""
+                                            });
+                                        }}
+                                        className="px-4 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                    >
+                                        Close
+                                    </button>
+                                ) : (
+                                    <>
+                                        <button
+                                            onClick={() => {
+                                                setShowAddModal(false);
+                                                setIsEditMode(false);
+                                                setEditingPasswordId(null);
+                                                setNewPassword({
+                                                    name: "",
+                                                    username: "",
+                                                    url: "",
+                                                    password: "",
+                                                    backupCodes: [],
+                                                    googleAuth: false,
+                                                    email: "",
+                                                    notes: ""
+                                                });
+                                            }}
+                                            className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            onClick={handleAddPassword}
+                                            disabled={isLoading}
+                                            className={`px-4 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center justify-center ${isLoading ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                        >
+                                            {isLoading ? (
+                                                <span className="animate-spin mr-2 w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
+                                            ) : null}
+                                            {isEditMode ? "Update Password" : "Add Password"}
+                                        </button>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>
