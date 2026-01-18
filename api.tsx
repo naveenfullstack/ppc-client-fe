@@ -95,6 +95,22 @@ export const API_ENDPOINTS = {
   PASSWORDS_BY_WORKSPACE_ID: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${workspaceId}`,
   PASSWORDS_BY_ID: (passwordId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${passwordId}`,
 
+  // Media
+  GET_FOLDERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders?workspaceId=${workspaceId}`,
+  UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
+  DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
+  CREATE_FOLDER: `${API_BASE_URLS.MAIN}/media/folders`,
+
+  GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
+  FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets/folder?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
+
+  // CMS
+  COLLECTION: `${API_BASE_URLS.MAIN}/apps/cms/collections`,
+  GET_COLLECTIONS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections?workspaceId=${workspaceId}`,
+  GET_COLLECTION_BY_ID: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+  UPDATE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+  DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

@@ -5,14 +5,9 @@ import { useRouter, useParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiArrowLeft, FiChevronRight } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
-
-interface CollectionData {
-    name: string;
-    description: string;
-    tags: string[];
-    schema: any;
-    records: any[];
-}
+import AddRecordModal from "./components/AddRecordModal";
+import { useCollection } from "@/shared/hooks/useCollection";
+import { useUpdateCollection } from "@/shared/hooks/useUpdateCollection";
 
 interface NavigationPath {
     label: string;
@@ -26,75 +21,23 @@ export default function CollectionDetailPage() {
     const collectionId = params.collectionId as string;
     const [searchQuery, setSearchQuery] = useState("");
     const [navigationPath, setNavigationPath] = useState<NavigationPath[]>([]);
+    const [isAddRecordModalOpen, setIsAddRecordModalOpen] = useState(false);
+    const [newRecordData, setNewRecordData] = useState<any>({});
+    const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+    const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-    // Demo data - will be replaced with API call
-    const collectionData: CollectionData = {
-        name: "Media",
-        description: "A collection of media items uploaded by users.",
-        tags: ["video", "image", "audio"],
-        schema: {
-            name: "Sample text",
-            discription: "Sample text",
-            projects: [
-                {
-                    name: "Sample text",
-                    assetId: "Sample text",
-                    s3Url: "Sample text",
-                    buttonText: "Sample text",
-                    navigationUrl: "Sample text"
-                }
-            ]
-        },
-        records: [
-            {
-                name: "Homepage Banner",
-                discription: "Main banner for homepage",
-                projects: [
-                    {
-                        name: "Project Alpha",
-                        assetId: "asset_001",
-                        s3Url: "https://s3.example.com/banner.jpg",
-                        buttonText: "Learn More",
-                        navigationUrl: "/projects/alpha",
-                        test: [
-                            {
-                                name: "Project Alpha",
-                                assetId: "asset_001",
-                                s3Url: "https://s3.example.com/banner.jpg",
-                                buttonText: "Learn More",
-                                navigationUrl: "/projects/alpha",
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                name: "Product Image",
-                discription: "Featured product showcase",
-                projects: [
-                    {
-                        name: "E-commerce Site",
-                        assetId: "asset_002",
-                        s3Url: "https://s3.example.com/product.jpg",
-                        buttonText: "Buy Now",
-                        navigationUrl: "/products/featured"
-                    }
-                ]
-            },
-            {
-                name: "Video Tutorial",
-                discription: "How-to guide video",
-                projects: [
-                    {
-                        name: "Learning Platform",
-                        assetId: "asset_003",
-                        s3Url: "https://s3.example.com/tutorial.mp4",
-                        buttonText: "Watch Now",
-                        navigationUrl: "/learn/tutorials"
-                    }
-                ]
-            }
-        ]
+    // Fetch collection data from API
+    const { data, isLoading, error } = useCollection(collectionId);
+    const collectionData = data?.collection;
+
+    // Update collection mutation
+    const updateCollectionMutation = useUpdateCollection(collectionId);
+
+    // Show toast notification
+    const showToast = (message: string, type: 'success' | 'error') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3000);
     };
 
     // Get nested value from object using path array
@@ -109,6 +52,8 @@ export default function CollectionDetailPage() {
 
     // Get current data based on navigation path
     const getCurrentData = (): any[] => {
+        if (!collectionData) return [];
+
         if (navigationPath.length === 0) {
             return collectionData.records;
         }
@@ -161,6 +106,166 @@ export default function CollectionDetailPage() {
 
     const columns = getColumns();
 
+    // Get current schema based on navigation path
+    const getCurrentSchema = (): any => {
+        if (!collectionData) return {};
+
+        if (navigationPath.length === 0) {
+            return collectionData.schema;
+        }
+
+        const lastNav = navigationPath[navigationPath.length - 1];
+        let schema = collectionData.schema;
+
+        for (const key of lastNav.fieldPath) {
+            if (Array.isArray(schema[key])) {
+                schema = schema[key][0];
+            } else {
+                schema = schema[key];
+            }
+        }
+
+        return schema;
+    };
+
+    // Handle opening add record modal
+    const handleOpenAddRecord = () => {
+        setModalMode('add');
+        setNewRecordData({});
+        setEditingRecordIndex(null);
+        setIsAddRecordModalOpen(true);
+    };
+
+    // Handle opening edit record modal
+    const handleOpenEditRecord = (record: any, index: number) => {
+        setModalMode('edit');
+        // Filter out array fields for editing
+        const editableData: any = {};
+        Object.entries(record).forEach(([key, value]) => {
+            if (!Array.isArray(value)) {
+                editableData[key] = value;
+            }
+        });
+        setNewRecordData(editableData);
+        setEditingRecordIndex(index);
+        setIsAddRecordModalOpen(true);
+    };
+
+    // Handle form input change
+    const handleInputChange = (field: string, value: any) => {
+        setNewRecordData((prev: any) => ({
+            ...prev,
+            [field]: value
+        }));
+    };
+
+    // Handle saving new record
+    const handleSaveRecord = () => {
+        if (!collectionData) return;
+
+        const updatedRecords = [...collectionData.records];
+
+        if (modalMode === 'edit' && editingRecordIndex !== null) {
+            // Update existing record - keep existing id and merge new data
+            const existingRecord = updatedRecords[editingRecordIndex];
+            updatedRecords[editingRecordIndex] = {
+                ...existingRecord,
+                ...newRecordData,
+                id: existingRecord.id // preserve existing ID
+            };
+        } else {
+            // Add new record - merge with schema template (backend will add ID)
+            const schemaTemplate = generateRecordFromSchema(collectionData.schema);
+            const newRecord = { ...schemaTemplate, ...newRecordData };
+            // Don't include id for new records - backend generates it
+            delete newRecord.id;
+            updatedRecords.push(newRecord);
+        }
+
+        // Call API to update records
+        updateCollectionMutation.mutate(
+            { records: updatedRecords },
+            {
+                onSuccess: () => {
+                    showToast(
+                        modalMode === 'edit' ? 'Record updated successfully!' : 'Record added successfully!',
+                        'success'
+                    );
+                    setIsAddRecordModalOpen(false);
+                    setNewRecordData({});
+                    setEditingRecordIndex(null);
+                },
+                onError: (error: any) => {
+                    showToast(
+                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save record',
+                        'error'
+                    );
+                }
+            }
+        );
+    };
+
+    // Generate record from schema template
+    const generateRecordFromSchema = (schema: any): any => {
+        const record: any = {};
+
+        Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
+            if (fieldDef.isArray && fieldDef.fields) {
+                record[key] = [];
+            } else if (fieldDef.type === 'object' && fieldDef.fields) {
+                record[key] = generateRecordFromSchema(fieldDef.fields);
+            } else {
+                // Set default values based on type
+                switch (fieldDef.type) {
+                    case 'string':
+                    case 'email':
+                        record[key] = '';
+                        break;
+                    case 'number':
+                    case 'int32':
+                    case 'int64':
+                    case 'double':
+                        record[key] = 0;
+                        break;
+                    case 'boolean':
+                        record[key] = false;
+                        break;
+                    case 'array':
+                        record[key] = [];
+                        break;
+                    default:
+                        record[key] = '';
+                }
+            }
+        });
+
+        return record;
+    };
+
+    // Handle deleting a record
+    const handleDeleteRecord = (index: number) => {
+        if (!collectionData) return;
+
+        if (confirm('Are you sure you want to delete this record?')) {
+            const updatedRecords = collectionData.records.filter((_, i) => i !== index);
+
+            updateCollectionMutation.mutate(
+                { records: updatedRecords },
+                {
+                    onSuccess: () => {
+                        showToast('Record deleted successfully!', 'success');
+                    },
+                    onError: (error: any) => {
+                        showToast(
+                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete record',
+                            'error'
+                        );
+                    }
+                }
+            );
+        }
+    };
+
     // Navigate into array field
     const navigateToArray = (recordIndex: number, fieldPath: string[], label: string) => {
         setNavigationPath([...navigationPath, { label, recordIndex, fieldPath }]);
@@ -190,170 +295,247 @@ export default function CollectionDetailPage() {
 
     return (
         <DashboardLayout>
-            <div className="p-6 overflow-x-hidden">
-                {/* Header */}
-                <div className="mb-6">
-                    <div className="flex items-center gap-3 mb-4">
+            {isLoading ? (
+                <div className="p-6">
+                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                            <svg className="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <p className="text-xs text-gray-500">Loading collection...</p>
+                        </div>
+                    </div>
+                </div>
+            ) : error ? (
+                <div className="p-6">
+                    <div className="bg-white border border-red-200 rounded p-12 text-center">
+                        <p className="text-xs text-red-600 mb-3">
+                            {error instanceof Error ? error.message : 'Failed to load collection'}
+                        </p>
                         <button
-                            onClick={() => navigationPath.length > 0 ? navigateBack() : router.push("/dashboard/apps/cms")}
-                            className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"
+                            onClick={() => router.push('/dashboard/apps/cms')}
+                            className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
                         >
-                            <FiArrowLeft className="text-sm" />
+                            Back to Collections
                         </button>
-                        <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                                <h1 className="text-xl font-semibold text-gray-900">{collectionData.name}</h1>
-                                {navigationPath.length === 0 && (
-                                    <div className="flex items-center gap-1.5">
-                                        {collectionData.tags.map((tag, idx) => (
-                                            <span
-                                                key={idx}
-                                                className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded"
-                                            >
-                                                {tag}
-                                            </span>
+                    </div>
+                </div>
+            ) : !collectionData ? (
+                <div className="p-6">
+                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                        <p className="text-xs text-gray-500">Collection not found</p>
+                    </div>
+                </div>
+            ) : (
+                <div className="p-6 overflow-x-hidden">
+                    {/* Header */}
+                    <div className="mb-6">
+                        <div className="flex items-center gap-3 mb-4">
+                            <button
+                                onClick={() => navigationPath.length > 0 ? navigateBack() : router.push("/dashboard/apps/cms")}
+                                className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"
+                            >
+                                <FiArrowLeft className="text-sm" />
+                            </button>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <h1 className="text-xl font-semibold text-gray-900">{collectionData.name}</h1>
+                                    {navigationPath.length === 0 && collectionData.tags && collectionData.tags.length > 0 && (
+                                        <div className="flex items-center gap-1.5">
+                                            {collectionData.tags.map((tag, idx) => (
+                                                <span
+                                                    key={idx}
+                                                    className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded"
+                                                >
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                {navigationPath.length === 0 ? (
+                                    <p className="text-xs text-gray-500">{collectionData.description}</p>
+                                ) : (
+                                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                                        <button
+                                            onClick={() => setNavigationPath([])}
+                                            className="hover:text-gray-700 hover:underline"
+                                        >
+                                            All Records
+                                        </button>
+                                        {navigationPath.map((nav, idx) => (
+                                            <div key={idx} className="flex items-center gap-1">
+                                                <FiChevronRight className="text-xs text-gray-400" />
+                                                <button
+                                                    onClick={() => setNavigationPath(navigationPath.slice(0, idx + 1))}
+                                                    className={`hover:text-gray-700 ${idx === navigationPath.length - 1 ? 'font-medium text-gray-700' : 'hover:underline'}`}
+                                                >
+                                                    {nav.label}
+                                                </button>
+                                            </div>
                                         ))}
                                     </div>
                                 )}
                             </div>
-                            {navigationPath.length === 0 ? (
-                                <p className="text-xs text-gray-500">{collectionData.description}</p>
-                            ) : (
-                                <div className="flex items-center gap-1 text-xs text-gray-500">
-                                    <button
-                                        onClick={() => setNavigationPath([])}
-                                        className="hover:text-gray-700 hover:underline"
-                                    >
-                                        All Records
-                                    </button>
-                                    {navigationPath.map((nav, idx) => (
-                                        <div key={idx} className="flex items-center gap-1">
-                                            <FiChevronRight className="text-xs text-gray-400" />
-                                            <button
-                                                onClick={() => setNavigationPath(navigationPath.slice(0, idx + 1))}
-                                                className={`hover:text-gray-700 ${idx === navigationPath.length - 1 ? 'font-medium text-gray-700' : 'hover:underline'}`}
-                                            >
-                                                {nav.label}
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                            <button
+                                onClick={handleOpenAddRecord}
+                                className="px-2.5 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
+                            >
+                                <FiPlus className="text-xs" />
+                                Add Record
+                            </button>
                         </div>
-                        <button
-                            onClick={() => {/* Add create record functionality */ }}
-                            className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5"
-                        >
-                            <FiPlus className="text-sm" />
-                            Add Record
-                        </button>
+
+                        {/* Search */}
+                        <div className="flex items-center gap-2">
+                            <div className="flex-1 relative">
+                                <BiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
+                                <input
+                                    type="text"
+                                    placeholder="Search records..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-full text-black pl-9 pr-3 py-2 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                />
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Search */}
-                    <div className="flex items-center gap-2">
-                        <div className="flex-1 relative">
-                            <BiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
-                            <input
-                                type="text"
-                                placeholder="Search records..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full text-black pl-9 pr-3 py-2 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                            />
+                    {/* Records Table */}
+                    {filteredRecords.length === 0 ? (
+                        <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                            <p className="text-xs text-gray-500">No records found</p>
+                            <button
+                                onClick={handleOpenAddRecord}
+                                className="mt-3 px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                            >
+                                Add First Record
+                            </button>
                         </div>
+                    ) : (
+                        <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-max text-xs">
+                                    <thead>
+                                        <tr className="bg-gray-50 border-b border-gray-200">
+                                            {columns.map((column) => (
+                                                <th key={column} className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">
+                                                    {column}
+                                                </th>
+                                            ))}
+                                            <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredRecords.map((record, index) => {
+                                            const actualIndex = currentData.indexOf(record);
+                                            const flatRecord = flattenObject(record, '', actualIndex);
+                                            return (
+                                                <tr
+                                                    key={index}
+                                                    className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${index === filteredRecords.length - 1 ? 'border-b-0' : ''
+                                                        }`}
+                                                >
+                                                    {columns.map((column) => {
+                                                        const cellValue = flatRecord[column];
+                                                        const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
+
+                                                        return (
+                                                            <td key={column} className="px-4 py-2.5 min-w-[120px]">
+                                                                {isArrayCell ? (
+                                                                    <button
+                                                                        onClick={() => navigateToArray(
+                                                                            cellValue.recordIndex,
+                                                                            cellValue.fieldPath,
+                                                                            `${column} (${cellValue.count} items)`
+                                                                        )}
+                                                                        className="text-xs text-blue-600 hover:underline whitespace-nowrap"
+                                                                    >
+                                                                        {cellValue.display}
+                                                                    </button>
+                                                                ) : (
+                                                                    <span className="text-xs text-gray-600 whitespace-nowrap">
+                                                                        {cellValue || '-'}
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                        );
+                                                    })}
+                                                    <td className="py-3 px-4">
+                                                        <div className="flex items-center justify-end gap-3">
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleOpenEditRecord(record, actualIndex);
+                                                                }}
+                                                                className="text-xs text-blue-600 hover:underline"
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleDeleteRecord(actualIndex);
+                                                                }}
+                                                                className="text-xs text-red-600 hover:underline"
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Record Count */}
+                    <div className="mt-4 text-xs text-gray-500">
+                        Showing {filteredRecords.length} of {currentData.length} {navigationPath.length > 0 ? 'items' : 'records'}
                     </div>
+
+                    {/* Add/Edit Record Modal */}
+                    <AddRecordModal
+                        isOpen={isAddRecordModalOpen}
+                        onClose={() => {
+                            setIsAddRecordModalOpen(false);
+                            setNewRecordData({});
+                            setEditingRecordIndex(null);
+                        }}
+                        navigationPath={navigationPath}
+                        currentSchema={getCurrentSchema()}
+                        newRecordData={newRecordData}
+                        onInputChange={handleInputChange}
+                        onSave={handleSaveRecord}
+                        mode={modalMode}
+                    />
+
+                    {/* Toast Notification */}
+                    {toast && (
+                        <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
+                            <div className={`px-4 py-3 rounded shadow-lg flex items-center gap-3 ${toast.type === 'success'
+                                    ? 'bg-green-500 text-white'
+                                    : 'bg-red-500 text-white'
+                                }`}>
+                                {toast.type === 'success' ? (
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                ) : (
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                )}
+                                <span className="text-sm font-medium">{toast.message}</span>
+                            </div>
+                        </div>
+                    )}
                 </div>
-
-                {/* Records Table */}
-                {filteredRecords.length === 0 ? (
-                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
-                        <p className="text-xs text-gray-500">No records found</p>
-                        <button
-                            onClick={() => {/* Add create record functionality */ }}
-                            className="mt-3 px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                        >
-                            Add First Record
-                        </button>
-                    </div>
-                ) : (
-                    <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-max text-xs">
-                                <thead>
-                                    <tr className="bg-gray-50 border-b border-gray-200">
-                                        {columns.map((column) => (
-                                            <th key={column} className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">
-                                                {column}
-                                            </th>
-                                        ))}
-                                        <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredRecords.map((record, index) => {
-                                        const actualIndex = currentData.indexOf(record);
-                                        const flatRecord = flattenObject(record, '', actualIndex);
-                                        return (
-                                            <tr
-                                                key={index}
-                                                className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${index === filteredRecords.length - 1 ? 'border-b-0' : ''
-                                                    }`}
-                                            >
-                                                {columns.map((column) => {
-                                                    const cellValue = flatRecord[column];
-                                                    const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
-
-                                                    return (
-                                                        <td key={column} className="px-4 py-2.5 min-w-[120px]">
-                                                            {isArrayCell ? (
-                                                                <button
-                                                                    onClick={() => navigateToArray(
-                                                                        cellValue.recordIndex,
-                                                                        cellValue.fieldPath,
-                                                                        `${column} (${cellValue.count} items)`
-                                                                    )}
-                                                                    className="text-xs text-blue-600 hover:underline whitespace-nowrap"
-                                                                >
-                                                                    {cellValue.display}
-                                                                </button>
-                                                            ) : (
-                                                                <span className="text-xs text-gray-600 whitespace-nowrap">
-                                                                    {cellValue || '-'}
-                                                                </span>
-                                                            )}
-                                                        </td>
-                                                    );
-                                                })}
-                                                <td className="py-3 px-4">
-                                                    <div className="flex items-center justify-end gap-3">
-                                                        <button
-                                                            onClick={() => {/* Add edit functionality */ }}
-                                                            className="text-xs text-blue-600 hover:underline"
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                        <button
-                                                            onClick={() => {/* Add delete functionality */ }}
-                                                            className="text-xs text-red-600 hover:underline"
-                                                        >
-                                                            Delete
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
-
-                {/* Record Count */}
-                <div className="mt-4 text-xs text-gray-500">
-                    Showing {filteredRecords.length} of {currentData.length} {navigationPath.length > 0 ? 'items' : 'records'}
-                </div>
-            </div>
+            )}
         </DashboardLayout>
     );
 }

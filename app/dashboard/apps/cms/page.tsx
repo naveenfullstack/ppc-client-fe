@@ -1,73 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiCopy, FiCheck } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
-
-interface Collection {
-    collectionId: string;
-    name: string;
-    dataCount: number;
-    description: string;
-    tags: string[];
-    createdAt: string;
-    updatedAt: string;
-}
+import { useCollections } from "@/shared/hooks/useCollections";
 
 export default function CMSPage() {
     const router = useRouter();
+    const [mounted, setMounted] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [copiedValue, setCopiedValue] = useState<string | null>(null);
 
-    const collections: Collection[] = [
-        {
-            collectionId: "col_7d8f9a2b3c4e5f6g",
-            name: "Blog Posts",
-            dataCount: 248,
-            description: "All blog articles and posts",
-            tags: ["Content", "Published"],
-            createdAt: "Jan 15, 2026",
-            updatedAt: "Jan 17, 2026"
-        },
-        {
-            collectionId: "col_1a2b3c4d5e6f7g8h",
-            name: "Products",
-            dataCount: 156,
-            description: "E-commerce product catalog",
-            tags: ["E-commerce", "Active"],
-            createdAt: "Jan 10, 2026",
-            updatedAt: "Jan 16, 2026"
-        },
-        {
-            collectionId: "col_9i8h7g6f5e4d3c2b",
-            name: "Categories",
-            dataCount: 42,
-            description: "Product and content categories",
-            tags: ["Taxonomy", "System"],
-            createdAt: "Jan 8, 2026",
-            updatedAt: "Jan 15, 2026"
-        },
-        {
-            collectionId: "col_3e4f5g6h7i8j9k0l",
-            name: "Authors",
-            dataCount: 18,
-            description: "Blog post authors and contributors",
-            tags: ["Users", "Content"],
-            createdAt: "Jan 5, 2026",
-            updatedAt: "Jan 14, 2026"
-        },
-        {
-            collectionId: "col_6m7n8o9p0q1r2s3t",
-            name: "Media Assets",
-            dataCount: 1024,
-            description: "Images, videos, and documents",
-            tags: ["Media", "Storage"],
-            createdAt: "Jan 3, 2026",
-            updatedAt: "Jan 17, 2026"
-        }
-    ];
+    // Fetch collections from API
+    const { data, isLoading, error } = useCollections();
+
+    const collections = data?.collections || [];
+
+    // Set mounted state
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const handleCopy = async (text: string) => {
         await navigator.clipboard.writeText(text);
@@ -80,6 +34,35 @@ export default function CMSPage() {
         collection.collectionId.toLowerCase().includes(searchQuery.toLowerCase()) ||
         collection.description.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    // Format date helper
+    const formatDate = (dateString: string) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        });
+    };
+
+    // Prevent hydration mismatch
+    if (!mounted) {
+        return (
+            <DashboardLayout>
+                <div className="p-6">
+                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                            <svg className="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <p className="text-xs text-gray-500">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
 
     return (
         <DashboardLayout>
@@ -118,7 +101,29 @@ export default function CMSPage() {
                 </div>
 
                 {/* Collections Table */}
-                {filteredCollections.length === 0 ? (
+                {isLoading ? (
+                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                            <svg className="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <p className="text-xs text-gray-500">Loading collections...</p>
+                        </div>
+                    </div>
+                ) : error ? (
+                    <div className="bg-white border border-red-200 rounded p-12 text-center">
+                        <p className="text-xs text-red-600 mb-3">
+                            {error instanceof Error ? error.message : 'Failed to load collections'}
+                        </p>
+                        <button
+                            onClick={() => window.location.reload()}
+                            className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
+                        >
+                            Retry
+                        </button>
+                    </div>
+                ) : filteredCollections.length === 0 ? (
                     <div className="bg-white border border-gray-200 rounded p-12 text-center">
                         <p className="text-xs text-gray-500">No collections found</p>
                         <button
@@ -156,7 +161,7 @@ export default function CMSPage() {
                                             <td className="px-4 py-2.5">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-xs text-gray-600 font-mono">
-                                                        {collection.collectionId}
+                                                        {collection.collectionId.substring(0, 10)}...
                                                     </span>
                                                     <button
                                                         onClick={(e) => {
@@ -195,7 +200,7 @@ export default function CMSPage() {
                                             {/* Tags */}
                                             <td className="px-4 py-2.5">
                                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                                    {collection.tags.map((tag, idx) => (
+                                                    {collection.tags && collection.tags.length > 0 && collection.tags.map((tag, idx) => (
                                                         <span
                                                             key={idx}
                                                             className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded"
@@ -208,25 +213,25 @@ export default function CMSPage() {
 
                                             {/* Created */}
                                             <td className="px-4 py-2.5">
-                                                <span className="text-xs text-gray-600 whitespace-nowrap">{collection.createdAt}</span>
+                                                <span className="text-xs text-gray-600 whitespace-nowrap">{formatDate(collection.createdAt)}</span>
                                             </td>
 
                                             {/* Updated */}
                                             <td className="px-4 py-2.5">
-                                                <span className="text-xs text-gray-600 whitespace-nowrap">{collection.updatedAt}</span>
+                                                <span className="text-xs text-gray-600 whitespace-nowrap">{formatDate(collection.updatedAt)}</span>
                                             </td>
 
                                             {/* Actions */}
                                             <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
                                                 <div className="flex items-center justify-end gap-3">
                                                     <button
-                                                        onClick={() => {/* Add edit functionality later */}}
+                                                        onClick={() => {/* Add edit functionality later */ }}
                                                         className="text-xs text-blue-600 hover:underline hover:text-blue-800 transition-colors"
                                                     >
                                                         Edit
                                                     </button>
                                                     <button
-                                                        onClick={() => {/* Add delete functionality later */}}
+                                                        onClick={() => {/* Add delete functionality later */ }}
                                                         className="text-xs text-red-600 hover:underline hover:text-red-800 transition-colors"
                                                     >
                                                         Delete

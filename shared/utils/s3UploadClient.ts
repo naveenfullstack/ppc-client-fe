@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
 
@@ -117,9 +117,13 @@ export async function uploadToS3(
             metadata['workspaceid'] = options.workspaceId;
         }
 
-        if (options?.folderId) {
-            metadata['folderid'] = options.folderId;
-        }
+        // Add folderid as string (empty string for root, or the actual folderId)
+        metadata['folderid'] = options?.folderId || '';
+
+        console.log('=== S3 Upload Metadata ===');
+        console.log('Full metadata object:', JSON.stringify(metadata, null, 2));
+        console.log('Folder ID value:', metadata['folderid']);
+        console.log('========================');
 
         // Smooth progress animation from 0 to 60%
         let currentProgress = 0;
@@ -296,6 +300,72 @@ export async function generateSignedUrl(
         return {
             success: false,
             error: error.message || 'Failed to generate signed URL',
+        };
+    }
+}
+
+/**
+ * Delete a file from S3
+ * @param s3KeyOrAssetId - Either the full S3 key or the asset ID (timestamp-filename format without extension)
+ * @param workspaceId - The workspace ID where the file is stored (optional if using full s3Key)
+ * @param fileExtension - The file extension (e.g., 'pdf', 'jpg', 'png') (optional if using full s3Key)
+ * @param useClientBucket - Whether to use the client media bucket (default: true)
+ * @returns Promise with deletion result
+ */
+export async function deleteFromS3(
+    s3KeyOrAssetId: string,
+    workspaceId: string,
+    fileExtension: string,
+    useClientBucket: boolean = true
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        // Determine which bucket to use
+        const baseBucketName = useClientBucket 
+            ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
+            : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+
+        const bucketName = `${baseBucketName}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+
+        // Use s3Key directly if it contains '/', otherwise construct it
+        const key = s3KeyOrAssetId.includes('/') 
+            ? s3KeyOrAssetId 
+            : `${workspaceId}/${s3KeyOrAssetId}.${fileExtension}`;
+
+        console.log('Deleting from bucket:', bucketName);
+        console.log('File key:', key);
+
+        const s3Client = new S3Client({
+            region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1',
+            credentials: {
+                accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY || ''
+            },
+            forcePathStyle: false,
+        });
+
+        const command = new DeleteObjectCommand({
+            Bucket: bucketName,
+            Key: key,
+        });
+
+        await s3Client.send(command);
+
+        console.log('Delete successful for:', key);
+
+        return {
+            success: true,
+        };
+    } catch (error: any) {
+        console.error("Error deleting file from S3:", error);
+        console.error("Error details:", {
+            message: error.message,
+            code: error.code,
+            statusCode: error.$metadata?.httpStatusCode,
+        });
+
+        return {
+            success: false,
+            error: error.message || error.code || "Failed to delete file",
         };
     }
 }

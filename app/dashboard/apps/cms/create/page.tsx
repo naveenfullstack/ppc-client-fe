@@ -8,6 +8,9 @@ import { IoMdMenu } from "react-icons/io";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { apiClient, API_ENDPOINTS } from '@/api';
+import { useMutation } from '@tanstack/react-query';
+import Cookies from 'js-cookie';
 
 type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" |
     "binary" | "code" | "decimal128" | "double" | "int32" | "int64" | "maxkey" | "minkey" |
@@ -65,6 +68,7 @@ function SortableFieldItem({
 
 export default function CreateCollectionPage() {
     const router = useRouter();
+    const [mounted, setMounted] = useState(false);
     const [collectionName, setCollectionName] = useState("");
     const [description, setDescription] = useState("");
     const [tags, setTags] = useState<string[]>([]);
@@ -84,6 +88,7 @@ export default function CreateCollectionPage() {
         message: '',
         type: 'alert'
     });
+    const [workspaceId, setWorkspaceId] = useState<string>('');
 
     const generateId = () => `field_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
@@ -93,6 +98,11 @@ export default function CreateCollectionPage() {
             coordinateGetter: sortableKeyboardCoordinates,
         })
     );
+
+    // Set mounted state
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const showAlert = (title: string, message: string) => {
         setModalConfig({ title, message, type: 'alert' });
@@ -115,10 +125,21 @@ export default function CreateCollectionPage() {
         setShowModal(false);
     };
 
-    // Load backup status on mount
+    // Load backup status and workspace data from cookie on mount
     useEffect(() => {
         const backup = localStorage.getItem('cms_schema_backup');
         setHasBackup(!!backup);
+
+        // Load workspace data from cookie
+        const savedWorkspace = Cookies.get('pepcut_selected_workspace');
+        if (savedWorkspace) {
+            try {
+                const workspaceData = JSON.parse(savedWorkspace);
+                setWorkspaceId(workspaceData.workspaceId || '');
+            } catch (e) {
+                console.error('Failed to parse workspace data:', e);
+            }
+        }
     }, []);
 
     // Save schema to localStorage whenever fields change
@@ -574,6 +595,58 @@ export default function CreateCollectionPage() {
         return generatePreviewData(fields);
     };
 
+    // Transform SchemaField[] to backend schema format
+    const transformSchemaToBackendFormat = (fieldList: SchemaField[]): any => {
+        const schema: any = {};
+
+        fieldList.forEach(field => {
+            if (!field.name) return;
+
+            const fieldSchema: any = {
+                type: field.type,
+                required: field.required
+            };
+
+            // Handle array type
+            if (field.type === 'array' && field.children && field.children.length > 0) {
+                fieldSchema.isArray = true;
+                fieldSchema.fields = transformSchemaToBackendFormat(field.children);
+            }
+            // Handle object type
+            else if (field.type === 'object' && field.children && field.children.length > 0) {
+                fieldSchema.fields = transformSchemaToBackendFormat(field.children);
+            }
+
+            schema[field.name] = fieldSchema;
+        });
+
+        return schema;
+    };
+
+    // Create collection mutation
+    const createCollectionMutation = useMutation({
+        mutationFn: async (data: any) => {
+            const response = await apiClient.post(API_ENDPOINTS.COLLECTION, data);
+            return response.data;
+        },
+        onSuccess: (data) => {
+            // Clear localStorage after successful save
+            localStorage.removeItem('cms_schema_current');
+            localStorage.removeItem('cms_schema_backup');
+
+            showAlert('Success', 'Collection created successfully!');
+
+            // Navigate back to CMS page after a short delay
+            setTimeout(() => {
+                router.push('/dashboard/apps/cms');
+            }, 1500);
+        },
+        onError: (error: any) => {
+            const errorMessage = error.response?.data?.message || error.message || 'Failed to create collection';
+            showAlert('Error', errorMessage);
+        }
+    });
+
     const handleSave = () => {
         if (!collectionName.trim()) {
             showAlert("Collection Name Required", "Please enter a collection name");
@@ -583,29 +656,51 @@ export default function CreateCollectionPage() {
             showAlert("Schema Required", "Please add at least one field");
             return;
         }
+        if (!workspaceId) {
+            showAlert("Workspace Error", "Workspace data not found. Please select a workspace from the sidebar.");
+            return;
+        }
 
-        // Here you would save the schema to your backend
-        console.log({
+        // Transform schema to backend format
+        const backendSchema = transformSchemaToBackendFormat(fields);
+
+        // Prepare data for API
+        const collectionData = {
             name: collectionName,
-            description,
+            description: description || '',
+            workspaceId,
             tags,
-            schema: fields,
-            preview: generateFullPreview()
-        });
+            schema: backendSchema
+        };
 
-        // Clear localStorage after successful save
-        localStorage.removeItem('cms_schema_current');
-        localStorage.removeItem('cms_schema_backup');
-
-        // Navigate back to CMS page
-        router.push("/dashboard/apps/cms");
+        // Make API call
+        createCollectionMutation.mutate(collectionData);
     };
+
+    // Prevent hydration mismatch
+    if (!mounted) {
+        return (
+            <DashboardLayout>
+                <div className="p-6">
+                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                            <svg className="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <p className="text-xs text-gray-500">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
 
     return (
         <DashboardLayout>
             {/* Modal */}
             {showModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
                         <div className="p-6">
                             <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -652,10 +747,23 @@ export default function CreateCollectionPage() {
                     </div>
                     <button
                         onClick={handleSave}
-                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+                        disabled={createCollectionMutation.isPending}
+                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        <FiSave className="text-sm" />
-                        Create Collection
+                        {createCollectionMutation.isPending ? (
+                            <>
+                                <svg className="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Creating...
+                            </>
+                        ) : (
+                            <>
+                                <FiSave className="text-sm" />
+                                Create Collection
+                            </>
+                        )}
                     </button>
                 </div>
 
