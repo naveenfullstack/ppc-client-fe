@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { uploadToS3, validateFile, deleteFromS3 } from "@/shared/utils/s3UploadClient";
@@ -11,7 +11,7 @@ import Cookies from "js-cookie";
 import { useFolders, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
 import { useFolderAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
 
-export default function Media() {
+function MediaContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [mounted, setMounted] = useState(false);
@@ -964,4 +964,22 @@ function FileIcon({ type, size = "small" }: { type: string; size?: "small" | "me
                 </svg>
             );
     }
+}
+
+export default function Media() {
+    return (
+        <Suspense fallback={
+            <DashboardLayout>
+                <div className="flex items-center justify-center h-screen">
+                    <div className="text-center">
+                        <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]" role="status">
+                            <span className="!absolute !-m-px !h-px !w-px !overflow-hidden !whitespace-nowrap !border-0 !p-0 ![clip:rect(0,0,0,0)]">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        }>
+            <MediaContent />
+        </Suspense>
+    );
 }

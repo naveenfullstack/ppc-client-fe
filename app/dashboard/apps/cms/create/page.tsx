@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight, FiChevronLeft, FiSave, FiX, FiArrowLeft } from "react-icons/fi";
@@ -69,7 +69,7 @@ function SortableFieldItem({
     );
 }
 
-export default function CreateCollectionPage() {
+function CreateCollectionContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const editCollectionId = searchParams.get('edit');
@@ -1310,5 +1310,23 @@ export default function CreateCollectionPage() {
                 </div>
             </div>
         </DashboardLayout>
+    );
+}
+
+export default function CreateCollectionPage() {
+    return (
+        <Suspense fallback={
+            <DashboardLayout>
+                <div className="flex items-center justify-center h-screen">
+                    <div className="text-center">
+                        <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]" role="status">
+                            <span className="!absolute !-m-px !h-px !w-px !overflow-hidden !whitespace-nowrap !border-0 !p-0 ![clip:rect(0,0,0,0)]">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        }>
+            <CreateCollectionContent />
+        </Suspense>
     );
 }
