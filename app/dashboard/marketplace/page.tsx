@@ -8,7 +8,7 @@ import MarketplaceSkeleton from '@/shared/components/skeletons/MarketplaceSkelet
 
 export default function Marketplace() {
     const router = useRouter();
-    const { data, isLoading, isError } = useMarketplace();
+    const { data, isLoading, isError, refetch } = useMarketplace();
 
     return (
         <DashboardLayout className="max-[769px]:p-4 p-6 space-y-6">
@@ -93,7 +93,29 @@ export default function Marketplace() {
                                 );
                             })
                         ) : (
-                            <div className="col-span-full text-center text-sm text-gray-500 py-8">No apps found.</div>
+                            <div className="col-span-full text-center py-16 bg-white border border-gray-200 rounded-lg">
+                                <h3 className="text-base font-semibold text-gray-900 mb-1">No Results Found</h3>
+                                <p className="text-xs text-gray-500 mb-4">Your search did not return any results.</p>
+                                <div className="flex items-center justify-center gap-2">
+                                    <button
+                                        onClick={() => refetch()}
+                                        disabled={isLoading}
+                                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary border border-gray-900 rounded disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                                    >
+                                        {isLoading ? (
+                                            <>
+                                                <svg className="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                </svg>
+                                                Loading...
+                                            </>
+                                        ) : (
+                                            'Refresh'
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
                         )}
                     </div>
                 )}

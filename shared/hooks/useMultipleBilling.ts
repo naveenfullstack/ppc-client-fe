@@ -22,7 +22,6 @@ interface Plan {
 interface Billing {
     amount: any;
     billingPeriod: string;
-    billingPeriod: string;
     planName: any;
     billingId: string;
     billingName: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight, FiChevronLeft, FiSave, FiX, FiArrowLeft } from "react-icons/fi";
 import { IoMdMenu } from "react-icons/io";
@@ -9,8 +9,10 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { apiClient, API_ENDPOINTS } from '@/api';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
+import { useCollection } from '@/shared/hooks/cms/useCollection';
+import { useCollections } from '@/shared/hooks/cms/useCollections';
 
 type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" |
     "binary" | "code" | "decimal128" | "double" | "int32" | "int64" | "maxkey" | "minkey" |
@@ -21,6 +23,7 @@ interface SchemaField {
     name: string;
     type: FieldType;
     required: boolean;
+    validationId?: string;
     children?: SchemaField[];
     collapsed?: boolean;
 }
@@ -68,15 +71,23 @@ function SortableFieldItem({
 
 export default function CreateCollectionPage() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const editCollectionId = searchParams.get('edit');
+    const isEditMode = !!editCollectionId;
+    const queryClient = useQueryClient();
+
     const [mounted, setMounted] = useState(false);
     const [collectionName, setCollectionName] = useState("");
     const [description, setDescription] = useState("");
     const [tags, setTags] = useState<string[]>([]);
     const [currentTag, setCurrentTag] = useState("");
     const [fields, setFields] = useState<SchemaField[]>([]);
+    const [originalFieldIds, setOriginalFieldIds] = useState<Set<string>>(new Set());
     const [jsonInput, setJsonInput] = useState("");
     const [showJsonInput, setShowJsonInput] = useState(false);
     const [hasBackup, setHasBackup] = useState(false);
+    const [collectionSearch, setCollectionSearch] = useState("");
+    const [showCollectionDropdown, setShowCollectionDropdown] = useState<string | null>(null);
     const [showModal, setShowModal] = useState(false);
     const [modalConfig, setModalConfig] = useState<{
         title: string;
@@ -88,7 +99,34 @@ export default function CreateCollectionPage() {
         message: '',
         type: 'alert'
     });
-    const [workspaceId, setWorkspaceId] = useState<string>('');
+
+    // Initialize workspaceId from cookie immediately
+    const getInitialWorkspaceId = () => {
+        if (typeof window === 'undefined') return '';
+        const savedWorkspace = Cookies.get('pepcut_selected_workspace');
+        if (savedWorkspace) {
+            try {
+                const workspaceData = JSON.parse(savedWorkspace);
+                return workspaceData.workspaceId || '';
+            } catch (e) {
+                console.error('Failed to parse workspace data:', e);
+                return '';
+            }
+        }
+        return '';
+    };
+
+    const [workspaceId, setWorkspaceId] = useState<string>(getInitialWorkspaceId());
+
+    // Fetch existing collection if in edit mode
+    const { data: collectionData, isLoading: isLoadingCollection } = useCollection(
+        editCollectionId || '',
+        { enabled: isEditMode }
+    );
+
+    // Fetch all collections for validation dropdown
+    const { data: collectionsData, isLoading: isLoadingCollections, error: collectionsError } = useCollections(workspaceId);
+    const availableCollections = collectionsData?.collections || [];
 
     const generateId = () => `field_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
@@ -103,6 +141,22 @@ export default function CreateCollectionPage() {
     useEffect(() => {
         setMounted(true);
     }, []);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (showCollectionDropdown) {
+                const target = event.target as HTMLElement;
+                if (!target.closest('.collection-dropdown-container')) {
+                    setShowCollectionDropdown(null);
+                    setCollectionSearch('');
+                }
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showCollectionDropdown]);
 
     const showAlert = (title: string, message: string) => {
         setModalConfig({ title, message, type: 'alert' });
@@ -125,31 +179,80 @@ export default function CreateCollectionPage() {
         setShowModal(false);
     };
 
-    // Load backup status and workspace data from cookie on mount
+    // Convert backend schema to SchemaField[]
+    const backendSchemaToFields = (schema: any): SchemaField[] => {
+        const fields: SchemaField[] = [];
+
+        Object.entries(schema).forEach(([key, value]: [string, any]) => {
+            const field: SchemaField = {
+                id: generateId(),
+                name: key,
+                type: value.type,
+                required: value.required === true, // Explicitly check for true
+            };
+
+            // Add validationId if present
+            if (value.validationId) {
+                field.validationId = value.validationId;
+            }
+
+            if (value.isArray && value.fields) {
+                field.type = 'array';
+                field.children = backendSchemaToFields(value.fields);
+            } else if (value.fields) {
+                field.type = 'object';
+                field.children = backendSchemaToFields(value.fields);
+            }
+
+            fields.push(field);
+        });
+
+        return fields;
+    };
+
+    // Load existing collection data in edit mode
+    useEffect(() => {
+        if (isEditMode && collectionData?.collection) {
+            const collection = collectionData.collection;
+
+            // Always reload to ensure fresh data after updates
+            setCollectionName(collection.name);
+            setDescription(collection.description || '');
+            setTags(collection.tags || []);
+
+            // Convert backend schema to SchemaField[]
+            const convertedFields = backendSchemaToFields(collection.schema);
+            setFields(convertedFields);
+
+            // Store original field IDs to prevent editing/deleting
+            const originalIds = new Set<string>();
+            const collectIds = (fieldList: SchemaField[]) => {
+                fieldList.forEach(field => {
+                    originalIds.add(field.id);
+                    if (field.children) {
+                        collectIds(field.children);
+                    }
+                });
+            };
+            collectIds(convertedFields);
+            setOriginalFieldIds(originalIds);
+        }
+    }, [isEditMode, collectionData]);
+
+    // Load backup status from localStorage on mount
     useEffect(() => {
         const backup = localStorage.getItem('cms_schema_backup');
         setHasBackup(!!backup);
-
-        // Load workspace data from cookie
-        const savedWorkspace = Cookies.get('pepcut_selected_workspace');
-        if (savedWorkspace) {
-            try {
-                const workspaceData = JSON.parse(savedWorkspace);
-                setWorkspaceId(workspaceData.workspaceId || '');
-            } catch (e) {
-                console.error('Failed to parse workspace data:', e);
-            }
-        }
     }, []);
 
-    // Save schema to localStorage whenever fields change
+    // Save schema to localStorage whenever fields change (only in create mode)
     useEffect(() => {
-        if (fields.length > 0) {
+        if (!isEditMode && fields.length > 0) {
             localStorage.setItem('cms_schema_current', JSON.stringify(fields));
-        } else {
+        } else if (!isEditMode) {
             localStorage.removeItem('cms_schema_current');
         }
-    }, [fields]);
+    }, [fields, isEditMode]);
 
     const handleAddTag = () => {
         const trimmedTag = currentTag.trim();
@@ -304,6 +407,15 @@ export default function CreateCollectionPage() {
     };
 
     const updateField = (fieldId: string, updates: Partial<SchemaField>) => {
+        // In edit mode, prevent editing original fields' name and type
+        // but allow changing the "required" property and "validationId"
+        if (isEditMode && originalFieldIds.has(fieldId)) {
+            // Only allow required and validationId updates for existing fields
+            if (updates.name !== undefined || updates.type !== undefined) {
+                showAlert("Cannot Edit Original Field", "In edit mode, you can only modify the 'Required' status and validation settings. Field name and type cannot be changed for existing fields.");
+                return;
+            }
+        }
         setFields(updateFieldInList(fields, fieldId, updates));
     };
 
@@ -311,6 +423,12 @@ export default function CreateCollectionPage() {
         return fieldList.map(field => {
             if (field.id === fieldId) {
                 const updatedField = { ...field, ...updates };
+
+                // Handle validationId removal
+                if (updates.validationId === undefined && 'validationId' in updates) {
+                    delete updatedField.validationId;
+                }
+
                 // Initialize children array for object/array types
                 if ((updates.type === "object" || updates.type === "array") && !updatedField.children) {
                     updatedField.children = [];
@@ -332,6 +450,11 @@ export default function CreateCollectionPage() {
     };
 
     const deleteField = (fieldId: string) => {
+        // In edit mode, prevent deleting original fields
+        if (isEditMode && originalFieldIds.has(fieldId)) {
+            showAlert("Cannot Delete Original Field", "In edit mode, you cannot delete existing schema fields. You can only add new fields.");
+            return;
+        }
         setFields(deleteFieldFromList(fields, fieldId));
     };
 
@@ -411,6 +534,7 @@ export default function CreateCollectionPage() {
     const renderField = (field: SchemaField, level: number = 0, parentId?: string) => {
         const hasChildren = field.type === "object" || field.type === "array";
         const isCollapsed = field.collapsed && hasChildren;
+        const isOriginalField = isEditMode && originalFieldIds.has(field.id);
 
         return (
             <SortableFieldItem
@@ -420,9 +544,16 @@ export default function CreateCollectionPage() {
                 render={(listeners, attributes, setNodeRef, isDragging, style) => (
                     <div className="mb-2">
                         <div
-                            className="flex items-center gap-2 p-2 bg-white border border-gray-200 rounded hover:border-gray-300 transition-colors"
+                            className={`flex items-center gap-2 p-2 bg-white border rounded hover:border-gray-300 transition-colors flex-wrap ${isOriginalField ? 'border-blue-300 bg-blue-50' : 'border-gray-200'
+                                }`}
                             style={{ marginLeft: `${level * 20}px` }}
                         >
+                            {isOriginalField && (
+                                <div className="text-xs text-blue-600 font-semibold mr-1" title="Original field - cannot edit type or delete">
+                                    ⚠️
+                                </div>
+                            )}
+
                             <div {...listeners} className="cursor-move text-gray-400 hover:text-gray-600">
                                 <IoMdMenu className="text-sm" />
                             </div>
@@ -432,13 +563,17 @@ export default function CreateCollectionPage() {
                                 value={field.name}
                                 onChange={(e) => updateField(field.id, { name: e.target.value })}
                                 placeholder="Field name"
-                                className="flex-1 text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                disabled={isOriginalField}
+                                className={`flex-1 text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 ${isOriginalField ? 'bg-gray-100 cursor-not-allowed' : ''
+                                    }`}
                             />
 
                             <select
                                 value={field.type}
                                 onChange={(e) => updateField(field.id, { type: e.target.value as FieldType })}
-                                className="text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                disabled={isOriginalField}
+                                className={`text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 ${isOriginalField ? 'bg-gray-100 cursor-not-allowed' : ''
+                                    }`}
                             >
                                 <option value="object">Object</option>
                                 <option value="array">Array</option>
@@ -468,27 +603,50 @@ export default function CreateCollectionPage() {
                                     type="checkbox"
                                     checked={field.required}
                                     onChange={(e) => updateField(field.id, { required: e.target.checked })}
-                                    className="w-3 h-3"
+                                    className="w-3 h-3 cursor-pointer"
                                 />
                                 Required
                             </label>
+
+                            {/* Validation Checkbox - Only show for non-object/array types */}
+                            {!hasChildren && (
+                                <label className="flex items-center gap-1 text-xs text-gray-600">
+                                    <input
+                                        type="checkbox"
+                                        checked={field.validationId !== undefined}
+                                        onChange={(e) => {
+                                            if (e.target.checked) {
+                                                // Just set an empty string, user will select collection
+                                                updateField(field.id, { validationId: '' });
+                                            } else {
+                                                // Remove validationId
+                                                updateField(field.id, { validationId: undefined });
+                                            }
+                                        }}
+                                        className="w-3 h-3 cursor-pointer"
+                                    />
+                                    Validate
+                                </label>
+                            )}
 
                             {hasChildren && (
                                 <button
                                     onClick={() => addField(field.id)}
                                     className="text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                    title="Add nested field"
+                                    title={isOriginalField ? "Add new nested field" : "Add nested field"}
                                 >
                                     <FiPlus />
                                 </button>
                             )}
 
-                            <button
-                                onClick={() => deleteField(field.id)}
-                                className="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded transition-colors"
-                            >
-                                <FiTrash2 />
-                            </button>
+                            {!isOriginalField && (
+                                <button
+                                    onClick={() => deleteField(field.id)}
+                                    className="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded transition-colors"
+                                >
+                                    <FiTrash2 />
+                                </button>
+                            )}
 
                             {hasChildren && (
                                 <button
@@ -501,12 +659,123 @@ export default function CreateCollectionPage() {
                             )}
                         </div>
 
+                        {/* Validation Collection Selector */}
+                        {field.validationId !== undefined && !hasChildren && (
+                            <div className="mt-2 ml-8 p-2 bg-gray-50 border border-gray-200 rounded">
+                                <label className="block text-xs font-medium text-gray-700 mb-1">
+                                    Select Collection for Validation
+                                </label>
+                                <p className="text-xs text-gray-500 mb-2">
+                                    Values for this field must match record IDs from the selected collection
+                                </p>
+
+                                {/* Custom Dropdown */}
+                                <div className="relative collection-dropdown-container">
+                                    {isLoadingCollections ? (
+                                        <div className="px-2 py-1.5 text-xs text-gray-500 bg-white border border-gray-300 rounded">
+                                            Loading collections...
+                                        </div>
+                                    ) : collectionsError ? (
+                                        <div className="px-2 py-1.5 text-xs text-red-600 bg-white border border-red-300 rounded">
+                                            Failed to load collections
+                                        </div>
+                                    ) : (
+                                        <>
+                                            {/* Dropdown Trigger */}
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowCollectionDropdown(showCollectionDropdown === field.id ? null : field.id)}
+                                                className="w-full text-xs px-2 py-1.5 border border-gray-300 rounded bg-white text-left focus:outline-none focus:ring-1 focus:ring-blue-500 flex items-center justify-between"
+                                            >
+                                                <span className={field.validationId ? 'text-gray-900' : 'text-gray-500'}>
+                                                    {field.validationId
+                                                        ? availableCollections.find(c => c.collectionId === field.validationId)?.name || '-- Select Collection --'
+                                                        : '-- Select Collection --'
+                                                    }
+                                                </span>
+                                                <svg className={`w-4 h-4 transition-transform ${showCollectionDropdown === field.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </button>
+
+                                            {/* Dropdown Menu */}
+                                            {showCollectionDropdown === field.id && (
+                                                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-hidden">
+                                                    {/* Search Input Inside Dropdown */}
+                                                    <div className="p-2 border-b border-gray-200">
+                                                        <input
+                                                            type="text"
+                                                            placeholder="Search collections..."
+                                                            value={collectionSearch}
+                                                            onChange={(e) => setCollectionSearch(e.target.value)}
+                                                            className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            onMouseDown={(e) => e.stopPropagation()}
+                                                        />
+                                                    </div>
+
+                                                    {/* Options List */}
+                                                    <div className="max-h-48 overflow-y-auto">
+                                                        {availableCollections
+                                                            .filter(col => {
+                                                                // Exclude self-reference
+                                                                if (col.collectionId === editCollectionId) return false;
+                                                                // Apply search filter
+                                                                if (!collectionSearch.trim()) return true;
+                                                                const searchLower = collectionSearch.toLowerCase();
+                                                                return (
+                                                                    col.name.toLowerCase().includes(searchLower) ||
+                                                                    col.collectionId.toLowerCase().includes(searchLower) ||
+                                                                    (col.description && col.description.toLowerCase().includes(searchLower))
+                                                                );
+                                                            })
+                                                            .map(collection => (
+                                                                <div
+                                                                    key={collection.collectionId}
+                                                                    onClick={() => {
+                                                                        updateField(field.id, { validationId: collection.collectionId });
+                                                                        setShowCollectionDropdown(null);
+                                                                        setCollectionSearch('');
+                                                                    }}
+                                                                    className={`px-3 py-2 text-xs cursor-pointer hover:bg-blue-50 transition-colors ${field.validationId === collection.collectionId ? 'bg-blue-100 text-blue-900 font-medium' : 'text-gray-900'
+                                                                        }`}
+                                                                >
+                                                                    <div className="font-medium">{collection.name}</div>
+                                                                    <div className="text-gray-500 text-xs font-mono">
+                                                                        {collection.collectionId.substring(0, 8)}...
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+
+                                                        {availableCollections.filter(col => {
+                                                            if (col.collectionId === editCollectionId) return false;
+                                                            if (!collectionSearch.trim()) return true;
+                                                            const searchLower = collectionSearch.toLowerCase();
+                                                            return (
+                                                                col.name.toLowerCase().includes(searchLower) ||
+                                                                col.collectionId.toLowerCase().includes(searchLower) ||
+                                                                (col.description && col.description.toLowerCase().includes(searchLower))
+                                                            );
+                                                        }).length === 0 && (
+                                                                <div className="px-3 py-2 text-xs text-gray-500 italic text-center">
+                                                                    {collectionSearch.trim() ? `No collections match "${collectionSearch}"` : 'No collections available'}
+                                                                </div>
+                                                            )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {hasChildren && !isCollapsed && field.children && (
                             <div className="mt-1">
                                 <DndContext
                                     sensors={sensors}
                                     collisionDetection={closestCenter}
-                                    onDragEnd={(event) => handleDragEnd(event, field.id)}
+                                    onDragEnd={(e) => handleDragEnd(e, field.id)}
                                 >
                                     <SortableContext
                                         items={field.children.map(child => child.id)}
@@ -607,6 +876,11 @@ export default function CreateCollectionPage() {
                 required: field.required
             };
 
+            // Add validationId if present and not empty
+            if (field.validationId && field.validationId.trim() !== '') {
+                fieldSchema.validationId = field.validationId;
+            }
+
             // Handle array type
             if (field.type === 'array' && field.children && field.children.length > 0) {
                 fieldSchema.isArray = true;
@@ -623,6 +897,25 @@ export default function CreateCollectionPage() {
         return schema;
     };
 
+    // Get only new fields added after original schema
+    const getNewSchemaFields = (): any => {
+        const newFields: SchemaField[] = [];
+
+        const collectNewFields = (fieldList: SchemaField[]) => {
+            fieldList.forEach(field => {
+                if (!originalFieldIds.has(field.id)) {
+                    newFields.push(field);
+                } else if (field.children) {
+                    // Check children for new nested fields
+                    collectNewFields(field.children);
+                }
+            });
+        };
+
+        collectNewFields(fields);
+        return transformSchemaToBackendFormat(newFields);
+    };
+
     // Create collection mutation
     const createCollectionMutation = useMutation({
         mutationFn: async (data: any) => {
@@ -634,6 +927,9 @@ export default function CreateCollectionPage() {
             localStorage.removeItem('cms_schema_current');
             localStorage.removeItem('cms_schema_backup');
 
+            // Invalidate collections query to refresh the list
+            queryClient.invalidateQueries({ queryKey: ['collections'] });
+
             showAlert('Success', 'Collection created successfully!');
 
             // Navigate back to CMS page after a short delay
@@ -643,6 +939,33 @@ export default function CreateCollectionPage() {
         },
         onError: (error: any) => {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to create collection';
+            showAlert('Error', errorMessage);
+        }
+    });
+
+    // Update collection mutation
+    const updateCollectionMutation = useMutation({
+        mutationFn: async (data: any) => {
+            if (!editCollectionId || !workspaceId) throw new Error('Missing collection ID or workspace ID');
+            const response = await apiClient.put(
+                API_ENDPOINTS.UPDATE_COLLECTION(editCollectionId, workspaceId),
+                data
+            );
+            return response.data;
+        },
+        onSuccess: (data) => {
+            // Invalidate collections query to refresh the list
+            queryClient.invalidateQueries({ queryKey: ['collections'] });
+
+            showAlert('Success', 'Collection updated successfully!');
+
+            // Navigate back to CMS page after a short delay
+            setTimeout(() => {
+                router.push('/dashboard/apps/cms');
+            }, 1500);
+        },
+        onError: (error: any) => {
+            const errorMessage = error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to update collection';
             showAlert('Error', errorMessage);
         }
     });
@@ -661,24 +984,36 @@ export default function CreateCollectionPage() {
             return;
         }
 
-        // Transform schema to backend format
-        const backendSchema = transformSchemaToBackendFormat(fields);
+        if (isEditMode) {
+            // Update mode - send complete schema with updated required fields
+            const fullSchema = transformSchemaToBackendFormat(fields);
 
-        // Prepare data for API
-        const collectionData = {
-            name: collectionName,
-            description: description || '',
-            workspaceId,
-            tags,
-            schema: backendSchema
-        };
+            const updateData: any = {
+                name: collectionName,
+                description: description || '',
+                tags,
+                newSchemaFields: fullSchema
+            };
 
-        // Make API call
-        createCollectionMutation.mutate(collectionData);
+            updateCollectionMutation.mutate(updateData);
+        } else {
+            // Create mode - send full schema
+            const backendSchema = transformSchemaToBackendFormat(fields);
+
+            const collectionData = {
+                name: collectionName,
+                description: description || '',
+                workspaceId,
+                tags,
+                schema: backendSchema
+            };
+
+            createCollectionMutation.mutate(collectionData);
+        }
     };
 
-    // Prevent hydration mismatch
-    if (!mounted) {
+    // Prevent hydration mismatch or show loading while fetching collection
+    if (!mounted || (isEditMode && isLoadingCollection)) {
         return (
             <DashboardLayout>
                 <div className="p-6">
@@ -741,31 +1076,46 @@ export default function CreateCollectionPage() {
                             <FiArrowLeft className="text-lg" />
                         </button>
                         <div>
-                            <h1 className="text-xl font-semibold text-gray-900">Create Collection</h1>
-                            <p className="text-xs text-gray-500 mt-1">Define your collection schema</p>
+                            <h1 className="text-xl font-semibold text-gray-900">
+                                {isEditMode ? 'Edit Collection' : 'Create Collection'}
+                            </h1>
+                            <p className="text-xs text-gray-500 mt-1">
+                                {isEditMode
+                                    ? 'Update collection details and add new schema fields'
+                                    : 'Define your collection schema'}
+                            </p>
                         </div>
                     </div>
                     <button
                         onClick={handleSave}
-                        disabled={createCollectionMutation.isPending}
+                        disabled={createCollectionMutation.isPending || updateCollectionMutation.isPending}
                         className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {createCollectionMutation.isPending ? (
+                        {(createCollectionMutation.isPending || updateCollectionMutation.isPending) ? (
                             <>
                                 <svg className="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                 </svg>
-                                Creating...
+                                {isEditMode ? 'Updating...' : 'Creating...'}
                             </>
                         ) : (
                             <>
                                 <FiSave className="text-sm" />
-                                Create Collection
+                                {isEditMode ? 'Update Collection' : 'Create Collection'}
                             </>
                         )}
                     </button>
                 </div>
+
+                {isEditMode && (
+                    <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-4">
+                        <p className="text-xs text-blue-800">
+                            <strong>Edit Mode:</strong> You can update collection name, description, and tags.
+                            For schema, you can only <strong>add new fields</strong> - existing fields cannot be modified or removed.
+                        </p>
+                    </div>
+                )}
 
                 {/* Collection Details */}
                 <div className="bg-white border border-gray-200 rounded p-4">
@@ -839,13 +1189,13 @@ export default function CreateCollectionPage() {
             </div>
 
             {/* Schema Builder - Split View */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 h-[calc(100vh-280px)]">
                 {/* Left Side - Schema Structure */}
-                <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="bg-white border border-gray-200 rounded overflow-hidden flex flex-col h-full">
+                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 flex-shrink-0">
                         <h2 className="text-xs font-semibold text-gray-900">Schema Structure</h2>
                         <div className="flex items-center gap-2 flex-wrap">
-                            {fields.length === 0 ? (
+                            {!isEditMode && fields.length === 0 ? (
                                 <>
                                     {hasBackup && (
                                         <button
@@ -862,27 +1212,27 @@ export default function CreateCollectionPage() {
                                         {showJsonInput ? "Hide JSON" : "Add JSON"}
                                     </button>
                                 </>
-                            ) : (
+                            ) : !isEditMode && fields.length > 0 ? (
                                 <button
                                     onClick={handleClearSchema}
                                     className="px-2 py-1 text-xs font-medium text-red-600 bg-white border border-red-300 rounded hover:bg-red-50 transition-colors"
                                 >
                                     Clear Schema
                                 </button>
-                            )}
+                            ) : null}
                             <button
                                 onClick={() => addField()}
                                 className="px-2 py-1 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors flex items-center gap-1"
                             >
                                 <FiPlus className="text-xs" />
-                                Add Field
+                                {isEditMode ? 'Add New Field' : 'Add Field'}
                             </button>
                         </div>
                     </div>
 
                     {/* JSON Input Section */}
                     {showJsonInput && (
-                        <div className="p-4 bg-gray-50 border-b border-gray-200">
+                        <div className="p-4 bg-gray-50 border-b border-gray-200 flex-shrink-0">
                             <label className="block text-xs font-medium text-gray-700 mb-2">
                                 Paste JSON Schema
                             </label>
@@ -913,7 +1263,7 @@ export default function CreateCollectionPage() {
                         </div>
                     )}
 
-                    <div className="p-4 max-h-[600px] overflow-y-auto">
+                    <div className="p-4 flex-1 overflow-y-auto">
                         {fields.length === 0 ? (
                             <div className="text-center py-12">
                                 <p className="text-xs text-gray-500 mb-3">No fields added yet</p>
@@ -942,11 +1292,11 @@ export default function CreateCollectionPage() {
                 </div>
 
                 {/* Right Side - Preview */}
-                <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
+                <div className="bg-white border border-gray-200 rounded overflow-hidden flex flex-col h-full">
+                    <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex-shrink-0">
                         <h2 className="text-xs font-semibold text-gray-900">Schema Preview</h2>
                     </div>
-                    <div className="p-4 max-h-[600px] overflow-y-auto">
+                    <div className="p-4 flex-1 overflow-y-auto">
                         {fields.length === 0 ? (
                             <div className="text-center py-12">
                                 <p className="text-xs text-gray-500">Add fields to see preview</p>

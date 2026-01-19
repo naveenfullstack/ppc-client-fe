@@ -5,18 +5,60 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiCopy, FiCheck } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
-import { useCollections } from "@/shared/hooks/useCollections";
+import { useCollections } from "@/shared/hooks/cms/useCollections";
+import { useDeleteCollection } from "@/shared/hooks/cms/useDeleteCollection";
+import ConfirmModal from "./[collectionId]/components/ConfirmModal";
 
 export default function CMSPage() {
     const router = useRouter();
     const [mounted, setMounted] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [copiedValue, setCopiedValue] = useState<string | null>(null);
+    const [deleteModal, setDeleteModal] = useState<{
+        isOpen: boolean;
+        collectionId: string | null;
+        collectionName: string | null;
+    }>({ isOpen: false, collectionId: null, collectionName: null });
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
     // Fetch collections from API
     const { data, isLoading, error } = useCollections();
 
     const collections = data?.collections || [];
+
+    // Delete mutation
+    const deleteCollectionMutation = useDeleteCollection();
+
+    // Show toast notification
+    const showToast = (message: string, type: 'success' | 'error') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3000);
+    };
+
+    // Handle delete confirmation
+    const handleDeleteClick = (collectionId: string, collectionName: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setDeleteModal({ isOpen: true, collectionId, collectionName });
+    };
+
+    // Execute delete
+    const confirmDelete = () => {
+        if (!deleteModal.collectionId) return;
+
+        deleteCollectionMutation.mutate(deleteModal.collectionId, {
+            onSuccess: () => {
+                showToast('Collection deleted successfully!', 'success');
+                setDeleteModal({ isOpen: false, collectionId: null, collectionName: null });
+            },
+            onError: (error: any) => {
+                showToast(
+                    error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete collection',
+                    'error'
+                );
+                setDeleteModal({ isOpen: false, collectionId: null, collectionName: null });
+            }
+        });
+    };
 
     // Set mounted state
     useEffect(() => {
@@ -225,13 +267,13 @@ export default function CMSPage() {
                                             <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
                                                 <div className="flex items-center justify-end gap-3">
                                                     <button
-                                                        onClick={() => {/* Add edit functionality later */ }}
+                                                        onClick={() => router.push(`/dashboard/apps/cms/create?edit=${collection.collectionId}`)}
                                                         className="text-xs text-blue-600 hover:underline hover:text-blue-800 transition-colors"
                                                     >
                                                         Edit
                                                     </button>
                                                     <button
-                                                        onClick={() => {/* Add delete functionality later */ }}
+                                                        onClick={(e) => handleDeleteClick(collection.collectionId, collection.name, e)}
                                                         className="text-xs text-red-600 hover:underline hover:text-red-800 transition-colors"
                                                     >
                                                         Delete
@@ -242,6 +284,31 @@ export default function CMSPage() {
                                     ))}
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+                )}
+
+                {/* Confirm Delete Modal */}
+                <ConfirmModal
+                    isOpen={deleteModal.isOpen}
+                    onClose={() => setDeleteModal({ isOpen: false, collectionId: null, collectionName: null })}
+                    onConfirm={confirmDelete}
+                    title="Delete Collection"
+                    message={`Are you sure you want to delete "${deleteModal.collectionName}"? This will permanently remove the collection and all its data. This action cannot be undone.`}
+                    confirmText="Delete"
+                    cancelText="Cancel"
+                    type="danger"
+                />
+
+                {/* Toast Notification */}
+                {toast && (
+                    <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
+                        <div
+                            className={`px-4 py-2 rounded-lg shadow-lg text-xs font-medium text-white ${
+                                toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'
+                            }`}
+                        >
+                            {toast.message}
                         </div>
                     </div>
                 )}

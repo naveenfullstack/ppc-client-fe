@@ -38,7 +38,6 @@ export default function AppDetailPage() {
         if (Array.isArray(app.appImages) && app.appImages.length) {
             app.appImages.forEach((img: any) => mediaItems.push({ type: 'image', src: img.s3Url, alt: img.assetId }));
         }
-        if (!mediaItems.length && app.appIcon?.s3Url) mediaItems.push({ type: 'image', src: app.appIcon.s3Url, alt: app.appName });
     }
 
     const nextSlide = () => {
@@ -93,111 +92,113 @@ export default function AppDetailPage() {
                 ) : (
                     <>
                         {/* Media Gallery */}
-                        <div className="bg-white rounded-lg">
-                            {isError && (
-                                <div className="p-6 text-center text-sm text-red-500">Failed to load app details.</div>
-                            )}
-                            {/* Mobile Slider (< 769px) */}
-                            <div className="block lg:hidden">
-                                <div className="relative overflow-hidden">
-                                    <div
-                                        className="flex transition-transform duration-500 ease-out"
-                                        style={{ transform: `translateX(-${currentSlide * 100}%)` }}
-                                    >
-                                        {mediaItems.map((item, index) => (
-                                            <div key={index} className="w-full flex-shrink-0">
-                                                <div className="rounded-lg overflow-hidden aspect-video bg-gray-100">
-                                                    {item.type === 'video' ? (
-                                                        <iframe
-                                                            width="100%"
-                                                            height="100%"
-                                                            src={item.src}
-                                                            title="YouTube video player"
-                                                            frameBorder="0"
-                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                                            allowFullScreen
-                                                            className="w-full h-full"
-                                                        ></iframe>
-                                                    ) : (
-                                                        <img
-                                                            src={item.src}
-                                                            alt={item.alt}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    )}
+                        {mediaItems.length > 0 && (
+                            <div className="bg-white rounded-lg">
+                                {isError && (
+                                    <div className="p-6 text-center text-sm text-red-500">Failed to load app details.</div>
+                                )}
+                                {/* Mobile Slider (< 769px) */}
+                                <div className="block lg:hidden">
+                                    <div className="relative overflow-hidden">
+                                        <div
+                                            className="flex transition-transform duration-500 ease-out"
+                                            style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+                                        >
+                                            {mediaItems.map((item, index) => (
+                                                <div key={index} className="w-full flex-shrink-0">
+                                                    <div className="rounded-lg overflow-hidden aspect-video bg-gray-100">
+                                                        {item.type === 'video' ? (
+                                                            <iframe
+                                                                width="100%"
+                                                                height="100%"
+                                                                src={item.src}
+                                                                title="YouTube video player"
+                                                                frameBorder="0"
+                                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                                allowFullScreen
+                                                                className="w-full h-full"
+                                                            ></iframe>
+                                                        ) : (
+                                                            <img
+                                                                src={item.src}
+                                                                alt={item.alt}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        )}
+                                                    </div>
                                                 </div>
+                                            ))}
+                                        </div>
+
+                                        {/* Navigation Buttons */}
+                                        <button
+                                            onClick={prevSlide}
+                                            className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white rounded-full p-2 shadow-lg transition-colors z-10"
+                                        >
+                                            <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                            </svg>
+                                        </button>
+                                        <button
+                                            onClick={nextSlide}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white rounded-full p-2 shadow-lg transition-colors z-10"
+                                        >
+                                            <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </button>
+
+                                        {/* Dots Indicator */}
+                                        <div className="flex justify-center gap-2 mt-3">
+                                            {mediaItems.map((_, index) => (
+                                                <button
+                                                    key={index}
+                                                    onClick={() => setCurrentSlide(index)}
+                                                    className={`w-2 h-2 rounded-full transition-all duration-300 ${index === currentSlide ? 'bg-gray-900 w-4' : 'bg-gray-300'
+                                                        }`}
+                                                />
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Desktop Grid (>= 769px) */}
+                                <div className="hidden lg:grid grid-cols-1 lg:grid-cols-[1fr_23.7%] gap-3">
+                                    <div className="rounded-lg overflow-hidden aspect-video">
+                                        {mediaItems[0] ? (
+                                            mediaItems[0].type === 'video' ? (
+                                                <iframe
+                                                    width="100%"
+                                                    height="100%"
+                                                    src={mediaItems[0].src}
+                                                    title="YouTube video player"
+                                                    frameBorder="0"
+                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                    allowFullScreen
+                                                    className="w-full h-full"
+                                                ></iframe>
+                                            ) : (
+                                                <img src={mediaItems[0].src} alt={app?.appName || 'Preview'} className="w-full h-full object-cover" />
+                                            )
+                                        ) : (
+                                            <div className="w-full h-full bg-gray-100 flex items-center justify-center text-sm text-gray-500">No preview available</div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-3">
+                                        {mediaItems.slice(1, 4).map((m, idx) => (
+                                            <div key={idx} className="bg-gray-100 rounded-lg aspect-video overflow-hidden">
+                                                {m.type === 'video' ? (
+                                                    <iframe src={m.src} className="w-full h-full" />
+                                                ) : (
+                                                    <img src={m.src} alt={m.alt} className="w-full h-full object-cover" />
+                                                )}
                                             </div>
                                         ))}
                                     </div>
-
-                                    {/* Navigation Buttons */}
-                                    <button
-                                        onClick={prevSlide}
-                                        className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white rounded-full p-2 shadow-lg transition-colors z-10"
-                                    >
-                                        <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                                        </svg>
-                                    </button>
-                                    <button
-                                        onClick={nextSlide}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white rounded-full p-2 shadow-lg transition-colors z-10"
-                                    >
-                                        <svg className="w-5 h-5 text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                        </svg>
-                                    </button>
-
-                                    {/* Dots Indicator */}
-                                    <div className="flex justify-center gap-2 mt-3">
-                                        {mediaItems.map((_, index) => (
-                                            <button
-                                                key={index}
-                                                onClick={() => setCurrentSlide(index)}
-                                                className={`w-2 h-2 rounded-full transition-all duration-300 ${index === currentSlide ? 'bg-gray-900 w-4' : 'bg-gray-300'
-                                                    }`}
-                                            />
-                                        ))}
-                                    </div>
                                 </div>
                             </div>
-
-                            {/* Desktop Grid (>= 769px) */}
-                            <div className="hidden lg:grid grid-cols-1 lg:grid-cols-[1fr_23.7%] gap-3">
-                                <div className="rounded-lg overflow-hidden aspect-video">
-                                    {mediaItems[0] ? (
-                                        mediaItems[0].type === 'video' ? (
-                                            <iframe
-                                                width="100%"
-                                                height="100%"
-                                                src={mediaItems[0].src}
-                                                title="YouTube video player"
-                                                frameBorder="0"
-                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                                allowFullScreen
-                                                className="w-full h-full"
-                                            ></iframe>
-                                        ) : (
-                                            <img src={mediaItems[0].src} alt={app?.appName || 'Preview'} className="w-full h-full object-cover" />
-                                        )
-                                    ) : (
-                                        <div className="w-full h-full bg-gray-100 flex items-center justify-center text-sm text-gray-500">No preview available</div>
-                                    )}
-                                </div>
-
-                                <div className="flex flex-col gap-3">
-                                    {mediaItems.slice(1, 4).map((m, idx) => (
-                                        <div key={idx} className="bg-gray-100 rounded-lg aspect-video overflow-hidden">
-                                            {m.type === 'video' ? (
-                                                <iframe src={m.src} className="w-full h-full" />
-                                            ) : (
-                                                <img src={m.src} alt={m.alt} className="w-full h-full object-cover" />
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+                        )}
 
                         {/* Description */}
                         <div className="bg-white rounded-lg p-4">

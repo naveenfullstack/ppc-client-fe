@@ -5,9 +5,11 @@ import { useRouter, useParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiArrowLeft, FiChevronRight } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
+import { FiCopy, FiCheck } from "react-icons/fi";
 import AddRecordModal from "./components/AddRecordModal";
-import { useCollection } from "@/shared/hooks/useCollection";
-import { useUpdateCollection } from "@/shared/hooks/useUpdateCollection";
+import ConfirmModal from "./components/ConfirmModal";
+import { useCollection } from "@/shared/hooks/cms/useCollection";
+import { useUpdateCollection } from "@/shared/hooks/cms/useUpdateCollection";
 
 interface NavigationPath {
     label: string;
@@ -26,6 +28,12 @@ export default function CollectionDetailPage() {
     const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
     const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [confirmModal, setConfirmModal] = useState<{
+        isOpen: boolean;
+        recordIndex: number | null;
+        isNestedDelete: boolean;
+    }>({ isOpen: false, recordIndex: null, isNestedDelete: false });
 
     // Fetch collection data from API
     const { data, isLoading, error } = useCollection(collectionId);
@@ -38,6 +46,13 @@ export default function CollectionDetailPage() {
     const showToast = (message: string, type: 'success' | 'error') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3000);
+    };
+
+    // Handle copying ID
+    const handleCopyId = async (id: string) => {
+        await navigator.clipboard.writeText(id);
+        setCopiedId(id);
+        setTimeout(() => setCopiedId(null), 2000);
     };
 
     // Get nested value from object using path array
@@ -120,8 +135,14 @@ export default function CollectionDetailPage() {
         for (const key of lastNav.fieldPath) {
             if (Array.isArray(schema[key])) {
                 schema = schema[key][0];
-            } else {
-                schema = schema[key];
+            } else if (schema[key]) {
+                const fieldDef = schema[key];
+                // If this is an array field, get the fields inside it
+                if ((fieldDef.isArray || fieldDef.type === 'array') && fieldDef.fields) {
+                    schema = fieldDef.fields;
+                } else {
+                    schema = schema[key];
+                }
             }
         }
 
@@ -131,7 +152,9 @@ export default function CollectionDetailPage() {
     // Handle opening add record modal
     const handleOpenAddRecord = () => {
         setModalMode('add');
-        setNewRecordData({});
+        // Initialize with schema template
+        const schemaTemplate = generateRecordFromSchema(getCurrentSchema());
+        setNewRecordData(schemaTemplate);
         setEditingRecordIndex(null);
         setIsAddRecordModalOpen(true);
     };
@@ -163,46 +186,101 @@ export default function CollectionDetailPage() {
     const handleSaveRecord = () => {
         if (!collectionData) return;
 
-        const updatedRecords = [...collectionData.records];
+        if (navigationPath.length === 0) {
+            // Root level - save to main records
+            const updatedRecords = [...collectionData.records];
 
-        if (modalMode === 'edit' && editingRecordIndex !== null) {
-            // Update existing record - keep existing id and merge new data
-            const existingRecord = updatedRecords[editingRecordIndex];
-            updatedRecords[editingRecordIndex] = {
-                ...existingRecord,
-                ...newRecordData,
-                id: existingRecord.id // preserve existing ID
-            };
-        } else {
-            // Add new record - merge with schema template (backend will add ID)
-            const schemaTemplate = generateRecordFromSchema(collectionData.schema);
-            const newRecord = { ...schemaTemplate, ...newRecordData };
-            // Don't include id for new records - backend generates it
-            delete newRecord.id;
-            updatedRecords.push(newRecord);
-        }
-
-        // Call API to update records
-        updateCollectionMutation.mutate(
-            { records: updatedRecords },
-            {
-                onSuccess: () => {
-                    showToast(
-                        modalMode === 'edit' ? 'Record updated successfully!' : 'Record added successfully!',
-                        'success'
-                    );
-                    setIsAddRecordModalOpen(false);
-                    setNewRecordData({});
-                    setEditingRecordIndex(null);
-                },
-                onError: (error: any) => {
-                    showToast(
-                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save record',
-                        'error'
-                    );
-                }
+            if (modalMode === 'edit' && editingRecordIndex !== null) {
+                // Update existing record - keep existing id and merge new data
+                const existingRecord = updatedRecords[editingRecordIndex];
+                updatedRecords[editingRecordIndex] = {
+                    ...existingRecord,
+                    ...newRecordData,
+                    id: existingRecord.id // preserve existing ID
+                };
+            } else {
+                // Add new record - backend will add ID
+                const newRecord = { ...newRecordData };
+                delete newRecord.id;
+                updatedRecords.push(newRecord);
             }
-        );
+
+            // Call API to update records
+            updateCollectionMutation.mutate(
+                { records: updatedRecords },
+                {
+                    onSuccess: () => {
+                        showToast(
+                            modalMode === 'edit' ? 'Record updated successfully!' : 'Record added successfully!',
+                            'success'
+                        );
+                        setIsAddRecordModalOpen(false);
+                        setNewRecordData({});
+                        setEditingRecordIndex(null);
+                    },
+                    onError: (error: any) => {
+                        showToast(
+                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save record',
+                            'error'
+                        );
+                    }
+                }
+            );
+        } else {
+            // Nested level - adding item to nested array
+            const updatedRecords = [...collectionData.records];
+            const lastNav = navigationPath[navigationPath.length - 1];
+
+            if (lastNav.recordIndex !== undefined) {
+                const record = { ...updatedRecords[lastNav.recordIndex] };
+
+                // Navigate to the nested field
+                let current: any = record;
+                for (let i = 0; i < lastNav.fieldPath.length - 1; i++) {
+                    const key = lastNav.fieldPath[i];
+                    current[key] = Array.isArray(current[key]) ? [...current[key]] : { ...current[key] };
+                    current = current[key];
+                }
+
+                const finalKey = lastNav.fieldPath[lastNav.fieldPath.length - 1];
+
+                // Get existing array or initialize empty array
+                const existingArray = Array.isArray(current[finalKey]) ? [...current[finalKey]] : [];
+
+                if (modalMode === 'edit' && editingRecordIndex !== null) {
+                    // Update existing item in the array
+                    existingArray[editingRecordIndex] = { ...existingArray[editingRecordIndex], ...newRecordData };
+                } else {
+                    // Add new item to the array
+                    existingArray.push(newRecordData);
+                }
+
+                current[finalKey] = existingArray;
+                updatedRecords[lastNav.recordIndex] = record;
+            }
+
+            // Call API to update records
+            updateCollectionMutation.mutate(
+                { records: updatedRecords },
+                {
+                    onSuccess: () => {
+                        showToast(
+                            modalMode === 'edit' ? 'Item updated successfully!' : 'Item added successfully!',
+                            'success'
+                        );
+                        setIsAddRecordModalOpen(false);
+                        setNewRecordData({});
+                        setEditingRecordIndex(null);
+                    },
+                    onError: (error: any) => {
+                        showToast(
+                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save item',
+                            'error'
+                        );
+                    }
+                }
+            );
+        }
     };
 
     // Generate record from schema template
@@ -244,13 +322,47 @@ export default function CollectionDetailPage() {
 
     // Handle deleting a record
     const handleDeleteRecord = (index: number) => {
-        if (!collectionData) return;
+        setConfirmModal({
+            isOpen: true,
+            recordIndex: index,
+            isNestedDelete: navigationPath.length > 0
+        });
+    };
 
-        if (confirm('Are you sure you want to delete this record?')) {
-            const updatedRecords = collectionData.records.filter((_, i) => i !== index);
+    // Confirm and execute delete
+    const confirmDelete = () => {
+        if (!collectionData || confirmModal.recordIndex === null) return;
 
-            updateCollectionMutation.mutate(
-                { records: updatedRecords },
+        const updatedRecords = [...collectionData.records];
+
+        if (confirmModal.isNestedDelete && navigationPath.length > 0) {
+            // Nested deletion - remove item from nested array
+            const lastNav = navigationPath[navigationPath.length - 1];
+
+            if (lastNav.recordIndex !== undefined) {
+                const record = { ...updatedRecords[lastNav.recordIndex] };
+
+                // Navigate to the nested field
+                let current: any = record;
+                for (let i = 0; i < lastNav.fieldPath.length - 1; i++) {
+                    const key = lastNav.fieldPath[i];
+                    current[key] = Array.isArray(current[key]) ? [...current[key]] : { ...current[key] };
+                    current = current[key];
+                }
+
+                const finalKey = lastNav.fieldPath[lastNav.fieldPath.length - 1];
+
+                // Remove item from the nested array
+                if (Array.isArray(current[finalKey])) {
+                    current[finalKey] = current[finalKey].filter((_, i) => i !== confirmModal.recordIndex);
+                }
+
+                updatedRecords[lastNav.recordIndex] = record;
+            }
+        } else {
+            // Root level deletion - remove from main records
+            return updateCollectionMutation.mutate(
+                { records: updatedRecords.filter((_, i) => i !== confirmModal.recordIndex) },
                 {
                     onSuccess: () => {
                         showToast('Record deleted successfully!', 'success');
@@ -264,6 +376,25 @@ export default function CollectionDetailPage() {
                 }
             );
         }
+
+        // Update for nested deletion
+        updateCollectionMutation.mutate(
+            { records: updatedRecords },
+            {
+                onSuccess: () => {
+                    showToast(
+                        confirmModal.isNestedDelete ? 'Item deleted successfully!' : 'Record deleted successfully!',
+                        'success'
+                    );
+                },
+                onError: (error: any) => {
+                    showToast(
+                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete',
+                        'error'
+                    );
+                }
+            }
+        );
     };
 
     // Navigate into array field
@@ -419,7 +550,10 @@ export default function CollectionDetailPage() {
                                 <table className="w-full min-w-max text-xs">
                                     <thead>
                                         <tr className="bg-gray-50 border-b border-gray-200">
-                                            {columns.map((column) => (
+                                            <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[140px] whitespace-nowrap">
+                                                id
+                                            </th>
+                                            {columns.filter(col => col !== 'id').map((column) => (
                                                 <th key={column} className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">
                                                     {column}
                                                 </th>
@@ -431,13 +565,38 @@ export default function CollectionDetailPage() {
                                         {filteredRecords.map((record, index) => {
                                             const actualIndex = currentData.indexOf(record);
                                             const flatRecord = flattenObject(record, '', actualIndex);
+                                            const recordId = record.id || flatRecord.id || '';
                                             return (
                                                 <tr
                                                     key={index}
                                                     className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${index === filteredRecords.length - 1 ? 'border-b-0' : ''
                                                         }`}
                                                 >
-                                                    {columns.map((column) => {
+                                                    {/* ID Column */}
+                                                    <td className="px-4 py-2.5 min-w-[140px]">
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="text-xs text-gray-600 font-mono">
+                                                                {recordId ? recordId.substring(0, 10) + '...' : '-'}
+                                                            </span>
+                                                            {recordId && (
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleCopyId(recordId);
+                                                                    }}
+                                                                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                                                                    title="Copy ID"
+                                                                >
+                                                                    {copiedId === recordId ? (
+                                                                        <FiCheck className="text-green-500" />
+                                                                    ) : (
+                                                                        <FiCopy />
+                                                                    )}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    {columns.filter(col => col !== 'id').map((column) => {
                                                         const cellValue = flatRecord[column];
                                                         const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
 
@@ -514,12 +673,24 @@ export default function CollectionDetailPage() {
                         mode={modalMode}
                     />
 
+                    {/* Confirm Delete Modal */}
+                    <ConfirmModal
+                        isOpen={confirmModal.isOpen}
+                        onClose={() => setConfirmModal({ isOpen: false, recordIndex: null, isNestedDelete: false })}
+                        onConfirm={confirmDelete}
+                        title="Delete Record"
+                        message={`Are you sure you want to delete this ${navigationPath.length > 0 ? 'item' : 'record'}? This action cannot be undone.`}
+                        confirmText="Delete"
+                        cancelText="Cancel"
+                        type="danger"
+                    />
+
                     {/* Toast Notification */}
                     {toast && (
                         <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
                             <div className={`px-4 py-3 rounded shadow-lg flex items-center gap-3 ${toast.type === 'success'
-                                    ? 'bg-green-500 text-white'
-                                    : 'bg-red-500 text-white'
+                                ? 'bg-green-500 text-white'
+                                : 'bg-red-500 text-white'
                                 }`}>
                                 {toast.type === 'success' ? (
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

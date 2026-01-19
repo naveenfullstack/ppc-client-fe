@@ -149,7 +149,7 @@ export default function Dashboard() {
         </div>
 
         {/* Staff Members List */}
-        <div className="mb-6">
+        {/* <div className="mb-6">
           <div className="bg-white border border-gray-200 rounded-lg p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-gray-900">Staff Members</h3>
@@ -167,7 +167,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {/* User 1 */}
+
                   <tr className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-3">
@@ -192,7 +192,6 @@ export default function Dashboard() {
                     </td>
                   </tr>
 
-                  {/* User 2 */}
                   <tr className="hover:bg-gray-50">
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-3">
@@ -228,7 +227,7 @@ export default function Dashboard() {
               <span className="text-xs text-gray-500">1 / 2 slots used</span>
             </div>
           </div>
-        </div>
+        </div> */}
       </div>
     </DashboardLayout>
   );

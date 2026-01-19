@@ -18,12 +18,15 @@ interface ApiKey {
     rateLimit: number;
     lastUsed: string;
     createdAt: string;
+    expiresAt?: string;
 }
 
 export default function ApiPage() {
     const router = useRouter();
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [newKeyName, setNewKeyName] = useState("");
+    const [expirationType, setExpirationType] = useState<"forever" | "custom">("forever");
+    const [expirationDate, setExpirationDate] = useState("");
     const [visibleKeys, setVisibleKeys] = useState<{ [key: string]: { api: boolean; secret: boolean } }>({});
 
     const [apiKeys, setApiKeys] = useState<ApiKey[]>([
@@ -38,6 +41,7 @@ export default function ApiPage() {
             rateLimit: 4000,
             lastUsed: "2 hours ago",
             createdAt: "Jan 15, 2024",
+            expiresAt: "Never",
         },
         {
             id: "2",
@@ -50,6 +54,7 @@ export default function ApiPage() {
             rateLimit: 1000,
             lastUsed: "5 hours ago",
             createdAt: "Jan 10, 2024",
+            expiresAt: "Feb 10, 2024",
         },
         {
             id: "3",
@@ -62,6 +67,7 @@ export default function ApiPage() {
             rateLimit: 2000,
             lastUsed: "1 day ago",
             createdAt: "Dec 20, 2023",
+            expiresAt: "Never",
         },
     ]);
 
@@ -92,6 +98,12 @@ export default function ApiPage() {
 
     const handleCreateKey = () => {
         if (newKeyName.trim()) {
+            const expiresAt = expirationType === "forever" 
+                ? "Never" 
+                : expirationDate 
+                    ? new Date(expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                    : "Never";
+
             const newKey: ApiKey = {
                 id: Date.now().toString(),
                 name: newKeyName,
@@ -103,9 +115,12 @@ export default function ApiPage() {
                 rateLimit: 1000,
                 lastUsed: "Never",
                 createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                expiresAt,
             };
             setApiKeys(prev => [...prev, newKey]);
             setNewKeyName("");
+            setExpirationType("forever");
+            setExpirationDate("");
             setIsCreateModalOpen(false);
         }
     };
@@ -261,6 +276,14 @@ export default function ApiPage() {
                                         </svg>
                                         <span>Created: {apiKey.createdAt}</span>
                                     </div>
+                                    {apiKey.expiresAt && (
+                                        <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span>Expires: {apiKey.expiresAt}</span>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -285,11 +308,51 @@ export default function ApiPage() {
                                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
                                 />
                             </div>
+                            <div className="mb-4">
+                                <label className="block text-xs font-medium text-gray-700 mb-2">
+                                    Expiration <span className="text-red-500">*</span>
+                                </label>
+                                <div className="space-y-3">
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            name="expiration"
+                                            value="forever"
+                                            checked={expirationType === "forever"}
+                                            onChange={(e) => setExpirationType("forever")}
+                                            className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500 cursor-pointer"
+                                        />
+                                        <span className="text-sm text-gray-900">Never expires</span>
+                                    </label>
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="radio"
+                                            name="expiration"
+                                            value="custom"
+                                            checked={expirationType === "custom"}
+                                            onChange={(e) => setExpirationType("custom")}
+                                            className="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500 cursor-pointer"
+                                        />
+                                        <span className="text-sm text-gray-900">Custom expiration date</span>
+                                    </label>
+                                    {expirationType === "custom" && (
+                                        <input
+                                            type="date"
+                                            value={expirationDate}
+                                            onChange={(e) => setExpirationDate(e.target.value)}
+                                            min={new Date().toISOString().split('T')[0]}
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900"
+                                        />
+                                    )}
+                                </div>
+                            </div>
                             <div className="flex items-center justify-end gap-3">
                                 <button
                                     onClick={() => {
                                         setIsCreateModalOpen(false);
                                         setNewKeyName("");
+                                        setExpirationType("forever");
+                                        setExpirationDate("");
                                     }}
                                     className="px-3 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
                                 >
@@ -297,7 +360,7 @@ export default function ApiPage() {
                                 </button>
                                 <button
                                     onClick={handleCreateKey}
-                                    disabled={!newKeyName.trim()}
+                                    disabled={!newKeyName.trim() || (expirationType === "custom" && !expirationDate)}
                                     className="px-3 py-1.5 bg-primary hover:bg-primary/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md transition-colors"
                                 >
                                     Create API Key

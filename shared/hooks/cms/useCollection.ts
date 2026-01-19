@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/api';
 import Cookies from 'js-cookie';
 
@@ -16,7 +16,7 @@ interface CollectionResponse {
     };
 }
 
-export const useCollection = (collectionId: string) => {
+export const useCollection = (collectionId: string, options?: Partial<UseQueryOptions<CollectionResponse>>) => {
     return useQuery<CollectionResponse>({
         queryKey: ['collection', collectionId],
         queryFn: async () => {
@@ -40,7 +40,8 @@ export const useCollection = (collectionId: string) => {
             const response = await apiClient.get(API_ENDPOINTS.GET_COLLECTION_BY_ID(collectionId, workspaceId));
             return response.data;
         },
-        enabled: typeof window !== 'undefined' && !!collectionId,
+        enabled: typeof window !== 'undefined' && !!collectionId && (options?.enabled !== false),
         staleTime: 1000 * 60 * 5, // 5 minutes
+        ...options,
     });
 };

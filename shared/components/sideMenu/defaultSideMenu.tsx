@@ -195,7 +195,7 @@ export default function DefaultSideMenu() {
                         href="/dashboard/password-manager"
                     />
 
-                    <MenuItem
+                    {/* <MenuItem
                         icon={<AiTwotoneShop className={IconSize} />}
                         label="Meta Console"
                         subItems={[
@@ -206,7 +206,7 @@ export default function DefaultSideMenu() {
                             { id: "5", label: "Meta Adds", href: "/reporting/analytics" },
                             { id: "6", label: "Boosts", href: "/reporting/analytics" },
                         ]}
-                    />
+                    /> */}
                 </div>
 
                 <p className="uppercase text-xs text-gray-400">Apps</p>
