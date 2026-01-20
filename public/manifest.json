@@ -1,7 +1,7 @@
 {
-  "name": "Pepcut - All-in-One Business Management Platform",
+  "name": "Pepcut",
   "short_name": "Pepcut",
-  "description": "All-in-one business management platform combining ERP, CRM, e-commerce, and website builder. The ultimate Odoo, Shopify, WordPress alternative.",
+  "description": "Business Platform",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
@@ -12,30 +12,6 @@
       "src": "/favicon.ico",
       "sizes": "48x48",
       "type": "image/x-icon"
-    }
-  ],
-  "categories": ["business", "productivity", "finance"],
-  "screenshots": [
-    {
-      "src": "/images/screenshots/dashboard.jpg",
-      "sizes": "1280x720",
-      "type": "image/jpeg",
-      "form_factor": "wide",
-      "label": "Dashboard Overview"
-    },
-    {
-      "src": "/images/screenshots/erp.jpg",
-      "sizes": "1280x720",
-      "type": "image/jpeg",
-      "form_factor": "wide",
-      "label": "ERP Management"
-    },
-    {
-      "src": "/images/screenshots/ecommerce.jpg",
-      "sizes": "1280x720",
-      "type": "image/jpeg",
-      "form_factor": "wide",
-      "label": "E-commerce Store"
     }
   ]
 }

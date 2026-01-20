@@ -4,135 +4,177 @@
 export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-
-interface ApiKey {
-    id: string;
-    name: string;
-    apiKey: string;
-    secretKey: string;
-    enabled: boolean;
-    requests: number;
-    successRate: number;
-    rateLimit: number;
-    lastUsed: string;
-    createdAt: string;
-    expiresAt?: string;
-}
+import Cookies from "js-cookie";
+import { useApiKeys, useCreateApiKey, useUpdateApiKey, useDeleteApiKey } from "@/shared/hooks/useApiKeys";
 
 export default function ApiPage() {
     const router = useRouter();
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
+    const [createdApiKeyData, setCreatedApiKeyData] = useState<any>(null);
+    const [isCopied, setIsCopied] = useState(false);
+    const [editingKey, setEditingKey] = useState<any>(null);
     const [newKeyName, setNewKeyName] = useState("");
     const [expirationType, setExpirationType] = useState<"forever" | "custom">("forever");
     const [expirationDate, setExpirationDate] = useState("");
-    const [visibleKeys, setVisibleKeys] = useState<{ [key: string]: { api: boolean; secret: boolean } }>({});
+    const [workspaceId, setWorkspaceId] = useState<string>("");
 
-    const [apiKeys, setApiKeys] = useState<ApiKey[]>([
-        {
-            id: "1",
-            name: "Production API",
-            apiKey: "pk_live_51Hx8KJ2eZvKYlo2C9XxXxXxXxXxXxXxXxXxXxXxXxXx",
-            secretKey: "sk_live_51Hx8KJ2eZvKYlo2C9YyYyYyYyYyYyYyYyYyYyYyYyYy",
-            enabled: true,
-            requests: 3456,
-            successRate: 98.5,
-            rateLimit: 4000,
-            lastUsed: "2 hours ago",
-            createdAt: "Jan 15, 2024",
-            expiresAt: "Never",
-        },
-        {
-            id: "2",
-            name: "Development API",
-            apiKey: "pk_test_51Hx8KJ2eZvKYlo2C9ZzZzZzZzZzZzZzZzZzZzZzZzZz",
-            secretKey: "sk_test_51Hx8KJ2eZvKYlo2C9AaAaAaAaAaAaAaAaAaAaAaAaAa",
-            enabled: true,
-            requests: 1289,
-            successRate: 95.2,
-            rateLimit: 1000,
-            lastUsed: "5 hours ago",
-            createdAt: "Jan 10, 2024",
-            expiresAt: "Feb 10, 2024",
-        },
-        {
-            id: "3",
-            name: "Mobile App API",
-            apiKey: "pk_live_51Hx8KJ2eZvKYlo2C9BbBbBbBbBbBbBbBbBbBbBbBbBb",
-            secretKey: "sk_live_51Hx8KJ2eZvKYlo2C9CcCcCcCcCcCcCcCcCcCcCcCcCc",
-            enabled: false,
-            requests: 823,
-            successRate: 97.8,
-            rateLimit: 2000,
-            lastUsed: "1 day ago",
-            createdAt: "Dec 20, 2023",
-            expiresAt: "Never",
-        },
-    ]);
+    // Load workspace ID from cookie
+    useEffect(() => {
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved) {
+            try {
+                const workspace = JSON.parse(saved);
+                setWorkspaceId(workspace.workspaceId);
+            } catch (error) {
+                console.error('Error parsing workspace from cookie:', error);
+            }
+        }
+    }, []);
 
-    const toggleKeyEnabled = (id: string) => {
-        setApiKeys(prev => prev.map(key =>
-            key.id === id ? { ...key, enabled: !key.enabled } : key
-        ));
+    // Fetch API keys using the hook
+    const { data: apiKeysData, isLoading, error, refetch } = useApiKeys(workspaceId);
+    const createApiKeyMutation = useCreateApiKey();
+    const updateApiKeyMutation = useUpdateApiKey();
+    const deleteApiKeyMutation = useDeleteApiKey();
+
+    const toggleKeyEnabled = async (keyId: string, currentActive: boolean) => {
+        try {
+            await updateApiKeyMutation.mutateAsync({
+                keyId,
+                data: { active: !currentActive },
+                workspaceId
+            });
+        } catch (error) {
+            console.error('Error toggling API key:', error);
+        }
     };
 
-    const toggleKeyVisibility = (id: string, type: 'api' | 'secret') => {
-        setVisibleKeys(prev => ({
-            ...prev,
-            [id]: {
-                ...prev[id],
-                [type]: !prev[id]?.[type]
-            }
-        }));
+    const maskKey = () => {
+        return '•'.repeat(40);
     };
 
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
-        // You could add a toast notification here
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000);
     };
 
-    const maskKey = (key: string) => {
-        return '•'.repeat(40);
+    const formatDate = (dateString: string) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
-    const handleCreateKey = () => {
-        if (newKeyName.trim()) {
-            const expiresAt = expirationType === "forever" 
-                ? "Never" 
-                : expirationDate 
-                    ? new Date(expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                    : "Never";
+    const handleCreateKey = async () => {
+        if (newKeyName.trim() && workspaceId) {
+            try {
+                const requestData: any = {
+                    name: newKeyName,
+                    workspaceId,
+                    expire: expirationType === "custom",
+                };
 
-            const newKey: ApiKey = {
-                id: Date.now().toString(),
-                name: newKeyName,
-                apiKey: `pk_live_${Math.random().toString(36).substring(2, 42)}`,
-                secretKey: `sk_live_${Math.random().toString(36).substring(2, 42)}`,
-                enabled: true,
-                requests: 0,
-                successRate: 0,
-                rateLimit: 1000,
-                lastUsed: "Never",
-                createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-                expiresAt,
-            };
-            setApiKeys(prev => [...prev, newKey]);
-            setNewKeyName("");
-            setExpirationType("forever");
-            setExpirationDate("");
-            setIsCreateModalOpen(false);
+                // Only add expireDate if custom expiration is selected
+                if (expirationType === "custom" && expirationDate) {
+                    requestData.expireDate = new Date(expirationDate).toISOString();
+                }
+
+                const response = await createApiKeyMutation.mutateAsync(requestData);
+
+                // Store the response data to show in success modal
+                setCreatedApiKeyData(response);
+
+                // Close create modal and open success modal
+                setIsCreateModalOpen(false);
+                setIsSuccessModalOpen(true);
+
+                // Reset form
+                setNewKeyName("");
+                setExpirationType("forever");
+                setExpirationDate("");
+            } catch (error) {
+                console.error('Error creating API key:', error);
+            }
         }
     };
 
-    const handleDeleteKey = (id: string) => {
-        if (confirm("Are you sure you want to delete this API key? This action cannot be undone.")) {
-            setApiKeys(prev => prev.filter(key => key.id !== id));
+    const handleDeleteKey = (keyId: string) => {
+        setDeletingKeyId(keyId);
+        setIsDeleteModalOpen(true);
+    };
+
+    const confirmDeleteKey = async () => {
+        if (deletingKeyId) {
+            try {
+                await deleteApiKeyMutation.mutateAsync({ keyId: deletingKeyId, workspaceId });
+                setIsDeleteModalOpen(false);
+                setDeletingKeyId(null);
+            } catch (error) {
+                console.error('Error deleting API key:', error);
+            }
         }
     };
 
-    const totalRequests = apiKeys.reduce((sum, key) => sum + key.requests, 0);
-    const activeKeys = apiKeys.filter(key => key.enabled).length;
+    const handleEditKey = (apiKey: any) => {
+        setEditingKey(apiKey);
+        setNewKeyName(apiKey.name);
+        setIsEditModalOpen(true);
+    };
+
+    const handleUpdateKey = async () => {
+        if (newKeyName.trim() && workspaceId && editingKey) {
+            try {
+                await updateApiKeyMutation.mutateAsync({
+                    keyId: editingKey.keyId,
+                    data: {
+                        name: newKeyName,
+                    },
+                    workspaceId
+                });
+
+                setNewKeyName("");
+                setEditingKey(null);
+                setIsEditModalOpen(false);
+            } catch (error) {
+                console.error('Error updating API key:', error);
+            }
+        }
+    };
+
+    // Get stats from API response
+    const totalApiKeys = apiKeysData?.["Total API Keys"] || 0;
+    const activeKeys = apiKeysData?.["Active Keys"] || 0;
+    const totalRequests = apiKeysData?.["Total Requests"] || 0;
+    const apiKeys = apiKeysData?.data || [];
+
+    if (isLoading) {
+        return (
+            <DashboardLayout>
+                <div className="p-6 max-w-4xl">
+                    <div className="flex items-center justify-center py-12">
+                        <div className="text-gray-600">Loading API keys...</div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
+
+    if (error) {
+        return (
+            <DashboardLayout>
+                <div className="p-6 max-w-4xl">
+                    <div className="flex items-center justify-center py-12">
+                        <div className="text-red-600">Error loading API keys. Please try again.</div>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
 
     return (
         <DashboardLayout>
@@ -155,7 +197,7 @@ export default function ApiPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
                         <p className="text-xs text-gray-600 mb-1">Total API Keys</p>
-                        <p className="text-xl font-semibold text-gray-900">{apiKeys.length}</p>
+                        <p className="text-xl font-semibold text-gray-900">{totalApiKeys}</p>
                     </div>
 
                     <div className="bg-white border border-gray-200 rounded-lg p-4">
@@ -171,123 +213,93 @@ export default function ApiPage() {
 
                 {/* API Keys List */}
                 <div className="space-y-3">
-                    {apiKeys.map((apiKey) => (
-                        <div key={apiKey.id} className="bg-white border border-gray-200 rounded-lg p-4">
-                            {/* Header */}
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex items-center gap-2">
-                                    <h3 className="text-sm font-semibold text-gray-900">{apiKey.name}</h3>
-                                    <label className="relative inline-flex items-center cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={apiKey.enabled}
-                                            onChange={() => toggleKeyEnabled(apiKey.id)}
-                                            className="sr-only peer"
-                                        />
-                                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                                    </label>
+                    {apiKeys.length === 0 ? (
+                        <div className="bg-white border border-gray-200 rounded-lg p-12 text-center">
+                            <h3 className="text-md font-semibold text-gray-900 mb-2">No Results Found</h3>
+                            <p className="text-sm text-gray-600 mb-6">Your search did not return any results.</p>
+                            <button
+                                onClick={() => setIsCreateModalOpen(true)}
+                                className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-md transition-colors"
+                            >
+                                Create API Key
+                            </button>
+                        </div>
+                    ) : (
+                        apiKeys.map((apiKey) => (
+                            <div key={apiKey.keyId} className="bg-white border border-gray-200 rounded-lg p-4">
+                                {/* Header */}
+                                <div className="flex items-center justify-between mb-3">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="text-sm font-semibold text-gray-900">{apiKey.name}</h3>
+                                        <label className="relative inline-flex items-center cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={apiKey.active}
+                                                onChange={() => toggleKeyEnabled(apiKey.keyId, apiKey.active)}
+                                                className="sr-only peer"
+                                                disabled={updateApiKeyMutation.isPending}
+                                            />
+                                            <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                                        </label>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => handleEditKey(apiKey)}
+                                            className="px-2.5 py-1 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md border border-gray-300 transition-colors"
+                                            disabled={updateApiKeyMutation.isPending}
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            onClick={() => handleDeleteKey(apiKey.keyId)}
+                                            className="px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md border border-red-200 transition-colors"
+                                            disabled={deleteApiKeyMutation.isPending}
+                                        >
+                                            Remove integration
+                                        </button>
+                                    </div>
                                 </div>
-                                <button
-                                    onClick={() => handleDeleteKey(apiKey.id)}
-                                    className="px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md border border-red-200 transition-colors"
-                                >
-                                    Remove integration
-                                </button>
-                            </div>
 
-                            {/* API Key */}
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="flex items-center justify-between mb-1.5">
-                                        <label className="text-xs font-medium text-gray-700">API Key</label>
-                                        <div className="flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => toggleKeyVisibility(apiKey.id, 'api')}
-                                                className="text-gray-400 hover:text-gray-600 p-1"
-                                                title={visibleKeys[apiKey.id]?.api ? "Hide" : "Show"}
-                                            >
-                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    {visibleKeys[apiKey.id]?.api ? (
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                                                    ) : (
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                                    )}
-                                                </svg>
-                                            </button>
-                                            <button
-                                                onClick={() => copyToClipboard(apiKey.apiKey)}
-                                                className="text-gray-400 hover:text-gray-600 p-1"
-                                                title="Copy"
-                                            >
-                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                </svg>
-                                            </button>
+                                {/* API Key - Always Masked */}
+                                <div className="space-y-3">
+                                    <div>
+                                        <label className="text-xs font-medium text-gray-700 mb-1.5 block">API Key</label>
+                                        <div className="bg-gray-50 border border-gray-300 rounded-md px-3 py-2">
+                                            <code className="text-xs text-gray-900 font-mono">
+                                                {maskKey()}
+                                            </code>
                                         </div>
                                     </div>
-                                    <div className="bg-gray-50 border border-gray-300 rounded-md px-3 py-2">
-                                        <code className="text-xs text-gray-900 font-mono">
-                                            {visibleKeys[apiKey.id]?.api ? apiKey.apiKey : maskKey(apiKey.apiKey)}
-                                        </code>
-                                    </div>
-                                </div>
 
-                                {/* Secret Key */}
-                                <div>
-                                    <div className="flex items-center justify-between mb-1.5">
-                                        <label className="text-xs font-medium text-gray-700">Secret Key</label>
-                                        <div className="flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => toggleKeyVisibility(apiKey.id, 'secret')}
-                                                className="text-gray-400 hover:text-gray-600 p-1"
-                                                title={visibleKeys[apiKey.id]?.secret ? "Hide" : "Show"}
-                                            >
-                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    {visibleKeys[apiKey.id]?.secret ? (
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                                                    ) : (
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                                    )}
-                                                </svg>
-                                            </button>
-                                            <button
-                                                onClick={() => copyToClipboard(apiKey.secretKey)}
-                                                className="text-gray-400 hover:text-gray-600 p-1"
-                                                title="Copy"
-                                            >
-                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div className="bg-gray-50 border border-gray-300 rounded-md px-3 py-2">
-                                        <code className="text-xs text-gray-900 font-mono">
-                                            {visibleKeys[apiKey.id]?.secret ? apiKey.secretKey : maskKey(apiKey.secretKey)}
-                                        </code>
-                                    </div>
-                                </div>
-
-                                {/* Metadata */}
-                                <div className="flex items-center gap-4 pt-1">
-                                    <div className="flex items-center gap-1.5 text-xs text-gray-600">
-                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                        </svg>
-                                        <span>Created: {apiKey.createdAt}</span>
-                                    </div>
-                                    {apiKey.expiresAt && (
+                                    {/* Metadata */}
+                                    <div className="flex items-center gap-4 pt-1">
                                         <div className="flex items-center gap-1.5 text-xs text-gray-600">
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                             </svg>
-                                            <span>Expires: {apiKey.expiresAt}</span>
+                                            <span>Created: {formatDate(apiKey.createdAt)}</span>
                                         </div>
-                                    )}
+                                        {apiKey.expire && apiKey.expireDate && (
+                                            <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span>Expires: {formatDate(apiKey.expireDate)}</span>
+                                            </div>
+                                        )}
+                                        {!apiKey.expire && (
+                                            <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span>Expires: Never</span>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    ))}
+                        ))
+                    )}
                 </div>
 
                 {/* Create Modal */}
@@ -355,15 +367,205 @@ export default function ApiPage() {
                                         setExpirationDate("");
                                     }}
                                     className="px-3 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+                                    disabled={createApiKeyMutation.isPending}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={handleCreateKey}
-                                    disabled={!newKeyName.trim() || (expirationType === "custom" && !expirationDate)}
+                                    disabled={!newKeyName.trim() || (expirationType === "custom" && !expirationDate) || createApiKeyMutation.isPending}
                                     className="px-3 py-1.5 bg-primary hover:bg-primary/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md transition-colors"
                                 >
-                                    Create API Key
+                                    {createApiKeyMutation.isPending ? 'Creating...' : 'Create API Key'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Edit Modal */}
+                {isEditModalOpen && editingKey && (
+                    <div className="fixed inset-0 bg-black/40 bg-opacity-50 flex items-center justify-center z-50">
+                        <div className="bg-white rounded-lg p-6 w-full max-w-md">
+                            <h2 className="text-lg font-semibold text-gray-900 mb-4">Edit API Key</h2>
+                            <div className="mb-4">
+                                <label htmlFor="editKeyName" className="block text-xs font-medium text-gray-700 mb-2">
+                                    API Key Name <span className="text-red-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    id="editKeyName"
+                                    value={newKeyName}
+                                    onChange={(e) => setNewKeyName(e.target.value)}
+                                    placeholder="e.g., Production API, Mobile App API"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-gray-900 placeholder:text-gray-400"
+                                />
+                            </div>
+                            <div className="flex items-center justify-end gap-3">
+                                <button
+                                    onClick={() => {
+                                        setIsEditModalOpen(false);
+                                        setNewKeyName("");
+                                        setEditingKey(null);
+                                    }}
+                                    className="px-3 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+                                    disabled={updateApiKeyMutation.isPending}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleUpdateKey}
+                                    disabled={!newKeyName.trim() || updateApiKeyMutation.isPending}
+                                    className="px-3 py-1.5 bg-primary hover:bg-primary/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded-md transition-colors"
+                                >
+                                    {updateApiKeyMutation.isPending ? 'Updating...' : 'Update API Key'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Success Modal - Show API Key Once */}
+                {isSuccessModalOpen && createdApiKeyData && (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                            <div className="flex items-start justify-between mb-4">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-900">API Key Created Successfully</h2>
+                                    <p className="text-sm text-red-600 mt-1">⚠️ Save this key now! It will only be shown once for security reasons.</p>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setIsSuccessModalOpen(false);
+                                        setCreatedApiKeyData(null);
+                                        setIsCopied(false);
+                                    }}
+                                    className="text-gray-400 hover:text-gray-600"
+                                >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div className="space-y-4">
+                                {/* API Key Display */}
+                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <label className="text-sm font-semibold text-gray-900">Your API Key</label>
+                                        <button
+                                            onClick={() => copyToClipboard(createdApiKeyData.data.apiKey)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white text-xs font-medium rounded-md transition-colors"
+                                        >
+                                            {isCopied ? (
+                                                <>
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                    Copied
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                    </svg>
+                                                    Copy API Key
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                    <div className="bg-white border border-blue-300 rounded-md p-3 break-all">
+                                        <code className="text-xs text-gray-900 font-mono">{createdApiKeyData.data.apiKey}</code>
+                                    </div>
+                                </div>
+
+                                {/* API Key Details */}
+                                <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                                    <h3 className="text-sm font-semibold text-gray-900">API Key Details</h3>
+
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <p className="text-xs text-gray-600">Key ID</p>
+                                            <p className="text-sm font-medium text-gray-900 font-mono">{createdApiKeyData.data.keyId}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-600">Name</p>
+                                            <p className="text-sm font-medium text-gray-900">{createdApiKeyData.data.name}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-600">Created At</p>
+                                            <p className="text-sm font-medium text-gray-900">{formatDate(createdApiKeyData.data.createdAt)}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-600">Expires</p>
+                                            <p className="text-sm font-medium text-gray-900">
+                                                {createdApiKeyData.data.expire && createdApiKeyData.data.expireDate
+                                                    ? formatDate(createdApiKeyData.data.expireDate)
+                                                    : "Never"}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Warning Message */}
+                                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                    <div className="flex items-start gap-3">
+                                        <svg className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                        </svg>
+                                        <div>
+                                            <p className="text-sm font-semibold text-yellow-900">Important Security Notice</p>
+                                            <p className="text-xs text-yellow-800 mt-1">
+                                                Make sure to copy and save this API key in a secure location.
+                                                You won't be able to see it again. If you lose it, you'll need to create a new one.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Close Button */}
+                                <div className="flex justify-end pt-2">
+                                    <button
+                                        onClick={() => {
+                                            setIsSuccessModalOpen(false);
+                                            setCreatedApiKeyData(null);
+                                            setIsCopied(false);
+                                        }}
+                                        className="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-medium rounded-md transition-colors"
+                                    >
+                                        I've Saved My API Key
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Delete Confirmation Modal */}
+                {isDeleteModalOpen && (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div className="bg-white rounded-lg p-5 w-full max-w-sm">
+                            <h3 className="text-sm font-semibold text-gray-900 mb-2">Delete API Key?</h3>
+                            <p className="text-xs text-gray-600 mb-4">
+                                This action cannot be undone.
+                            </p>
+                            <div className="flex items-center justify-end gap-2">
+                                <button
+                                    onClick={() => {
+                                        setIsDeleteModalOpen(false);
+                                        setDeletingKeyId(null);
+                                    }}
+                                    className="px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 rounded-md transition-colors"
+                                    disabled={deleteApiKeyMutation.isPending}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={confirmDeleteKey}
+                                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-md transition-colors"
+                                    disabled={deleteApiKeyMutation.isPending}
+                                >
+                                    {deleteApiKeyMutation.isPending ? 'Deleting...' : 'Delete'}
                                 </button>
                             </div>
                         </div>

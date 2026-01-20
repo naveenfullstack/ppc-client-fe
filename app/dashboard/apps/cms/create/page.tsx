@@ -424,9 +424,11 @@ function CreateCollectionContent() {
             if (field.id === fieldId) {
                 const updatedField = { ...field, ...updates };
 
-                // Handle validationId removal
-                if (updates.validationId === undefined && 'validationId' in updates) {
-                    delete updatedField.validationId;
+                // Handle validationId removal - keep it as null instead of deleting
+                // This way the backend knows to remove it
+                if ('validationId' in updates && (updates.validationId === null || updates.validationId === undefined)) {
+                    // Set to null explicitly to signal removal to backend
+                    updatedField.validationId = null as any;
                 }
 
                 // Initialize children array for object/array types
@@ -613,14 +615,15 @@ function CreateCollectionContent() {
                                 <label className="flex items-center gap-1 text-xs text-gray-600">
                                     <input
                                         type="checkbox"
-                                        checked={field.validationId !== undefined}
+                                        checked={field.validationId !== undefined && field.validationId !== null}
                                         onChange={(e) => {
                                             if (e.target.checked) {
                                                 // Just set an empty string, user will select collection
                                                 updateField(field.id, { validationId: '' });
                                             } else {
-                                                // Remove validationId
-                                                updateField(field.id, { validationId: undefined });
+                                                // Remove validationId by setting to null (will be deleted in updateFieldInList)
+                                                const updates: any = { validationId: null };
+                                                updateField(field.id, updates);
                                             }
                                         }}
                                         className="w-3 h-3 cursor-pointer"
@@ -660,7 +663,7 @@ function CreateCollectionContent() {
                         </div>
 
                         {/* Validation Collection Selector */}
-                        {field.validationId !== undefined && !hasChildren && (
+                        {field.validationId !== undefined && field.validationId !== null && !hasChildren && (
                             <div className="mt-2 ml-8 p-2 bg-gray-50 border border-gray-200 rounded">
                                 <label className="block text-xs font-medium text-gray-700 mb-1">
                                     Select Collection for Validation
@@ -876,8 +879,10 @@ function CreateCollectionContent() {
                 required: field.required
             };
 
-            // Add validationId if present and not empty
-            if (field.validationId && field.validationId.trim() !== '') {
+            // Handle validationId - send null explicitly if it was removed
+            if (field.validationId === null) {
+                fieldSchema.validationId = null;
+            } else if (field.validationId && field.validationId.trim() !== '') {
                 fieldSchema.validationId = field.validationId;
             }
 

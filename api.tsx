@@ -3,12 +3,13 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'dev';
-const ACTIVE_ENV: Environment = 'dev'; // Change this to 'local' or 'dev' as needed
+const ACTIVE_ENV: Environment = 'production'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
   production: {
-    MAIN: process.env.NEXT_PUBLIC_AUTH_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+    MAIN: 'https://api.pepcut.com',
+    ADMIN: 'https://api.admin.pepcut.com'
   },
   local: {
     MAIN: 'http://localhost:3001',
@@ -110,6 +111,11 @@ export const API_ENDPOINTS = {
   GET_COLLECTION_BY_ID: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
   UPDATE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
   DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+
+  // API
+  API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
+  CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api-keys/create`,
+  UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/${keyId}`,
 
 };
 
