@@ -277,19 +277,38 @@ export default function PasswordManagerPage() {
                 </div>
 
                 {/* Passwords Table */}
-                {filteredPasswords.length === 0 ? (
-                    <div className="bg-white border border-gray-200 rounded p-12 text-center">
-                        <p className="text-xs text-gray-500">No passwords found</p>
-                        <button
-                            onClick={() => setShowAddModal(true)}
-                            className="mt-3 px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
-                        >
-                            Add Password
-                        </button>
-                    </div>
-                ) : (
-                    <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                        <div className="overflow-x-auto">
+                <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                    <div className="overflow-x-auto">
+                        {filteredPasswords.length === 0 ? (
+                            <table className="w-full text-xs">
+                                <thead>
+                                    <tr className="bg-gray-50 border-b border-gray-200">
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Name</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Username</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">URL</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Password</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Backup Codes</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Google Auth</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Email</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Notes</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colSpan={9} className="px-4 py-12 text-center">
+                                            <p className="text-xs text-gray-500">No passwords found</p>
+                                            <button
+                                                onClick={() => setShowAddModal(true)}
+                                                className="mt-3 px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors"
+                                            >
+                                                Add Password
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        ) : (
                             <table className="w-full text-xs">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
@@ -445,9 +464,9 @@ export default function PasswordManagerPage() {
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
+                        )}
                     </div>
-                )}
+                </div>
 
                 {/* Add Password Modal */}
                 {showAddModal && (

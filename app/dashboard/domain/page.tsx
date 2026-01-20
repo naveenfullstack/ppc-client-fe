@@ -151,7 +151,7 @@ export default function Domain() {
                             </button>
                             <button
                                 onClick={() => setShowAddModal(true)}
-                                className="px-3 py-1.5 text-xs font-medium text-white bg-black border border-gray-900 rounded"
+                                className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity"
                             >
                                 Add Domain
                             </button>
@@ -362,7 +362,7 @@ export default function Domain() {
                             <div className="flex items-center justify-center gap-2">
                                 <button
                                     onClick={() => setShowAddModal(true)}
-                                    className="px-3 py-1.5 text-xs font-medium text-white bg-black border border-gray-900 rounded"
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity"
                                 >
                                     Add Domain
                                 </button>
@@ -423,7 +423,7 @@ export default function Domain() {
                                 <button
                                     onClick={handleAddDomain}
                                     disabled={isAddingDomain}
-                                    className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
                                 >
                                     {isAddingDomain && (
                                         <div className="inline-block animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>

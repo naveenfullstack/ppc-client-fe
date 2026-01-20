@@ -506,24 +506,37 @@ function MediaContent() {
                     {/* List View */}
                     {viewMode === "list" && (
                         <div className="overflow-x-auto">
-                            {currentFolder !== null && filteredFiles.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center py-16 px-4">
-                                    <svg className="w-16 h-16 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                                    </svg>
-                                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Empty Folder</h3>
-                                    <p className="text-sm text-gray-500 mb-6">This folder doesn't contain any files yet.</p>
-                                    <button
-                                        onClick={handleUploadClick}
-                                        disabled={uploading}
-                                        className="px-4 py-2 bg-primary text-white text-sm font-medium rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                        </svg>
-                                        Upload File
-                                    </button>
-                                </div>
+                            {filteredFiles.length === 0 ? (
+                                <table className="w-full min-w-[600px]">
+                                    <thead className="bg-gray-50 border-y border-gray-200">
+                                        <tr>
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-600">Name</th>
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-600">Type</th>
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-600">Size</th>
+                                            <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-600">Created</th>
+                                            <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-600">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colSpan={5} className="px-4 py-12 text-center">
+                                                <div className="flex flex-col items-center justify-center">
+                                                    <svg className="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                                                    </svg>
+                                                    <p className="text-xs text-gray-500 mb-3">{currentFolder !== null ? 'This folder is empty' : 'No files found'}</p>
+                                                    <button
+                                                        onClick={handleUploadClick}
+                                                        disabled={uploading}
+                                                        className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    >
+                                                        Upload File
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             ) : (
                                 <table className="w-full min-w-[600px]">
                                     <thead className="bg-gray-50 border-y border-gray-200">
@@ -673,21 +686,17 @@ function MediaContent() {
                     {/* Grid View */}
                     {viewMode === "grid" && (
                         <div className="p-3 sm:p-4">
-                            {currentFolder !== null && filteredFiles.length === 0 ? (
+                            {filteredFiles.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-16 px-4">
-                                    <svg className="w-16 h-16 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg className="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                                     </svg>
-                                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Empty Folder</h3>
-                                    <p className="text-sm text-gray-500 mb-6">This folder doesn't contain any files yet.</p>
+                                    <p className="text-xs text-gray-500 mb-3">{currentFolder !== null ? 'This folder is empty' : 'No files found'}</p>
                                     <button
                                         onClick={handleUploadClick}
                                         disabled={uploading}
-                                        className="px-4 py-2 bg-primary text-white text-sm font-medium rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                        className="px-3 py-1.5 text-xs font-medium text-gray-900 bg-white border border-gray-900 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                                        </svg>
                                         Upload File
                                     </button>
                                 </div>
