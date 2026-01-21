@@ -243,8 +243,10 @@ function MediaContent() {
                 if (result.success) {
                     setIsDeleteModalOpen(false);
                     setDeleteTarget(null);
-                    // Refresh the page to show updated list
-                    setTimeout(() => window.location.reload(), 300);
+                    // Refetch assets to show updated list
+                    setTimeout(() => {
+                        refetchAssets();
+                    }, 500);
                 } else {
                     setIsDeleteModalOpen(false);
                     setDeleteTarget(null);
@@ -314,11 +316,13 @@ function MediaContent() {
                     setUploading(false);
                     setUploadProgress(0);
                 },
-                onSuccess: (assetId, s3Url) => {
+                onSuccess: (_assetId, _s3Url) => {
                     console.log('Upload successful! Refreshing asset list...');
 
-                    // Refetch assets to get the newly uploaded file
-                    refetchAssets();
+                    // Wait a bit for S3 event handler to process, then refetch
+                    setTimeout(() => {
+                        refetchAssets();
+                    }, 1500);
 
                     setTimeout(() => {
                         setUploading(false);
