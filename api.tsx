@@ -75,11 +75,13 @@ export const API_ENDPOINTS = {
   DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
   DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}/${recordId}`,
 
+  // Website SEO & Domains
   APP_DOMAIN: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains`,
   APP_DOMAIN_BY_ID: (websiteId: string, workspaceId: string, domainId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains/${domainId}`,
   SEO: `${API_BASE_URLS.MAIN}/main/workplaces/seo`,
   ADD_SEO: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}`,
   REMOVE_SEO: (websiteId: string, workspaceId: string, seoId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}/${seoId}`,
+  ADD_WEBSITE: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/websites`,
 
   // Billing
   SET_DEFAULT_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-default`,

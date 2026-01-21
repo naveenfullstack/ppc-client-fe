@@ -6,6 +6,8 @@ export const dynamic = 'force-dynamic';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { apiClient, API_ENDPOINTS } from "@/api";
+import Cookies from "js-cookie";
 
 export default function CreateWebsitePage() {
     const router = useRouter();
@@ -15,6 +17,8 @@ export default function CreateWebsitePage() {
     const [tags, setTags] = useState<string[]>([]);
     const [tagInput, setTagInput] = useState("");
     const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const generateSlug = (name: string) => {
         return name
@@ -57,11 +61,63 @@ export default function CreateWebsitePage() {
         }
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        // Handle website creation
-        console.log({ websiteName, slug, description, tags });
-        router.push('/dashboard/build-hub/web-builder');
+        setIsLoading(true);
+        setError(null);
+
+        try {
+            // Get workspaceId from cookie
+            let workspaceId = "";
+            const saved = Cookies.get('pepcut_selected_workspace');
+            if (saved) {
+                try {
+                    const workspaceData = JSON.parse(saved);
+                    workspaceId = workspaceData.workspaceId;
+                } catch (e) {
+                    console.error('Failed to parse saved workspace:', e);
+                    setError('Failed to get workspace information');
+                    setIsLoading(false);
+                    return;
+                }
+            }
+
+            if (!workspaceId) {
+                setError('No workspace selected');
+                setIsLoading(false);
+                return;
+            }
+
+            // Prepare request body
+            const requestBody: {
+                name: string;
+                slug: string;
+                description?: string;
+                tags?: string[];
+            } = {
+                name: websiteName,
+                slug: slug,
+            };
+
+            // Add optional fields only if they have values
+            if (description.trim()) {
+                requestBody.description = description;
+            }
+            if (tags.length > 0) {
+                requestBody.tags = tags;
+            }
+
+            // Call API
+            await apiClient.post(API_ENDPOINTS.ADD_WEBSITE(workspaceId), requestBody);
+
+            // Success - redirect to websites page with timestamp to force refresh
+            router.push(`/dashboard/build-hub/web-builder?refresh=${Date.now()}`);
+        } catch (error: any) {
+            console.error('Failed to create website:', error);
+            setError(error?.response?.data?.message || 'Failed to create website. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -83,6 +139,13 @@ export default function CreateWebsitePage() {
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* Error Message */}
+                    {error && (
+                        <div className="bg-red-50 border border-red-200 rounded p-3">
+                            <p className="text-xs text-red-600">{error}</p>
+                        </div>
+                    )}
+
                     {/* Basic Information */}
                     <div className="bg-white rounded border border-gray-200 p-6">
                         <h2 className="text-base font-semibold text-gray-900 mb-4">Basic Information</h2>
@@ -150,7 +213,7 @@ export default function CreateWebsitePage() {
                                     <button
                                         type="button"
                                         onClick={handleAddTag}
-                                        className="px-3 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-medium rounded transition-colors"
+                                        className="px-3 py-2 bg-primary hover:bg-primary/90 text-white text-xs font-medium rounded transition-colors"
                                     >
                                         Add
                                     </button>
@@ -192,10 +255,16 @@ export default function CreateWebsitePage() {
                         </button>
                         <button
                             type="submit"
-                            disabled={!websiteName || !slug}
-                            className="px-4 py-2 bg-gray-900 hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded transition-colors"
+                            disabled={!websiteName || !slug || isLoading}
+                            className="px-4 py-2 bg-primary hover:bg-primary/90 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-medium rounded transition-colors flex items-center gap-2"
                         >
-                            Create Website
+                            {isLoading && (
+                                <svg className="animate-spin h-3 w-3 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            )}
+                            {isLoading ? 'Creating...' : 'Create Website'}
                         </button>
                     </div>
                 </form>

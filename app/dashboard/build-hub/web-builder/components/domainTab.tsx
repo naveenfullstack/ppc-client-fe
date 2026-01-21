@@ -528,7 +528,7 @@ export default function DomainTab() {
                             <button
                                 onClick={isEditMode ? handleUpdateDomain : handleAddDomain}
                                 disabled={isAddingDomain || (!isEditMode && !newDomain.domainName)}
-                                className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
+                                className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2"
                             >
                                 {isAddingDomain && (
                                     <div className="inline-block animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>

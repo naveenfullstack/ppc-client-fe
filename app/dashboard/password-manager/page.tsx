@@ -46,6 +46,12 @@ export default function PasswordManagerPage() {
     });
     const [passwords, setPasswords] = useState<Password[]>([]);
     const [isFetchingPasswords, setIsFetchingPasswords] = useState(true);
+    const [fieldErrors, setFieldErrors] = useState<{
+        name?: string;
+        username?: string;
+        password?: string;
+        email?: string;
+    }>({});
 
     // Fetch passwords on component mount
     useEffect(() => {
@@ -126,6 +132,7 @@ export default function PasswordManagerPage() {
 
     const handleAddPassword = async () => {
         setIsLoading(true);
+        setFieldErrors({}); // Clear previous errors
         try {
             // Get workspaceId from cookie
             let workspaceId = "";
@@ -167,6 +174,7 @@ export default function PasswordManagerPage() {
             setEditingPasswordId(null);
             setShowModalPassword(false);
             setNewBackupCode("");
+            setFieldErrors({});
             setNewPassword({
                 name: "",
                 username: "",
@@ -177,8 +185,20 @@ export default function PasswordManagerPage() {
                 email: "",
                 notes: ""
             });
-        } catch (error) {
-            // Handle error (show toast, etc.)
+        } catch (error: any) {
+            // Handle validation errors
+            if (error?.response?.status === 400) {
+                const errorMessage = error?.response?.data?.message || error?.response?.data?.error;
+                if (errorMessage && errorMessage.includes('required')) {
+                    // Set errors for required fields
+                    const errors: any = {};
+                    if (!newPassword.name.trim()) errors.name = 'Name is required';
+                    if (!newPassword.username.trim()) errors.username = 'Username is required';
+                    if (!newPassword.password.trim()) errors.password = 'Password is required';
+                    if (!newPassword.email.trim()) errors.email = 'Email is required';
+                    setFieldErrors(errors);
+                }
+            }
             console.error(error);
         } finally {
             setIsLoading(false);
@@ -483,6 +503,7 @@ export default function PasswordManagerPage() {
                                         setIsEditMode(false);
                                         setIsViewMode(false);
                                         setEditingPasswordId(null);
+                                        setFieldErrors({});
                                         setNewPassword({
                                             name: "",
                                             username: "",
@@ -505,60 +526,102 @@ export default function PasswordManagerPage() {
                                 {/* Name */}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
-                                        Name
+                                        Name <span className="text-red-500">*</span>
                                     </label>
                                     {isViewMode ? (
                                         <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
                                             {newPassword.name || <span className="text-gray-400">—</span>}
                                         </div>
                                     ) : (
-                                        <input
-                                            type="text"
-                                            value={newPassword.name}
-                                            onChange={(e) => setNewPassword({ ...newPassword, name: e.target.value })}
-                                            placeholder="GitHub"
-                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                        />
+                                        <>
+                                            <input
+                                                type="text"
+                                                value={newPassword.name}
+                                                onChange={(e) => {
+                                                    setNewPassword({ ...newPassword, name: e.target.value });
+                                                    if (fieldErrors.name) {
+                                                        setFieldErrors({ ...fieldErrors, name: undefined });
+                                                    }
+                                                }}
+                                                placeholder="GitHub"
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
+                                                    fieldErrors.name
+                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                }`}
+                                            />
+                                            {fieldErrors.name && (
+                                                <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>
+                                            )}
+                                        </>
                                     )}
                                 </div>
 
                                 {/* Username */}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
-                                        Username
+                                        Username <span className="text-red-500">*</span>
                                     </label>
                                     {isViewMode ? (
                                         <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
                                             {newPassword.username || <span className="text-gray-400">—</span>}
                                         </div>
                                     ) : (
-                                        <input
-                                            type="text"
-                                            value={newPassword.username}
-                                            onChange={(e) => setNewPassword({ ...newPassword, username: e.target.value })}
-                                            placeholder="john.doe"
-                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                        />
+                                        <>
+                                            <input
+                                                type="text"
+                                                value={newPassword.username}
+                                                onChange={(e) => {
+                                                    setNewPassword({ ...newPassword, username: e.target.value });
+                                                    if (fieldErrors.username) {
+                                                        setFieldErrors({ ...fieldErrors, username: undefined });
+                                                    }
+                                                }}
+                                                placeholder="john.doe"
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
+                                                    fieldErrors.username
+                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                }`}
+                                            />
+                                            {fieldErrors.username && (
+                                                <p className="text-xs text-red-500 mt-1">{fieldErrors.username}</p>
+                                            )}
+                                        </>
                                     )}
                                 </div>
 
                                 {/* Email */}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
-                                        Email
+                                        Email <span className="text-red-500">*</span>
                                     </label>
                                     {isViewMode ? (
                                         <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50 text-gray-900">
                                             {newPassword.email || <span className="text-gray-400">—</span>}
                                         </div>
                                     ) : (
-                                        <input
-                                            type="email"
-                                            value={newPassword.email}
-                                            onChange={(e) => setNewPassword({ ...newPassword, email: e.target.value })}
-                                            placeholder="john@example.com"
-                                            className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                        />
+                                        <>
+                                            <input
+                                                type="email"
+                                                value={newPassword.email}
+                                                onChange={(e) => {
+                                                    setNewPassword({ ...newPassword, email: e.target.value });
+                                                    if (fieldErrors.email) {
+                                                        setFieldErrors({ ...fieldErrors, email: undefined });
+                                                    }
+                                                }}
+                                                placeholder="john@example.com"
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
+                                                    fieldErrors.email
+                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                }`}
+                                            />
+                                            {fieldErrors.email && (
+                                                <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>
+                                            )}
+                                        </>
                                     )}
                                 </div>
 
@@ -599,7 +662,7 @@ export default function PasswordManagerPage() {
                                 {/* Password */}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
-                                        Password
+                                        Password <span className="text-red-500">*</span>
                                     </label>
                                     <div className="relative">
                                         {isViewMode ? (
@@ -637,9 +700,18 @@ export default function PasswordManagerPage() {
                                                 <input
                                                     type={showModalPassword ? "text" : "password"}
                                                     value={newPassword.password}
-                                                    onChange={(e) => setNewPassword({ ...newPassword, password: e.target.value })}
+                                                    onChange={(e) => {
+                                                        setNewPassword({ ...newPassword, password: e.target.value });
+                                                        if (fieldErrors.password) {
+                                                            setFieldErrors({ ...fieldErrors, password: undefined });
+                                                        }
+                                                    }}
                                                     placeholder="••••••••"
-                                                    className="w-full text-xs px-3 py-2 pr-8 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                                    className={`w-full text-xs px-3 py-2 pr-8 border rounded focus:outline-none focus:ring-1 ${
+                                                        fieldErrors.password
+                                                            ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                            : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                    }`}
                                                 />
                                                 <button
                                                     type="button"
@@ -655,6 +727,9 @@ export default function PasswordManagerPage() {
                                             </>
                                         )}
                                     </div>
+                                    {!isViewMode && fieldErrors.password && (
+                                        <p className="text-xs text-red-500 mt-1">{fieldErrors.password}</p>
+                                    )}
                                 </div>
 
                                 {/* Backup Codes */}
@@ -786,6 +861,7 @@ export default function PasswordManagerPage() {
                                             setShowAddModal(false);
                                             setIsViewMode(false);
                                             setEditingPasswordId(null);
+                                            setFieldErrors({});
                                             setNewPassword({
                                                 name: "",
                                                 username: "",
@@ -808,6 +884,7 @@ export default function PasswordManagerPage() {
                                                 setShowAddModal(false);
                                                 setIsEditMode(false);
                                                 setEditingPasswordId(null);
+                                                setFieldErrors({});
                                                 setNewPassword({
                                                     name: "",
                                                     username: "",
