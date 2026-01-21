@@ -255,6 +255,23 @@ export default function AddRecordModal({
                          fieldDef?.type === 'email' ? 'email' :
                          fieldDef?.type === 'boolean' ? 'checkbox' : 'text';
 
+        // Handle boolean fields differently
+        if (fieldDef?.type === 'boolean') {
+            return (
+                <div key={key} className="space-y-1">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={currentLevelData[key] === true}
+                            onChange={(e) => handleLocalInputChange(key, e.target.checked)}
+                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        />
+                        <span className="text-xs font-medium text-gray-700">{displayName}</span>
+                    </label>
+                </div>
+            );
+        }
+
         return (
             <div key={key} className="space-y-1">
                 <label className="block text-xs font-medium text-gray-700">
@@ -263,7 +280,7 @@ export default function AddRecordModal({
                 <input
                     type={inputType}
                     value={currentLevelData[key] || ''}
-                    onChange={(e) => handleLocalInputChange(key, fieldDef?.type === 'boolean' ? e.target.checked : e.target.value)}
+                    onChange={(e) => handleLocalInputChange(key, inputType === 'number' ? parseFloat(e.target.value) || 0 : e.target.value)}
                     placeholder={`Enter ${displayName.toLowerCase()}`}
                     className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                 />

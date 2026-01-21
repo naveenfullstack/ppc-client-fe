@@ -615,7 +615,10 @@ export default function CollectionDetailPage() {
                                                                     </button>
                                                                 ) : (
                                                                     <span className="text-xs text-gray-600 whitespace-nowrap">
-                                                                        {cellValue || '-'}
+                                                                        {typeof cellValue === 'boolean' 
+                                                                            ? (cellValue ? 'true' : 'false')
+                                                                            : (cellValue ?? '-')
+                                                                        }
                                                                     </span>
                                                                 )}
                                                             </td>
