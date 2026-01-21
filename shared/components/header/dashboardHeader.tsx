@@ -76,12 +76,12 @@ export default function DefaultHeader() {
 
       <div className="flex items-center gap-6 text-gray-700 relative">
 
-        {hasWorkspaces && (
+        {/* {hasWorkspaces && (
           <div className="flex gap-6">
             <IoNotificationsOutline className="text-xl hover:cursor-pointer z-10 relative" />
             <IoSettingsOutline className="text-xl hover:cursor-pointer z-10 relative" />
           </div>
-        )}
+        )} */}
 
         <div
           ref={menuRef}
