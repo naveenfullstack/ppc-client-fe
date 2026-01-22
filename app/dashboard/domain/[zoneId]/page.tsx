@@ -33,11 +33,11 @@ export default function ManageDNS() {
     const [isDeletingRecord, setIsDeletingRecord] = useState(false);
     const [typeSearch, setTypeSearch] = useState("");
     const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-    
+
     // Pagination states
     const [currentPage, setCurrentPage] = useState(1);
     const [perPage, setPerPage] = useState(100);
-    
+
     const [newRecord, setNewRecord] = useState({
         type: "A",
         name: "",
@@ -350,7 +350,7 @@ export default function ManageDNS() {
                             </div>
                             <button
                                 onClick={() => setShowAddModal(true)}
-                                className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors"
+                                className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary transition-colors"
                             >
                                 <FiPlus className="text-sm" />
                                 Add Record
@@ -467,16 +467,15 @@ export default function ManageDNS() {
                                             } else {
                                                 pageNum = currentPage - 2 + i;
                                             }
-                                            
+
                                             return (
                                                 <button
                                                     key={pageNum}
                                                     onClick={() => setCurrentPage(pageNum)}
-                                                    className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
-                                                        currentPage === pageNum
-                                                            ? 'text-white bg-gray-900'
+                                                    className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${currentPage === pageNum
+                                                            ? 'text-white bg-primary'
                                                             : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {pageNum}
                                                 </button>
@@ -1461,7 +1460,7 @@ export default function ManageDNS() {
                                 <button
                                     onClick={handleAddRecord}
                                     disabled={isAddingRecord}
-                                    className="px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:bg-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                                 >
                                     {isAddingRecord && (
                                         <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-white"></div>
