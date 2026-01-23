@@ -10,17 +10,34 @@ import { useState, useEffect, useRef } from "react";
 import { logout, getUser } from "@/shared/utils/auth";
 import { User } from "@/api";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+import { IoMenu } from "react-icons/io5";
+import DefaultSideMenu from "../sideMenu/defaultSideMenu";
 
 export default function DefaultHeader() {
   const router = useRouter();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const sideMenuRef = useRef<HTMLDivElement>(null);
   const { data } = useWorkspaces();
 
   useEffect(() => {
     const userData = getUser();
     setUser(userData);
+  }, []);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 900);
+    };
+
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
   // Check if user has workspaces
@@ -51,28 +68,56 @@ export default function DefaultHeader() {
     router.push("/auth");
   };
 
+  const handleCloseSideMenu = () => {
+    setIsClosing(true);
+    setTimeout(() => {
+      setIsSideMenuOpen(false);
+      setIsClosing(false);
+    }, 300); // Match animation duration
+  };
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
+      if (sideMenuRef.current && !sideMenuRef.current.contains(event.target as Node)) {
+        handleCloseSideMenu();
+      }
     };
 
-    if (isMenuOpen) {
+    if (isMenuOpen || isSideMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isMenuOpen]);
+  }, [isMenuOpen, isSideMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center justify-end bg-white relative z-50">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[900px]:justify-between justify-end bg-white relative z-50">
 
-      {/* <div className="flex items-center gap-4">
-        <img src="/images/logo/fav-fav.png" alt="dashboard-logo" className="max-w-9" />
-      </div> */}
+      {isMobile && isSideMenuOpen && (
+        <>
+          {/* Backdrop */}
+          <div
+            className={`fixed inset-0 bg-black/30 z-40 ${isClosing ? 'animate-fadeOut' : 'animate-fadeIn'}`}
+            onClick={handleCloseSideMenu}
+          ></div>
+          {/* Side Menu */}
+          <div
+            ref={sideMenuRef}
+            className={`fixed top-0 left-0 w-[250px] h-full z-50 ${isClosing ? 'animate-slideOutLeft' : 'animate-slideInLeft'}`}
+          >
+            <DefaultSideMenu />
+          </div>
+        </>
+      )}
+
+      <div className="flex items-center gap-4 min-[900px]:hidden" onClick={() => setIsSideMenuOpen(!isSideMenuOpen)}>
+        <IoMenu className="text-2xl cursor-pointer" />
+      </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
 

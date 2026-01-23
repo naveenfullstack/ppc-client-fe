@@ -2,8 +2,8 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
-type Environment = 'production' | 'local' | 'dev';
-const ACTIVE_ENV: Environment = 'production'; // Change this to 'local' or 'dev' as needed
+type Environment = 'production' | 'local' | 'qa';
+const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
@@ -15,8 +15,8 @@ const ENV_URLS = {
     MAIN: 'http://localhost:3001',
     ADMIN: 'https://api.admin.pepcut.com'
   },
-  dev: {
-    MAIN: 'https://dev.api.pepcut.com', // Update with your dev URL
+  qa: {
+    MAIN: 'https://qa.api.pepcut.com', // Update with your dev URL
     ADMIN: 'https://api.admin.pepcut.com'
   },
 };

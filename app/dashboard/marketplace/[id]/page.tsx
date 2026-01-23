@@ -27,10 +27,12 @@ export default function AppDetailPage() {
     }, []);
 
     const { id } = params as { id?: string };
-    const { data, isLoading, isError } = useMarketplaceDetail(id);
+    const { data, isLoading, isError, error, refetch } = useMarketplaceDetail(id);
 
     const app = data?.app;
     const billing = data?.billing;
+
+    const errorMessage = isError ? (error as any)?.response?.data?.message || (error as any)?.message || 'Failed to load app details' : null;
 
     const mediaItems: Array<any> = [];
     if (app) {
@@ -54,49 +56,61 @@ export default function AppDetailPage() {
 
     return (
         <DashboardLayout>
-            <div className={`bg-white border-b border-gray-200 transition-transform duration-300 sticky top-0 z-10 w-full`}>
-                <div className="max-w-6xl px-6 py-3 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/dashboard/marketplace"
-                            className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                            </svg>
-                        </Link>
-                        <img
-                            className="w-10 h-10 rounded flex-shrink-0"
-                            src={app?.appIcon?.s3Url || 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png'}
-                            alt={app?.appName || 'app-icon'}
-                        />
-                        <div>
-                            <h2 className="text-sm font-semibold text-gray-900">{app?.appName || 'App Details'}</h2>
-                            <p className="text-xs capitalize text-gray-600 flex items-center gap-1">
-                                {app?.category || 'Free to install. Additional charges may apply.'}
-                            </p>
+            {!isError && (
+                <div className={`bg-white border-b border-gray-200 transition-transform duration-300 sticky top-0 z-10 w-full`}>
+                    <div className="max-w-6xl px-6 py-3 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Link
+                                href="/dashboard/marketplace"
+                                className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </Link>
+                            <img
+                                className="w-10 h-10 rounded flex-shrink-0"
+                                src={app?.appIcon?.s3Url || 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png'}
+                                alt={app?.appName || 'app-icon'}
+                            />
+                            <div>
+                                <h2 className="text-sm font-semibold text-gray-900">{app?.appName || 'App Details'}</h2>
+                                <p className="text-xs capitalize text-gray-600 flex items-center gap-1">
+                                    {app?.category || 'Free to install. Additional charges may apply.'}
+                                </p>
+                            </div>
                         </div>
+                        <button
+                            onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
+                            className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
+                        >
+                            Install
+                        </button>
                     </div>
-                    <button
-                        onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
-                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
-                    >
-                        Install
-                    </button>
                 </div>
-            </div>
+            )}
 
             <div className="max-w-6xl space-y-6 p-6">
                 {isLoading ? (
                     <MarketplaceDetailSkeleton />
                 ) : (
                     <>
+                        {/* Error Banner */}
+                        {errorMessage && (
+                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+                                <p className="text-sm text-red-800">{errorMessage}</p>
+                                <button
+                                    onClick={() => refetch()}
+                                    className="px-3 py-1.5 text-xs font-medium text-red-700 bg-white border border-red-300 rounded hover:bg-red-50 transition-colors"
+                                >
+                                    Retry
+                                </button>
+                            </div>
+                        )}
+
                         {/* Media Gallery */}
-                        {mediaItems.length > 0 && (
+                        {!isError && mediaItems.length > 0 && (
                             <div className="bg-white rounded-lg">
-                                {isError && (
-                                    <div className="p-6 text-center text-sm text-red-500">Failed to load app details.</div>
-                                )}
                                 {/* Mobile Slider (< 769px) */}
                                 <div className="block lg:hidden">
                                     <div className="relative overflow-hidden">
@@ -201,56 +215,37 @@ export default function AppDetailPage() {
                         )}
 
                         {/* Description */}
-                        <div className="bg-white rounded-lg p-4">
-                            <p className="text-sm text-gray-700 leading-relaxed">
-                                {app?.description || 'No description available for this app.'}
-                            </p>
-                        </div>
+                        {!isError && (
+                            <div className="bg-white rounded-lg p-4">
+                                <p className="text-sm text-gray-700 leading-relaxed">
+                                    {app?.description || 'No description available for this app.'}
+                                </p>
+                            </div>
+                        )}
 
                         {/* App Features */}
-                        <div className="bg-white rounded-lg p-4">
-                            <h2 className="text-base font-semibold text-gray-900 mb-3">App Features</h2>
-                            <ul className="space-y-2">
-                                {app?.features && app.features.length ? (
-                                    app.features.map((feat: string) => (
+                        {!isError && app?.features && app.features.length > 0 && (
+                            <div className="bg-white rounded-lg p-4">
+                                <h2 className="text-base font-semibold text-gray-900 mb-3">App Features</h2>
+                                <ul className="space-y-2">
+                                    {app.features.map((feat: string) => (
                                         <li key={feat} className="flex items-start gap-2 text-sm text-gray-700">
                                             <svg className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                             </svg>
                                             <span>{feat}</span>
                                         </li>
-                                    ))
-                                ) : (
-                                    <>
-                                        <li className="flex items-start gap-2 text-sm text-gray-700">
-                                            <svg className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
-                                            <span>Bring your brand to life with video, custom headers, and enhanced branding</span>
-                                        </li>
-                                        <li className="flex items-start gap-2 text-sm text-gray-700">
-                                            <svg className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
-                                            <span>Add collections, subscriptions, and offers—just like your online store</span>
-                                        </li>
-                                        <li className="flex items-start gap-2 text-sm text-gray-700">
-                                            <svg className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
-                                            <span>Let customers check out right on Shop or send them to your online store</span>
-                                        </li>
-                                    </>
-                                )}
-                            </ul>
-                        </div>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
 
                         {/* Pricing */}
-                        <div className="bg-white rounded-lg p-4">
-                            <h2 className="text-base font-semibold text-gray-900 mb-3">Pricing</h2>
-                            <div className={pricingGridClass}>
-                                {billing?.plans?.length ? (
-                                    billing.plans.map((plan: any) => (
+                        {!isError && billing?.plans?.length > 0 && (
+                            <div className="bg-white rounded-lg p-4">
+                                <h2 className="text-base font-semibold text-gray-900 mb-3">Pricing</h2>
+                                <div className={pricingGridClass}>
+                                    {billing.plans.map((plan: any) => (
                                         <div key={plan.id} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                                             <p className="text-xs text-gray-600 mb-1">{plan.name}</p>
                                             <p className="text-xl font-bold text-gray-900 mb-1">
@@ -271,12 +266,10 @@ export default function AppDetailPage() {
                                                 ))}
                                             </ul>
                                         </div>
-                                    ))
-                                ) : (
-                                    <div className="col-span-full text-sm text-gray-500">No pricing available</div>
-                                )}
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </>
                 )}
             </div>

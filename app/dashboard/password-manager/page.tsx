@@ -46,6 +46,7 @@ export default function PasswordManagerPage() {
     });
     const [passwords, setPasswords] = useState<Password[]>([]);
     const [isFetchingPasswords, setIsFetchingPasswords] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<{
         name?: string;
         username?: string;
@@ -74,15 +75,19 @@ export default function PasswordManagerPage() {
 
             if (!workspaceId) {
                 console.error('No workspace selected');
+                setError('No workspace selected');
                 return;
             }
 
             const response = await apiClient.get(API_ENDPOINTS.PASSWORDS_BY_WORKSPACE_ID(workspaceId));
             if (response.data && response.data.passwords) {
                 setPasswords(response.data.passwords);
+                setError(null);
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to fetch passwords:', error);
+            const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to load passwords';
+            setError(errorMessage);
         } finally {
             setIsFetchingPasswords(false);
         }
@@ -247,8 +252,10 @@ export default function PasswordManagerPage() {
         try {
             await apiClient.delete(API_ENDPOINTS.PASSWORDS_BY_ID(passwordId));
             await fetchPasswords();
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to delete password:', error);
+            const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to delete password';
+            setError(errorMessage);
         }
     };
 
@@ -295,6 +302,22 @@ export default function PasswordManagerPage() {
                         </div>
                     </div>
                 </div>
+
+                {/* Error Banner */}
+                {error && (
+                    <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+                        <p className="text-sm text-red-800">{error}</p>
+                        <button
+                            onClick={() => {
+                                setError(null);
+                                fetchPasswords();
+                            }}
+                            className="px-4 py-1.5 text-sm font-medium text-red-600 border border-red-600 rounded hover:bg-red-100 transition-colors"
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )}
 
                 {/* Passwords Table */}
                 <div className="bg-white border border-gray-200 rounded overflow-hidden">
@@ -544,11 +567,10 @@ export default function PasswordManagerPage() {
                                                     }
                                                 }}
                                                 placeholder="GitHub"
-                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
-                                                    fieldErrors.name
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.name
                                                         ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
                                                         : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                                                }`}
+                                                    }`}
                                             />
                                             {fieldErrors.name && (
                                                 <p className="text-xs text-red-500 mt-1">{fieldErrors.name}</p>
@@ -578,11 +600,10 @@ export default function PasswordManagerPage() {
                                                     }
                                                 }}
                                                 placeholder="john.doe"
-                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
-                                                    fieldErrors.username
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.username
                                                         ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
                                                         : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                                                }`}
+                                                    }`}
                                             />
                                             {fieldErrors.username && (
                                                 <p className="text-xs text-red-500 mt-1">{fieldErrors.username}</p>
@@ -612,11 +633,10 @@ export default function PasswordManagerPage() {
                                                     }
                                                 }}
                                                 placeholder="john@example.com"
-                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${
-                                                    fieldErrors.email
+                                                className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.email
                                                         ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
                                                         : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                                                }`}
+                                                    }`}
                                             />
                                             {fieldErrors.email && (
                                                 <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>
@@ -707,11 +727,10 @@ export default function PasswordManagerPage() {
                                                         }
                                                     }}
                                                     placeholder="••••••••"
-                                                    className={`w-full text-xs px-3 py-2 pr-8 border rounded focus:outline-none focus:ring-1 ${
-                                                        fieldErrors.password
+                                                    className={`w-full text-xs px-3 py-2 pr-8 border rounded focus:outline-none focus:ring-1 ${fieldErrors.password
                                                             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
                                                             : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
-                                                    }`}
+                                                        }`}
                                                 />
                                                 <button
                                                     type="button"

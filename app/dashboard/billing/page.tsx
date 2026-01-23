@@ -913,10 +913,10 @@ export default function BillingPage() {
                                                 </td>
                                                 <td className="py-3 px-2 text-center">
                                                     <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded ${payment.status === 'success'
-                                                            ? 'bg-green-50 text-green-700'
-                                                            : payment.status === 'failed'
-                                                                ? 'bg-red-50 text-red-700'
-                                                                : 'bg-gray-50 text-gray-700'
+                                                        ? 'bg-green-50 text-green-700'
+                                                        : payment.status === 'failed'
+                                                            ? 'bg-red-50 text-red-700'
+                                                            : 'bg-gray-50 text-gray-700'
                                                         }`}>
                                                         {payment.status === 'success' ? (
                                                             <>
