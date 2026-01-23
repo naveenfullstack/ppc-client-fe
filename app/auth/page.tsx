@@ -247,7 +247,7 @@ function AuthContent() {
                   </svg>
                   <span className="text-sm font-medium">Sign in with Google</span>
                 </button>
-                <div ref={googleButtonRef} className="absolute opacity-0 pointer-events-none h-0 overflow-hidden">
+                <div ref={googleButtonRef} className="fixed" style={{ top: '-9999px', left: '-9999px', visibility: 'hidden' }}>
                   <GoogleLogin
                     onSuccess={handleGoogleAuth}
                     onError={() => setError('Google login failed')}
@@ -388,7 +388,7 @@ function AuthContent() {
                   </svg>
                   <span className="text-sm font-medium">Sign up with Google</span>
                 </button>
-                <div ref={googleButtonRef} className="absolute opacity-0 pointer-events-none h-0 overflow-hidden">
+                <div ref={googleButtonRef} className="fixed" style={{ top: '-9999px', left: '-9999px', visibility: 'hidden' }}>
                   <GoogleLogin
                     onSuccess={handleGoogleAuth}
                     onError={() => setError('Google signup failed')}
