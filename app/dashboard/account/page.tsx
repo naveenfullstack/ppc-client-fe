@@ -36,6 +36,7 @@ export default function Account() {
         password: "",
         confirmPassword: ""
     });
+    const [twoStepEnabled, setTwoStepEnabled] = useState(false);
     const { data: workspacesData, isLoading: workspacesLoading } = useWorkspaces();
 
     useEffect(() => {
@@ -57,6 +58,7 @@ export default function Account() {
                 password: "",
                 confirmPassword: ""
             });
+            setTwoStepEnabled(userData.twoStepEnabled || false);
         }
     }, [userData]);
 
@@ -135,6 +137,39 @@ export default function Account() {
                 password: "",
                 confirmPassword: ""
             });
+        }
+    };
+
+    const handleTwoStepToggle = async (checked: boolean) => {
+        try {
+            setSaving(true);
+            setTwoStepEnabled(checked);
+
+            const response = await apiClient.put(API_ENDPOINTS.USER_DATA_UPDATE,
+                { twoStepEnabled: checked },
+                {
+                    headers: {
+                        'Authorization': `Bearer ${getAuthToken() || ''}`
+                    }
+                }
+            );
+
+            updateLocalUser(response.data.user);
+            await refetchUserData();
+            setToast({
+                message: `2-Step Verification ${checked ? 'enabled' : 'disabled'} successfully`,
+                type: "success"
+            });
+        } catch (error: any) {
+            console.error("Failed to update 2-Step Verification:", error);
+            // Revert the toggle state on error
+            setTwoStepEnabled(!checked);
+            setToast({
+                message: error.response?.data?.error || "Failed to update 2-Step Verification",
+                type: "error"
+            });
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -508,8 +543,14 @@ export default function Account() {
                                         <p className="text-xs text-gray-500 mt-1">Add an additional layer of security to your account during login.</p>
                                     </div>
                                     <label className="relative inline-flex items-center cursor-pointer">
-                                        <input type="checkbox" className="sr-only peer" />
-                                        <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                        <input
+                                            type="checkbox"
+                                            className="sr-only peer"
+                                            checked={twoStepEnabled}
+                                            onChange={(e) => handleTwoStepToggle(e.target.checked)}
+                                            disabled={saving}
+                                        />
+                                        <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
                                     </label>
                                 </div>
                             </div>
