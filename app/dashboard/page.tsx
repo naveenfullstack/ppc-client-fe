@@ -205,7 +205,7 @@ export default function Dashboard() {
         </div>
 
         {/* Right Section */}
-        <div className="min-w-[320px] max-w-[320px] space-y-4">
+        <div className="max-[1200px]:hidden min-w-[320px] max-w-[320px] space-y-4">
           {selectedWorkspace ? (
             <>
               {/* Workspace Profile Card */}
@@ -363,7 +363,6 @@ export default function Dashboard() {
             </div>
           )}
         </div>
-
       </div>
     </DashboardLayout>
   );
