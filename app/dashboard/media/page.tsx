@@ -27,6 +27,7 @@ function MediaContent() {
     const [newFolderName, setNewFolderName] = useState("");
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string } | null>(null);
+    const [error, setError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Prevent hydration mismatch by ensuring client-side only rendering
@@ -203,9 +204,10 @@ function MediaContent() {
             });
             setEditingFolderId(null);
             setEditingFolderName("");
+            setError(null);
         } catch (error: any) {
             console.error('Failed to update folder:', error);
-            alert(error.response?.data?.message || 'Failed to update folder name');
+            setError(error.response?.data?.message || 'Failed to update folder name');
         }
     };
 
@@ -243,6 +245,7 @@ function MediaContent() {
                 if (result.success) {
                     setIsDeleteModalOpen(false);
                     setDeleteTarget(null);
+                    setError(null);
                     // Refetch assets to show updated list
                     setTimeout(() => {
                         refetchAssets();
@@ -250,21 +253,20 @@ function MediaContent() {
                 } else {
                     setIsDeleteModalOpen(false);
                     setDeleteTarget(null);
-                    // Show error in a new modal or keep existing approach
-                    alert(result.error || 'Failed to delete file');
+                    setError(result.error || 'Failed to delete file');
                 }
             }
         } catch (error: any) {
             console.error('Failed to delete:', error);
             setIsDeleteModalOpen(false);
             setDeleteTarget(null);
-            alert(error.response?.data?.message || error.message || 'Failed to delete');
+            setError(error.response?.data?.message || error.message || 'Failed to delete');
         }
     };
 
     const handleCreateFolder = async () => {
         if (!newFolderName.trim()) {
-            alert('Please enter a folder name');
+            setError('Please enter a folder name');
             return;
         }
 
@@ -275,9 +277,10 @@ function MediaContent() {
             });
             setIsCreateFolderModalOpen(false);
             setNewFolderName("");
+            setError(null);
         } catch (error: any) {
             console.error('Failed to create folder:', error);
-            alert(error.response?.data?.message || 'Failed to create folder');
+            setError(error.response?.data?.message || 'Failed to create folder');
         }
     };
 
@@ -288,7 +291,7 @@ function MediaContent() {
         // Validate file
         const validation = validateFile(file);
         if (!validation.valid) {
-            alert(validation.error || "Invalid file");
+            setError(validation.error || "Invalid file");
             return;
         }
 
@@ -312,12 +315,13 @@ function MediaContent() {
                 },
                 onError: (error) => {
                     console.error('Upload error:', error);
-                    alert(error.message || 'Upload failed');
+                    setError(error.message || 'Upload failed');
                     setUploading(false);
                     setUploadProgress(0);
                 },
                 onSuccess: (_assetId, _s3Url) => {
                     console.log('Upload successful! Refreshing asset list...');
+                    setError(null);
 
                     // Wait a bit for S3 event handler to process, then refetch
                     setTimeout(() => {
@@ -336,13 +340,13 @@ function MediaContent() {
             });
 
             if (!result.success) {
-                alert(result.error || 'Upload failed');
+                setError(result.error || 'Upload failed');
                 setUploading(false);
                 setUploadProgress(0);
             }
         } catch (error: any) {
             console.error('Upload error:', error);
-            alert(error.message || 'Upload failed');
+            setError(error.message || 'Upload failed');
             setUploading(false);
             setUploadProgress(0);
         }
@@ -452,6 +456,19 @@ function MediaContent() {
                         />
                     </div>
                 </div>
+
+                {/* Error Banner */}
+                {error && (
+                    <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between">
+                        <p className="text-sm text-red-800">{error}</p>
+                        <button
+                            onClick={() => setError(null)}
+                            className="px-3 py-1.5 text-xs font-medium text-red-700 bg-white border border-red-300 rounded hover:bg-red-50 transition-colors"
+                        >
+                            Dismiss
+                        </button>
+                    </div>
+                )}
 
                 {/* Search and Actions */}
                 <div className="bg-white border border-gray-200 rounded-lg mb-4 sm:mb-6">

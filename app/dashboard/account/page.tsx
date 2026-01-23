@@ -25,7 +25,6 @@ export default function Account() {
     const userData = userDataResponse?.user || null;
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
     const [editMode, setEditMode] = useState<{ [key: string]: boolean }>({});
-    const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [uploadingImage, setUploadingImage] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -216,32 +215,6 @@ export default function Account() {
         return `https://ui-avatars.com/api/?name=${encodeURIComponent(`${userData?.firstName || ''} ${userData?.lastName || ''}`)}&background=182E91&color=fff&size=128`;
     };
 
-    const handleDeleteAccount = () => {
-        // Check if user is Super Admin of any workspace
-        const superAdminWorkspaces = workspacesData?.workspaces?.filter(
-            (workspace: any) => workspace.superAdmins?.some((admin: any) => admin.userId === userData?.userId || admin.userId === userData?._id)
-        ) || [];
-
-        if (superAdminWorkspaces.length > 0) {
-            setShowDeleteModal(true);
-        } else {
-            // Proceed with account deletion
-            confirmDeleteAccount();
-        }
-    };
-
-    const confirmDeleteAccount = async () => {
-        try {
-            // Add your delete account API call here
-            setToast({ message: "Account deleted successfully", type: "success" });
-            // Redirect to login or home page
-            router.push("/auth");
-        } catch (error: any) {
-            console.error("Failed to delete account:", error);
-            setToast({ message: "Failed to delete account", type: "error" });
-        }
-    };
-
     if (checking) {
         return <Loader message="Verifying access..." />;
     }
@@ -254,55 +227,6 @@ export default function Account() {
                     type={toast.type}
                     onClose={() => setToast(null)}
                 />
-            )}
-
-            {/* Delete Account Modal */}
-            {showDeleteModal && (
-                <div className="fixed inset-0 backdrop-blur-sm bg-black/20 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white border border-gray-200 rounded-lg max-w-md w-full p-6 space-y-4">
-                        <h3 className="text-lg font-semibold text-gray-900">Can't Delete Account</h3>
-                        <div className="space-y-3">
-                            <p className="text-sm text-gray-600">
-                                You are currently a Super Admin of the following workspace(s). Before deleting your account, you must:
-                            </p>
-                            <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
-                                <li>Assign Super Admin role to another member, or</li>
-                                <li>Leave the workspace</li>
-                            </ul>
-                            <div className="bg-gray-50 rounded-lg p-3 space-y-2 mt-3">
-                                <p className="text-xs font-medium text-gray-700">Workspaces where you are Super Admin:</p>
-                                {workspacesData?.workspaces
-                                    ?.filter((workspace: any) => workspace.superAdmins?.some((admin: any) => admin.userId === userData?.userId || admin.userId === userData?._id))
-                                    .map((workspace: any) => (
-                                        <div key={workspace.workspaceId} className="flex items-center gap-2 text-sm text-gray-900">
-                                            <div className="w-6 h-6 rounded bg-gray-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                                                {workspace.s3Url ? (
-                                                    <img
-                                                        src={workspace.s3Url}
-                                                        alt={workspace.companyName}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <span className="text-gray-600 font-semibold text-xs">
-                                                        {workspace.companyName?.charAt(0).toUpperCase()}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <span className="capitalize">{workspace.companyName}</span>
-                                        </div>
-                                    ))}
-                            </div>
-                        </div>
-                        <div className="flex gap-2 pt-2">
-                            <button
-                                onClick={() => setShowDeleteModal(false)}
-                                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors text-sm font-medium"
-                            >
-                                Got it
-                            </button>
-                        </div>
-                    </div>
-                </div>
             )}
 
             {/* Header */}
@@ -451,7 +375,7 @@ export default function Account() {
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between">
                                     <label className="text-sm font-medium text-gray-700">Email</label>
-                                    {!editMode.email && (
+                                    {!editMode.email && !(userData?.authProvider === 'google' || userData?.isGoogleAuth) && (
                                         <button
                                             onClick={() => toggleEditMode('email')}
                                             className="text-blue-600 hover:text-blue-700 text-sm font-medium"
@@ -461,7 +385,15 @@ export default function Account() {
                                     )}
                                 </div>
 
-                                {editMode.email ? (
+                                {userData?.authProvider === 'google' || userData?.isGoogleAuth ? (
+                                    <div className="mt-2 px-4 py-3 bg-blue-50 rounded-lg border border-blue-200">
+                                        <p className="text-sm text-blue-800">
+                                            <span className="font-medium">Google Authenticated Account</span>
+                                            <br />
+                                            Your email is managed through Google and cannot be changed here.
+                                        </p>
+                                    </div>
+                                ) : editMode.email ? (
                                     <div className="space-y-3">
                                         <input
                                             type="email"
@@ -581,35 +513,6 @@ export default function Account() {
                                     </label>
                                 </div>
                             </div>
-
-                            {/* Log out of all devices */}
-                            <div className="space-y-2 pt-4 border-t border-gray-200">
-                                <div className="flex items-start justify-between">
-                                    <div className="flex-1">
-                                        <h4 className="text-sm font-medium text-gray-900">Log out of all devices</h4>
-                                        <p className="text-xs text-gray-500 mt-1">Log out of all other active sessions on other devices besides this one.</p>
-                                    </div>
-                                    <button className="ml-4 px-4 py-2 border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50 transition-colors whitespace-nowrap">
-                                        Log out
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Delete my account */}
-                            <div className="space-y-2 pt-4 border-t border-gray-200">
-                                <div className="flex items-start justify-between">
-                                    <div className="flex-1">
-                                        <h4 className="text-sm font-medium text-gray-900">Delete my account</h4>
-                                        <p className="text-xs text-gray-500 mt-1">Permanently delete the account and remove access from all workspaces.</p>
-                                    </div>
-                                    <button
-                                        onClick={handleDeleteAccount}
-                                        className="ml-4 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50 transition-colors whitespace-nowrap"
-                                    >
-                                        Delete Account
-                                    </button>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -655,15 +558,6 @@ export default function Account() {
                                                         )}
                                                     </div>
                                                 </div>
-                                                {isSuperAdmin ? (
-                                                    <span className="px-2 py-0.5 text-xs font-semibold text-blue-600 bg-blue-100 rounded">
-                                                        Super Admin
-                                                    </span>
-                                                ) : (
-                                                    <button className="px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 border border-red-600 hover:border-red-700 rounded transition-colors">
-                                                        Leave
-                                                    </button>
-                                                )}
                                             </div>
                                         );
                                     })}
