@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'production' | 'local' | 'qa';
-const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
+const ACTIVE_ENV: Environment = 'production'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {

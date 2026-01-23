@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/api';
-import { getAuthToken } from '@/shared/utils/auth';
 
 interface PaymentMethod {
     cardType: any;
@@ -79,12 +78,7 @@ export const useSubscription = (subscriptionId?: string) => {
                 throw new Error('Subscription ID is required');
             }
 
-            const token = getAuthToken();
-            const response = await apiClient.get(API_ENDPOINTS.SUBSCRIPTION(subscriptionId), {
-                headers: {
-                    'Authorization': `Bearer ${token || ''}`
-                }
-            });
+            const response = await apiClient.get(API_ENDPOINTS.SUBSCRIPTION(subscriptionId));
 
             return response.data;
         },

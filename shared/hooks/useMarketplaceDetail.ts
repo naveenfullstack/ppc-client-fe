@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/api';
-import { getAuthToken } from '@/shared/utils/auth';
 
 export type MarketplaceDetail = {
     success: boolean;
@@ -15,11 +14,8 @@ export default function useMarketplaceDetail(appId?: string) {
         queryKey: ['marketplace', 'detail', appId],
         queryFn: async () => {
             if (!appId) throw new Error('App ID required');
-            const token = getAuthToken();
-            const headers: Record<string, string> = {};
-            if (token) headers.Authorization = `Bearer ${token}`;
 
-            const res = await apiClient.get(API_ENDPOINTS.MARKETPLACE_DETAILED(appId), { headers });
+            const res = await apiClient.get(API_ENDPOINTS.MARKETPLACE_DETAILED(appId));
             return res.data as MarketplaceDetail;
         },
         enabled: !!appId,
