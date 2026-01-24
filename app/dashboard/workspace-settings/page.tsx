@@ -9,7 +9,7 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useBilling } from "@/shared/hooks/useBilling";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS, ACTIVE_ENV } from "@/api";
 import { getAuthToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
@@ -52,7 +52,7 @@ export default function WorkspaceSettings() {
 
     const deleteOldImageFromS3 = async (assetId: string) => {
         try {
-            const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+            const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
             const fileExtension = selectedWorkspace.s3Url?.split('.').pop()?.split('?')[0] || 'png';
             const fileName = `assets/${assetId}.${fileExtension}`;
 

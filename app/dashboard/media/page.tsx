@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { uploadToS3, validateFile, deleteFromS3 } from "@/shared/utils/s3UploadClient";
 import { getUser } from "@/shared/utils/auth";
@@ -14,6 +15,7 @@ import { useFolderAssets, bytesToGB, getFileTypeCategory, formatFileSize } from 
 function MediaContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const queryClient = useQueryClient();
     const [mounted, setMounted] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [viewMode, setViewMode] = useState<"grid" | "list">("list");
@@ -28,6 +30,8 @@ function MediaContent() {
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Prevent hydration mismatch by ensuring client-side only rendering
@@ -46,7 +50,7 @@ function MediaContent() {
     }, [mounted, searchParams]);
 
     // Fetch folders from API
-    const { data: foldersData, isLoading: foldersLoading } = useFolders(workspaceId);
+    const { data: foldersData, isLoading: foldersLoading, refetch: refetchFolders } = useFolders(workspaceId);
     const updateFolderMutation = useUpdateFolder(workspaceId);
     const deleteFolderMutation = useDeleteFolder(workspaceId);
     const createFolderMutation = useCreateFolder(workspaceId);
@@ -216,6 +220,12 @@ function MediaContent() {
         setEditingFolderName("");
     };
 
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await Promise.all([refetchFolders(), refetchAssets()]);
+        setIsRefreshing(false);
+    };
+
     const handleDeleteFolder = async (folderId: string, folderName: string) => {
         setDeleteTarget({ type: 'folder', id: folderId, name: folderName });
         setIsDeleteModalOpen(true);
@@ -235,26 +245,33 @@ function MediaContent() {
                 setIsDeleteModalOpen(false);
                 setDeleteTarget(null);
             } else if (deleteTarget.type === 'asset') {
+                // Close modal immediately for instant feedback
+                setIsDeleteModalOpen(false);
+                const assetIdToDelete = deleteTarget.id;
+                setDeleteTarget(null);
+
+                // Set deleting state to show spinner
+                setDeletingAssetId(assetIdToDelete);
+
                 // Use s3Key if available, otherwise fall back to constructing it
                 const fileExtension = deleteTarget.name.split('.').pop() || '';
-                const keyToDelete = deleteTarget.s3Key || `${workspaceId}/${deleteTarget.id}.${fileExtension}`;
+                const keyToDelete = deleteTarget.s3Key || `${workspaceId}/${assetIdToDelete}.${fileExtension}`;
 
-                // Delete from S3 using the s3Key
+                // Delete from S3
                 const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true);
 
-                if (result.success) {
-                    setIsDeleteModalOpen(false);
-                    setDeleteTarget(null);
-                    setError(null);
-                    // Refetch assets to show updated list
-                    setTimeout(() => {
-                        refetchAssets();
-                    }, 500);
-                } else {
-                    setIsDeleteModalOpen(false);
-                    setDeleteTarget(null);
+                if (!result.success) {
                     setError(result.error || 'Failed to delete file');
+                } else {
+                    setError(null);
                 }
+
+                // Wait 1.5 seconds then auto-refresh
+                setTimeout(async () => {
+                    await handleRefresh();
+                    // Clear deleting state after refresh
+                    setDeletingAssetId(null);
+                }, 1500);
             }
         } catch (error: any) {
             console.error('Failed to delete:', error);
@@ -403,6 +420,16 @@ function MediaContent() {
                         </div>
                     </div>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                        <button
+                            onClick={handleRefresh}
+                            disabled={isRefreshing}
+                            className="w-full sm:w-auto px-3 py-1.5 bg-white border border-gray-300 text-gray-800 rounded text-sm font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                            title="Refresh"
+                        >
+                            <svg className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </button>
                         {currentFolder === null && (
                             <button
                                 onClick={() => setIsCreateFolderModalOpen(true)}
@@ -674,6 +701,12 @@ function MediaContent() {
                                             >
                                                 <td className="px-4 py-3">
                                                     <div className="flex items-center gap-2">
+                                                        {deletingAssetId === file.id && (
+                                                            <svg className="animate-spin w-4 h-4 text-red-600" fill="none" viewBox="0 0 24 24">
+                                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                            </svg>
+                                                        )}
                                                         <FileIcon type={file.type} />
                                                         <span className="text-sm text-gray-900 truncate">
                                                             {file.name}
@@ -822,7 +855,15 @@ function MediaContent() {
                                                         className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-gray-300 transition-all group relative cursor-pointer"
                                                     >
                                                         <div className="flex flex-col items-center">
-                                                            <div className="mb-3">
+                                                            <div className="mb-3 relative">
+                                                                {deletingAssetId === file.id && (
+                                                                    <div className="absolute -left-6 top-1/2 -translate-y-1/2">
+                                                                        <svg className="animate-spin w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24">
+                                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                        </svg>
+                                                                    </div>
+                                                                )}
                                                                 <FileIcon type={file.type} size="medium" />
                                                             </div>
                                                             <p className="text-sm font-medium text-gray-900 text-center truncate w-full mb-1">

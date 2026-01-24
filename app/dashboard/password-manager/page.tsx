@@ -18,6 +18,7 @@ interface Password {
     googleAuth: boolean;
     email: string;
     notes: string;
+    tags: string[];
     workspaceId: string;
     createdAt: string;
     updatedAt: string;
@@ -34,6 +35,7 @@ export default function PasswordManagerPage() {
     const [editingPasswordId, setEditingPasswordId] = useState<string | null>(null);
     const [showModalPassword, setShowModalPassword] = useState(false);
     const [newBackupCode, setNewBackupCode] = useState("");
+    const [newTag, setNewTag] = useState("");
     const [newPassword, setNewPassword] = useState({
         name: "",
         username: "",
@@ -42,7 +44,8 @@ export default function PasswordManagerPage() {
         backupCodes: [] as string[],
         googleAuth: false,
         email: "",
-        notes: ""
+        notes: "",
+        tags: [] as string[]
     });
     const [passwords, setPasswords] = useState<Password[]>([]);
     const [isFetchingPasswords, setIsFetchingPasswords] = useState(true);
@@ -135,6 +138,23 @@ export default function PasswordManagerPage() {
         });
     };
 
+    const handleAddTag = () => {
+        if (newTag.trim() && !newPassword.tags.includes(newTag.trim())) {
+            setNewPassword({
+                ...newPassword,
+                tags: [...newPassword.tags, newTag.trim()]
+            });
+            setNewTag("");
+        }
+    };
+
+    const handleRemoveTag = (index: number) => {
+        setNewPassword({
+            ...newPassword,
+            tags: newPassword.tags.filter((_, i) => i !== index)
+        });
+    };
+
     const handleAddPassword = async () => {
         setIsLoading(true);
         setFieldErrors({}); // Clear previous errors
@@ -162,6 +182,7 @@ export default function PasswordManagerPage() {
                 googleAuth: newPassword.googleAuth || false,
                 email: newPassword.email,
                 notes: newPassword.notes || "",
+                tags: newPassword.tags || [],
             };
             if (isEditMode && editingPasswordId) {
                 // Update existing password
@@ -188,7 +209,8 @@ export default function PasswordManagerPage() {
                 backupCodes: [],
                 googleAuth: false,
                 email: "",
-                notes: ""
+                notes: "",
+                tags: []
             });
         } catch (error: any) {
             // Handle validation errors
@@ -222,7 +244,8 @@ export default function PasswordManagerPage() {
             backupCodes: password.backupCodes,
             googleAuth: password.googleAuth,
             email: password.email,
-            notes: password.notes
+            notes: password.notes,
+            tags: password.tags || []
         });
         setShowAddModal(true);
     };
@@ -239,7 +262,8 @@ export default function PasswordManagerPage() {
             backupCodes: password.backupCodes,
             googleAuth: password.googleAuth,
             email: password.email,
-            notes: password.notes
+            notes: password.notes,
+            tags: password.tags || []
         });
         setShowAddModal(true);
     };
@@ -333,13 +357,14 @@ export default function PasswordManagerPage() {
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Backup Codes</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Google Auth</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Email</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Tags</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Notes</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td colSpan={9} className="px-4 py-12 text-center">
+                                        <td colSpan={10} className="px-4 py-12 text-center">
                                             <p className="text-xs text-gray-500">No passwords found</p>
                                             <button
                                                 onClick={() => setShowAddModal(true)}
@@ -362,6 +387,7 @@ export default function PasswordManagerPage() {
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Backup Codes</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Google Auth</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Email</th>
+                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Tags</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Notes</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Actions</th>
                                     </tr>
@@ -476,6 +502,22 @@ export default function PasswordManagerPage() {
                                             <td className="px-4 py-2.5 text-xs text-gray-600 whitespace-nowrap">
                                                 {password.email}
                                             </td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600">
+                                                {password.tags && password.tags.length > 0 ? (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {password.tags.map((tag, idx) => (
+                                                            <span
+                                                                key={idx}
+                                                                className="inline-block px-2 py-0.5 text-xs bg-blue-100 text-blue-700 rounded-full"
+                                                            >
+                                                                {tag}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-gray-400">—</span>
+                                                )}
+                                            </td>
                                             <td className="px-4 py-2.5 text-xs text-gray-600 max-w-[200px]">
                                                 <div className="truncate" title={password.notes}>
                                                     {password.notes || <span className="text-gray-400">—</span>}
@@ -535,7 +577,8 @@ export default function PasswordManagerPage() {
                                             backupCodes: [],
                                             googleAuth: false,
                                             email: "",
-                                            notes: ""
+                                            notes: "",
+                                            tags: []
                                         });
                                     }}
                                     className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -568,8 +611,8 @@ export default function PasswordManagerPage() {
                                                 }}
                                                 placeholder="GitHub"
                                                 className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.name
-                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                    ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                    : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                     }`}
                                             />
                                             {fieldErrors.name && (
@@ -601,8 +644,8 @@ export default function PasswordManagerPage() {
                                                 }}
                                                 placeholder="john.doe"
                                                 className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.username
-                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                    ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                    : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                     }`}
                                             />
                                             {fieldErrors.username && (
@@ -634,8 +677,8 @@ export default function PasswordManagerPage() {
                                                 }}
                                                 placeholder="john@example.com"
                                                 className={`w-full text-xs px-3 py-2 border rounded focus:outline-none focus:ring-1 ${fieldErrors.email
-                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                    ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                    : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                     }`}
                                             />
                                             {fieldErrors.email && (
@@ -728,8 +771,8 @@ export default function PasswordManagerPage() {
                                                     }}
                                                     placeholder="••••••••"
                                                     className={`w-full text-xs px-3 py-2 pr-8 border rounded focus:outline-none focus:ring-1 ${fieldErrors.password
-                                                            ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-                                                            : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
+                                                        ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
+                                                        : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
                                                         }`}
                                                 />
                                                 <button
@@ -851,6 +894,71 @@ export default function PasswordManagerPage() {
                                     )}
                                 </div>
 
+                                {/* Tags */}
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-700 mb-1">
+                                        Tags
+                                    </label>
+                                    {isViewMode ? (
+                                        <div className="w-full text-xs px-3 py-2 border border-gray-200 rounded bg-gray-50">
+                                            {newPassword.tags && newPassword.tags.length > 0 ? (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {newPassword.tags.map((tag, index) => (
+                                                        <span
+                                                            key={index}
+                                                            className="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full"
+                                                        >
+                                                            {tag}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <span className="text-gray-400">—</span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={newTag}
+                                                    onChange={(e) => setNewTag(e.target.value)}
+                                                    onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
+                                                    placeholder="work, personal, etc."
+                                                    className="flex-1 text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleAddTag}
+                                                    className="px-3 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                            {newPassword.tags.length > 0 && (
+                                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                                    {newPassword.tags.map((tag, index) => (
+                                                        <div
+                                                            key={index}
+                                                            className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full"
+                                                        >
+                                                            <span>{tag}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleRemoveTag(index)}
+                                                                className="text-blue-600 hover:text-blue-800 transition-colors"
+                                                            >
+                                                                <FiX className="text-xs" />
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <p className="text-xs text-gray-500 mt-1">Add tags to organize your passwords</p>
+                                        </>
+                                    )}
+                                </div>
+
                                 {/* Notes */}
                                 <div>
                                     <label className="block text-xs font-medium text-gray-700 mb-1">
@@ -889,7 +997,8 @@ export default function PasswordManagerPage() {
                                                 backupCodes: [],
                                                 googleAuth: false,
                                                 email: "",
-                                                notes: ""
+                                                notes: "",
+                                                tags: []
                                             });
                                         }}
                                         className="px-4 py-2 text-xs font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
@@ -912,7 +1021,8 @@ export default function PasswordManagerPage() {
                                                     backupCodes: [],
                                                     googleAuth: false,
                                                     email: "",
-                                                    notes: ""
+                                                    notes: "",
+                                                    tags: []
                                                 });
                                             }}
                                             className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"

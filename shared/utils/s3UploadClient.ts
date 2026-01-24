@@ -1,6 +1,7 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
+import { ACTIVE_ENV } from "@/api";
 
 export interface S3UploadOptions {
     onProgress?: (progress: number) => void;
@@ -37,7 +38,7 @@ export async function uploadToS3(
             ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
             : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
 
-        const bucketName = `${baseBucketName}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         // Remove spaces and special characters from filename
         const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
@@ -274,7 +275,7 @@ export async function generateSignedUrl(
             ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
             : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
 
-        const bucketName = `${baseBucketName}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         const s3Client = new S3Client({
             region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION,
@@ -324,7 +325,7 @@ export async function deleteFromS3(
             ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
             : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
 
-        const bucketName = `${baseBucketName}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         // Use s3Key directly if it contains '/', otherwise construct it
         const key = s3KeyOrAssetId.includes('/') 

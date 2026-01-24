@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, Suspense } from "react";
+import { useState, useRef, Suspense, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Loader from "@/shared/components/loaders/Loader";
 import { apiClient, API_ENDPOINTS } from "@/api";
@@ -20,6 +20,8 @@ function ForgetPasswordContent() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [timeRemaining, setTimeRemaining] = useState(0); // 5 minutes in seconds
+    const [canResend, setCanResend] = useState(true);
 
     // Refs for OTP inputs
     const otpRefs = [
@@ -40,7 +42,32 @@ function ForgetPasswordContent() {
 
     const currentStep = getCurrentStep();
 
-    const handleSendResetEmail = async (e?: React.FormEvent) => {
+    // Timer countdown for OTP expiry
+    useEffect(() => {
+        if (currentStep === "verify-otp" && timeRemaining > 0) {
+            const timer = setInterval(() => {
+                setTimeRemaining((prev) => {
+                    if (prev <= 1) {
+                        setCanResend(true);
+                        clearInterval(timer);
+                        return 0;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+
+            return () => clearInterval(timer);
+        }
+    }, [currentStep, timeRemaining]);
+
+    // Format time as MM:SS
+    const formatTime = (seconds: number) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+    };
+
+    const handleSendResetEmail = async (e?: React.FormEvent, isResend = false) => {
         if (e) e.preventDefault();
         setError("");
         setSuccess("");
@@ -48,11 +75,22 @@ function ForgetPasswordContent() {
 
         try {
             const response = await apiClient.post(API_ENDPOINTS.PASSWORD_RESET_REQUEST, { email });
-            const resetToken = response.data.resetToken;
-            setSuccess("We've sent a verification code to your email address. Please check your inbox.");
-            setTimeout(() => {
-                router.push(`/auth/forget-password?resetToken=${resetToken}`);
-            }, 2000);
+            const newResetToken = response.data.resetToken;
+
+            if (isResend) {
+                setSuccess("Verification code resent successfully! Please check your email.");
+                // Reset timer and OTP
+                setTimeRemaining(300);
+                setCanResend(false);
+                setOtp(["", "", "", "", "", ""]);
+                // Update URL with new resetToken to handle the 15-minute token expiration
+                router.replace(`/auth/forget-password?resetToken=${newResetToken}`);
+            } else {
+                setSuccess("We've sent a verification code to your email address. Please check your inbox.");
+                setTimeout(() => {
+                    router.push(`/auth/forget-password?resetToken=${newResetToken}`);
+                }, 2000);
+            }
         } catch (err: any) {
             const errorMessage = err.response?.data?.error || err.response?.data?.message || "Unable to send reset code. Please check your email and try again.";
             setError(errorMessage);
@@ -118,7 +156,7 @@ function ForgetPasswordContent() {
                 router.push("/auth");
             }, 2000);
         } catch (err: any) {
-            setError(err.response?.data?.message || "Unable to reset password. Please try again or request a new code.");
+            setError(err.response?.data?.error || err.response?.data?.message || "Unable to reset password. Please try again or request a new code.");
         } finally {
             setLoading(false);
         }
@@ -288,6 +326,13 @@ function ForgetPasswordContent() {
                                         />
                                     ))}
                                 </div>
+                                <div className="text-center mt-3">
+                                    {timeRemaining > 0 && (
+                                        <p className="text-sm text-gray-600">
+                                            Resend again in: <span className="font-semibold text-primary">{formatTime(timeRemaining)}</span>
+                                        </p>
+                                    )}
+                                </div>
                             </div>
 
                             <button
@@ -302,8 +347,9 @@ function ForgetPasswordContent() {
                                 Didn't receive the code?{" "}
                                 <button
                                     type="button"
-                                    onClick={handleSendResetEmail}
-                                    className="text-primary hover:underline font-medium transition-colors"
+                                    onClick={() => handleSendResetEmail(undefined, true)}
+                                    disabled={loading || !canResend}
+                                    className="text-primary hover:underline font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Resend
                                 </button>

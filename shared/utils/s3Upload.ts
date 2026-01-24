@@ -1,4 +1,5 @@
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { ACTIVE_ENV } from "@/api";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
 
@@ -226,7 +227,7 @@ export async function generateSignedUrl(
         const pathParts = url.pathname.split('/').filter(part => part);
         const key = pathParts.join('/');
 
-        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         const s3Client = new S3Client({
             region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION,
