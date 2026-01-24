@@ -4,6 +4,8 @@ import Cookies from 'js-cookie';
 
 interface CollectionResponse {
     collection: {
+        receiveEmail: string;
+        sendEmail: boolean;
         collectionId: string;
         name: string;
         description: string;

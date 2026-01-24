@@ -8,6 +8,8 @@ interface Collection {
     description: string;
     tags: string[];
     dataCount: number;
+    sendEmail: boolean;
+    receiveEmail: string;
     createdAt: string;
     updatedAt: string;
 }

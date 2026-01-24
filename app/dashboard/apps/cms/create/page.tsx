@@ -23,6 +23,7 @@ interface SchemaField {
     name: string;
     type: FieldType;
     required: boolean;
+    isUnique?: boolean;
     validationId?: string;
     children?: SchemaField[];
     collapsed?: boolean;
@@ -81,6 +82,8 @@ function CreateCollectionContent() {
     const [description, setDescription] = useState("");
     const [tags, setTags] = useState<string[]>([]);
     const [currentTag, setCurrentTag] = useState("");
+    const [sendEmail, setSendEmail] = useState(false);
+    const [receiveEmail, setReceiveEmail] = useState("");
     const [fields, setFields] = useState<SchemaField[]>([]);
     const [originalFieldIds, setOriginalFieldIds] = useState<Set<string>>(new Set());
     const [jsonInput, setJsonInput] = useState("");
@@ -189,6 +192,7 @@ function CreateCollectionContent() {
                 name: key,
                 type: value.type,
                 required: value.required === true, // Explicitly check for true
+                isUnique: value.isUnique === true,
             };
 
             // Add validationId if present
@@ -219,6 +223,8 @@ function CreateCollectionContent() {
             setCollectionName(collection.name);
             setDescription(collection.description || '');
             setTags(collection.tags || []);
+            setSendEmail(collection.sendEmail || false);
+            setReceiveEmail(collection.receiveEmail || '');
 
             // Convert backend schema to SchemaField[]
             const convertedFields = backendSchemaToFields(collection.schema);
@@ -610,6 +616,16 @@ function CreateCollectionContent() {
                                 Required
                             </label>
 
+                            <label className="flex items-center gap-1 text-xs text-gray-600">
+                                <input
+                                    type="checkbox"
+                                    checked={field.isUnique || false}
+                                    onChange={(e) => updateField(field.id, { isUnique: e.target.checked })}
+                                    className="w-3 h-3 cursor-pointer"
+                                />
+                                Unique
+                            </label>
+
                             {/* Validation Checkbox - Only show for non-object/array types */}
                             {!hasChildren && (
                                 <label className="flex items-center gap-1 text-xs text-gray-600">
@@ -876,7 +892,8 @@ function CreateCollectionContent() {
 
             const fieldSchema: any = {
                 type: field.type,
-                required: field.required
+                required: field.required,
+                isUnique: field.isUnique || false
             };
 
             // Handle validationId - send null explicitly if it was removed
@@ -997,7 +1014,9 @@ function CreateCollectionContent() {
                 name: collectionName,
                 description: description || '',
                 tags,
-                newSchemaFields: fullSchema
+                newSchemaFields: fullSchema,
+                sendEmail,
+                receiveEmail: receiveEmail.trim() || ''
             };
 
             updateCollectionMutation.mutate(updateData);
@@ -1151,6 +1170,21 @@ function CreateCollectionContent() {
                         </div>
                         <div>
                             <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Receive Email
+                            </label>
+                            <input
+                                type="email"
+                                value={receiveEmail}
+                                onChange={(e) => setReceiveEmail(e.target.value)}
+                                placeholder="email@example.com"
+                                className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
+                        <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
                                 Tags
                             </label>
                             <div className="flex items-center gap-2">
@@ -1189,12 +1223,30 @@ function CreateCollectionContent() {
                                 </div>
                             )}
                         </div>
+                        <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Email Notifications
+                            </label>
+                            <div className="flex items-center h-10">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={sendEmail}
+                                        onChange={(e) => setSendEmail(e.target.checked)}
+                                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 focus:ring-2 cursor-pointer"
+                                    />
+                                    <span className="text-xs text-gray-700">
+                                        Send email notifications
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Schema Builder - Split View */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 h-[calc(100vh-280px)]">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 h-[calc(100vh-310px)]">
                 {/* Left Side - Schema Structure */}
                 <div className="bg-white border border-gray-200 rounded overflow-hidden flex flex-col h-full">
                     <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 flex-shrink-0">

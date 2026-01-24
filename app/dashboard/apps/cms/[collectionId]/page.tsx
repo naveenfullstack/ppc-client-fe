@@ -34,6 +34,8 @@ export default function CollectionDetailPage() {
         recordIndex: number | null;
         isNestedDelete: boolean;
     }>({ isOpen: false, recordIndex: null, isNestedDelete: false });
+    const [selectedRecords, setSelectedRecords] = useState<number[]>([]);
+    const [bulkDeleteModal, setBulkDeleteModal] = useState(false);
 
     // Fetch collection data from API
     const { data, isLoading, error } = useCollection(collectionId);
@@ -408,7 +410,58 @@ export default function CollectionDetailPage() {
         if (navigationPath.length > 0) {
             setNavigationPath(navigationPath.slice(0, -1));
             setSearchQuery("");
+            setSelectedRecords([]);
         }
+    };
+
+    // Handle select all
+    const handleSelectAll = () => {
+        if (selectedRecords.length === currentData.length) {
+            setSelectedRecords([]);
+        } else {
+            setSelectedRecords(currentData.map((_, idx) => idx));
+        }
+    };
+
+    // Handle individual record selection
+    const handleSelectRecord = (index: number) => {
+        if (selectedRecords.includes(index)) {
+            setSelectedRecords(selectedRecords.filter(i => i !== index));
+        } else {
+            setSelectedRecords([...selectedRecords, index]);
+        }
+    };
+
+    // Handle bulk delete
+    const handleBulkDelete = () => {
+        setBulkDeleteModal(true);
+    };
+
+    // Confirm bulk delete
+    const confirmBulkDelete = () => {
+        if (!collectionData || selectedRecords.length === 0) return;
+
+        const updatedRecords = collectionData.records.filter(
+            (_, idx) => !selectedRecords.includes(idx)
+        );
+
+        updateCollectionMutation.mutate(
+            { records: updatedRecords },
+            {
+                onSuccess: () => {
+                    showToast(`${selectedRecords.length} record(s) deleted successfully!`, 'success');
+                    setSelectedRecords([]);
+                    setBulkDeleteModal(false);
+                },
+                onError: (error: any) => {
+                    showToast(
+                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete records',
+                        'error'
+                    );
+                    setBulkDeleteModal(false);
+                }
+            }
+        );
     };
 
     // Filter records based on search
@@ -518,6 +571,21 @@ export default function CollectionDetailPage() {
                             </button>
                         </div>
 
+                        {/* Bulk Actions Bar */}
+                        {selectedRecords.length > 0 && (
+                            <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded flex items-center justify-between">
+                                <span className="text-xs text-blue-900 font-medium">
+                                    {selectedRecords.length} record(s) selected
+                                </span>
+                                <button
+                                    onClick={handleBulkDelete}
+                                    className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 transition-colors"
+                                >
+                                    Delete Selected
+                                </button>
+                            </div>
+                        )}
+
                         {/* Search */}
                         <div className="flex items-center gap-2">
                             <div className="flex-1 relative">
@@ -550,6 +618,14 @@ export default function CollectionDetailPage() {
                                 <table className="w-full min-w-max text-xs">
                                     <thead>
                                         <tr className="bg-gray-50 border-b border-gray-200">
+                                            <th className="py-2.5 px-4 text-xs font-medium text-gray-600 w-[40px]">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedRecords.length === currentData.length && currentData.length > 0}
+                                                    onChange={handleSelectAll}
+                                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                                                />
+                                            </th>
                                             <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[140px] whitespace-nowrap">
                                                 id
                                             </th>
@@ -570,8 +646,18 @@ export default function CollectionDetailPage() {
                                                 <tr
                                                     key={index}
                                                     className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${index === filteredRecords.length - 1 ? 'border-b-0' : ''
-                                                        }`}
+                                                        } ${selectedRecords.includes(actualIndex) ? 'bg-blue-50' : ''}`}
                                                 >
+                                                    {/* Checkbox Column */}
+                                                    <td className="px-4 py-2.5 w-[40px]">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedRecords.includes(actualIndex)}
+                                                            onChange={() => handleSelectRecord(actualIndex)}
+                                                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                        />
+                                                    </td>
                                                     {/* ID Column */}
                                                     <td className="px-4 py-2.5 min-w-[140px]">
                                                         <div className="flex items-center gap-2">
@@ -684,6 +770,18 @@ export default function CollectionDetailPage() {
                         title="Delete Record"
                         message={`Are you sure you want to delete this ${navigationPath.length > 0 ? 'item' : 'record'}? This action cannot be undone.`}
                         confirmText="Delete"
+                        cancelText="Cancel"
+                        type="danger"
+                    />
+
+                    {/* Bulk Delete Confirmation Modal */}
+                    <ConfirmModal
+                        isOpen={bulkDeleteModal}
+                        onClose={() => setBulkDeleteModal(false)}
+                        onConfirm={confirmBulkDelete}
+                        title="Delete Multiple Records"
+                        message={`Are you sure you want to delete ${selectedRecords.length} selected record(s)? This action cannot be undone.`}
+                        confirmText="Delete All"
                         cancelText="Cancel"
                         type="danger"
                     />

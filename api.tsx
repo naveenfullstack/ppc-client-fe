@@ -51,7 +51,7 @@ export const API_ENDPOINTS = {
   GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
   PASSWORD_RESET_REQUEST: `${API_BASE_URLS.MAIN}/main/auth/forgot-password`,
   PASSWORD_RESET_CONFIRM: `${API_BASE_URLS.MAIN}/main/auth/verify-reset-otp`,
-  PASSWORD_RESET : `${API_BASE_URLS.MAIN}/main/auth/reset-password`,
+  PASSWORD_RESET: `${API_BASE_URLS.MAIN}/main/auth/reset-password`,
 
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
   CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,

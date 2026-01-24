@@ -186,6 +186,7 @@ export default function CMSPage() {
                                         <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Data Count</th>
                                         <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Description</th>
                                         <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Tags</th>
+                                        <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Send Email</th>
                                         <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Created</th>
                                         <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600">Updated</th>
                                         <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600">Actions</th>
@@ -251,6 +252,17 @@ export default function CMSPage() {
                                                         </span>
                                                     ))}
                                                 </div>
+                                            </td>
+
+                                            {/* Send Email */}
+                                            <td className="px-4 py-2.5">
+                                                <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${
+                                                    collection.sendEmail 
+                                                        ? 'bg-green-100 text-green-800' 
+                                                        : 'bg-gray-100 text-gray-600'
+                                                }`}>
+                                                    {collection.sendEmail ? 'Enabled' : 'Disabled'}
+                                                </span>
                                             </td>
 
                                             {/* Created */}
