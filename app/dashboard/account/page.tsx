@@ -16,6 +16,7 @@ import { useUserData } from "@/shared/hooks/useUserData";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
 import AccountSkeleton from "@/shared/components/skeletons/AccountSkeleton";
 import ProtectedRoute from "@/shared/components/ProtectedRoute";
+import OTPModal from '@/shared/components/popups/OTPModal';
 
 export default function Account() {
     const router = useRouter();
@@ -37,6 +38,9 @@ export default function Account() {
         confirmPassword: ""
     });
     const [twoStepEnabled, setTwoStepEnabled] = useState(false);
+    const [showOTPModal, setShowOTPModal] = useState(false);
+    const [pendingTwoStepState, setPendingTwoStepState] = useState<boolean | null>(null);
+    const [verifyToken, setVerifyToken] = useState<string | null>(null);
     const { data: workspacesData, isLoading: workspacesLoading } = useWorkspaces();
 
     useEffect(() => {
@@ -141,6 +145,30 @@ export default function Account() {
     };
 
     const handleTwoStepToggle = async (checked: boolean) => {
+        // If disabling 2FA, require OTP verification
+        if (!checked && twoStepEnabled) {
+            setPendingTwoStepState(checked);
+            
+            // Send OTP to user's email automatically
+            try {
+                await apiClient.post(API_ENDPOINTS.LOGGED_SEND_OTP, {}, {
+                    headers: {
+                        'Authorization': `Bearer ${getAuthToken() || ''}`
+                    }
+                });
+                setShowOTPModal(true);
+                setToast({ message: 'OTP sent to your email', type: 'info' });
+            } catch (error: any) {
+                console.error("Failed to send OTP:", error);
+                setToast({
+                    message: error.response?.data?.error || "Failed to send OTP",
+                    type: "error"
+                });
+            }
+            return;
+        }
+
+        // If enabling, no OTP needed
         try {
             setSaving(true);
             setTwoStepEnabled(checked);
@@ -171,6 +199,78 @@ export default function Account() {
         } finally {
             setSaving(false);
         }
+    };
+
+    const handleOTPVerify = async (otp: string) => {
+        try {
+            // Step 1: Verify OTP and get verifyToken
+            const verifyResponse = await apiClient.post(API_ENDPOINTS.LOGGED_VERIFY_OTP,
+                { otp },
+                {
+                    headers: {
+                        'Authorization': `Bearer ${getAuthToken() || ''}`
+                    }
+                }
+            );
+
+            const token = verifyResponse.data.token;
+            setVerifyToken(token);
+
+            // Step 2: Update user with twoStepEnabled: false and verifyToken
+            const updateResponse = await apiClient.put(API_ENDPOINTS.USER_DATA_UPDATE,
+                {
+                    twoStepEnabled: pendingTwoStepState,
+                    verifyToken: token
+                },
+                {
+                    headers: {
+                        'Authorization': `Bearer ${getAuthToken() || ''}`
+                    }
+                }
+            );
+
+            updateLocalUser(updateResponse.data.user);
+            await refetchUserData();
+            setTwoStepEnabled(pendingTwoStepState || false);
+            setShowOTPModal(false);
+            setPendingTwoStepState(null);
+            setVerifyToken(null);
+            setToast({
+                message: '2-Step Verification disabled successfully',
+                type: "success"
+            });
+        } catch (error: any) {
+            console.error("Failed to verify OTP:", error);
+            setToast({
+                message: error.response?.data?.error || "Invalid OTP. Please try again.",
+                type: "error"
+            });
+            throw error; // Re-throw to keep modal open
+        }
+    };
+
+    const handleOTPResend = async () => {
+        try {
+            await apiClient.post(API_ENDPOINTS.LOGGED_SEND_OTP, {}, {
+                headers: {
+                    'Authorization': `Bearer ${getAuthToken() || ''}`
+                }
+            });
+            setToast({ message: 'OTP resent to your email', type: 'success' });
+        } catch (error: any) {
+            console.error("Failed to resend OTP:", error);
+            setToast({
+                message: error.response?.data?.error || "Failed to resend OTP",
+                type: "error"
+            });
+            throw error;
+        }
+    };
+
+    const handleOTPModalClose = () => {
+        setShowOTPModal(false);
+        setPendingTwoStepState(null);
+        setVerifyToken(null);
     };
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -408,57 +508,10 @@ export default function Account() {
                         <div className="p-6 space-y-6">
                             {/* Email Section */}
                             <div className="space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-sm font-medium text-gray-700">Email</label>
-                                    {!editMode.email && !(userData?.authProvider === 'google' || userData?.isGoogleAuth) && (
-                                        <button
-                                            onClick={() => toggleEditMode('email')}
-                                            className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-                                        >
-                                            Change email
-                                        </button>
-                                    )}
+                                <label className="text-sm font-medium text-gray-700">Email</label>
+                                <div className="px-3 py-2 bg-gray-50 rounded border border-gray-200">
+                                    <p className="text-gray-900 text-sm">{userData?.email}</p>
                                 </div>
-
-                                {userData?.authProvider === 'google' || userData?.isGoogleAuth ? (
-                                    <div className="mt-2 px-4 py-3 bg-blue-50 rounded-lg border border-blue-200">
-                                        <p className="text-sm text-blue-800">
-                                            <span className="font-medium">Google Authenticated Account</span>
-                                            <br />
-                                            Your email is managed through Google and cannot be changed here.
-                                        </p>
-                                    </div>
-                                ) : editMode.email ? (
-                                    <div className="space-y-3">
-                                        <input
-                                            type="email"
-                                            value={formData.email}
-                                            onChange={(e) => handleInputChange('email', e.target.value)}
-                                            placeholder="Email Address"
-                                            className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                                        />
-                                        <div className="flex gap-2">
-                                            <button
-                                                onClick={() => handleSave('email')}
-                                                disabled={saving}
-                                                className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90 transition-colors text-sm font-medium flex items-center gap-2 disabled:opacity-50"
-                                            >
-                                                {saving ? <AiOutlineLoading3Quarters className="animate-spin" /> : null}
-                                                Save
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancel('email')}
-                                                className="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors text-sm font-medium"
-                                            >
-                                                Cancel
-                                            </button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="px-3 py-2 bg-gray-50 rounded border border-gray-200">
-                                        <p className="text-gray-900 text-sm">{userData?.email}</p>
-                                    </div>
-                                )}
                             </div>
 
                             {/* Password Section */}
@@ -610,6 +663,13 @@ export default function Account() {
                     </div>
                 </div>
             )}
+
+            <OTPModal
+                isOpen={showOTPModal}
+                onClose={handleOTPModalClose}
+                onVerify={handleOTPVerify}
+                onResend={handleOTPResend}
+            />
         </DashboardLayout>
     );
 }

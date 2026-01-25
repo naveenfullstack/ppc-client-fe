@@ -63,7 +63,7 @@ function AuthContent() {
     setLoading(true);
 
     try {
-      const response = await apiClient.post<AuthResponse>(
+      const response = await apiClient.post<any>(
         API_ENDPOINTS.LOGIN,
         {
           email: loginEmail,
@@ -72,6 +72,17 @@ function AuthContent() {
         } as LoginRequest
       );
 
+      // Check if two-step verification is enabled
+      if (response.data.twoStepEnabled && response.data.tempToken) {
+        // Store tempToken and rememberMe for two-step verification
+        sessionStorage.setItem('tempToken', response.data.tempToken);
+        sessionStorage.setItem('rememberMe', rememberMe.toString());
+        // Navigate to two-step verification page
+        router.push('/auth/two-step');
+        return;
+      }
+
+      // Normal login flow (no two-step)
       // Decode token and check expiration
       const decoded = validateToken(response.data.token);
       if (decoded) {
@@ -153,7 +164,7 @@ function AuthContent() {
       // Parse the JWT token to get user info
       const payload = JSON.parse(atob(credential.split('.')[1]));
 
-      const response = await apiClient.post<AuthResponse>(
+      const response = await apiClient.post<any>(
         API_ENDPOINTS.GOOGLE_AUTH,
         {
           firstName: payload.given_name || '',
@@ -165,6 +176,17 @@ function AuthContent() {
         } as GoogleAuthRequest
       );
 
+      // Check if two-step verification is enabled
+      if (response.data.twoStepEnabled && response.data.tempToken) {
+        // Store tempToken and rememberMe for two-step verification
+        sessionStorage.setItem('tempToken', response.data.tempToken);
+        sessionStorage.setItem('rememberMe', rememberMe.toString());
+        // Navigate to two-step verification page
+        router.push('/auth/two-step');
+        return;
+      }
+
+      // Normal login flow (no two-step)
       // Decode token and check expiration
       const decoded = validateToken(response.data.token);
       if (decoded) {

@@ -52,6 +52,9 @@ export const API_ENDPOINTS = {
   PASSWORD_RESET_REQUEST: `${API_BASE_URLS.MAIN}/main/auth/forgot-password`,
   PASSWORD_RESET_CONFIRM: `${API_BASE_URLS.MAIN}/main/auth/verify-reset-otp`,
   PASSWORD_RESET: `${API_BASE_URLS.MAIN}/main/auth/reset-password`,
+  LOGGED_SEND_OTP: `${API_BASE_URLS.MAIN}/main/shared/send-otp`,
+  LOGGED_VERIFY_OTP: `${API_BASE_URLS.MAIN}/main/shared/verify-otp`,
+  TWO_STEP_LOGIN: `${API_BASE_URLS.MAIN}/main/auth/two-step-login`,
 
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
   CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,
@@ -67,6 +70,8 @@ export const API_ENDPOINTS = {
   WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${id}`,
   USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
   USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
+  SEND_OTP: `${API_BASE_URLS.MAIN}/main/auth/send-otp`,
+  VERIFY_OTP: `${API_BASE_URLS.MAIN}/main/auth/verify-otp`,
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
   SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
 
