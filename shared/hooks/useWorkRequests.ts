@@ -33,6 +33,7 @@ export interface WorkRequest {
     type: string;
     description: string;
     workspaceId: string;
+    projectId?: string;
     expectedDeliveryDate: string;
     budget: number;
     noBudget: boolean;

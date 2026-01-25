@@ -11,8 +11,11 @@ import SEOTab from "../components/seo/SEOTab";
 import DomainTab from "../components/domainTab";
 import Link from "next/link";
 import OverviewTab from "../components/overview";
+import { useParams } from "next/navigation";
 
 export default function WebsiteDetailsPage() {
+    const params = useParams();
+    const websiteId = params?.id as string;
     const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'env'>('overview');
 
     return (
@@ -76,7 +79,7 @@ export default function WebsiteDetailsPage() {
 
                     {/* Tab Content */}
                     <div className="py-6">
-                        {activeTab === 'overview' && <OverviewTab />}
+                        {activeTab === 'overview' && <OverviewTab websiteId={websiteId} />}
                         {activeTab === 'analytics' && <AnalyticsTab />}
                         {activeTab === 'domain' && <DomainTab />}
                         {activeTab === 'deployments' && <DeploymentsTab />}

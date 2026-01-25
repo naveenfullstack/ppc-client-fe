@@ -26,6 +26,7 @@ export default function WebBuilderPage() {
     const [statusFilter, setStatusFilter] = useState<string>("all");
     const { data: workspacesData, refetch: refetchWorkspaces } = useWorkspaces();
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
+    const [copiedId, setCopiedId] = useState<string | null>(null);
 
     // Get selected workspace from cookies
     useEffect(() => {
@@ -79,14 +80,14 @@ export default function WebBuilderPage() {
             ? site.domain.find((d: any) => d.environment === 'production')
             : null;
 
-        const domainName = productionDomain?.name || `${site.slug}.pepcut.com`;
+        const domainName = productionDomain?.name || '';
 
         return {
             id: site.id,
             name: site.name,
             domain: domainName,
             status: site.published ? 'published' : 'draft',
-            thumbnail: '/images/website.jpg',
+            thumbnail: '/images/website.png',
             visits: site.visits || 0,
             lastModified: formatDate(site.updatedAt),
             createdAt: formatDate(site.createdAt),
@@ -111,6 +112,13 @@ export default function WebBuilderPage() {
             default:
                 return "bg-gray-100 text-gray-800";
         }
+    };
+
+    const handleCopyId = async (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        await navigator.clipboard.writeText(id);
+        setCopiedId(id);
+        setTimeout(() => setCopiedId(null), 2000);
     };
 
     return (
@@ -192,22 +200,42 @@ export default function WebBuilderPage() {
                             {/* Content */}
                             <div className="p-4">
                                 <h3 className="text-base font-semibold text-gray-900 mb-1 truncate">{website.name}</h3>
-                                {website.domain ? (
+                                {website.domain && (
                                     <a
                                         href={`https://${website.domain}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         onClick={(e) => e.stopPropagation()}
-                                        className={`text-sm mb-3 truncate block ${website.domain.includes('pepcut.com')
+                                        className={`text-sm mb-2 truncate block ${website.domain.includes('pepcut.com')
                                             ? 'text-gray-600 hover:text-gray-700'
                                             : 'text-blue-600 hover:text-blue-700 hover:underline'
                                             }`}
                                     >
                                         {website.domain}
                                     </a>
-                                ) : (
-                                    <div className="h-5 mb-3"></div>
                                 )}
+                                
+                                {/* Website ID */}
+                                <div className="flex items-center gap-2 mb-3">
+                                    <span className="text-xs text-gray-500 font-mono truncate" title={website.id}>
+                                        ID: {website.id.substring(0, 12)}...
+                                    </span>
+                                    <button
+                                        onClick={(e) => handleCopyId(website.id, e)}
+                                        className="text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
+                                        title="Copy Website ID"
+                                    >
+                                        {copiedId === website.id ? (
+                                            <svg className="w-3.5 h-3.5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        ) : (
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
 
                                 <div className="flex items-center justify-between text-xs text-gray-500">
                                     <div className="flex items-center gap-1">

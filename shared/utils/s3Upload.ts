@@ -30,7 +30,7 @@ export async function uploadToS3(
         const user = getUser();
         const userId = user?.userId || 'anonymous';
 
-        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${process.env.NEXT_PUBLIC_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         // Remove spaces and special characters from filename
         const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');

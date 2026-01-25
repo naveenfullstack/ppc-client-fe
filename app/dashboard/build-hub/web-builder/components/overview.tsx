@@ -2,10 +2,15 @@
 
 import { useState, useEffect, useMemo } from "react";
 import ActiveProject, { DevRequest } from "./activeProject/ActiveProject";
+import WebsiteWizard from "./WebsiteWizard";
 import Cookies from "js-cookie";
 import { useWorkRequests, WorkRequest } from "@/shared/hooks/useWorkRequests";
 
-export default function OverviewTab() {
+interface OverviewTabProps {
+    websiteId?: string;
+}
+
+export default function OverviewTab({ websiteId }: OverviewTabProps) {
     const [showRequestForm, setShowRequestForm] = useState(false);
     const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
     const [currentWorkspaceId, setCurrentWorkspaceId] = useState<string>("");
@@ -33,16 +38,23 @@ export default function OverviewTab() {
             return [];
         }
 
-        return workRequestsData.workRequests.map((request: WorkRequest) => {
+        // Filter requests: only show if websiteId is provided and matches projectId
+        const filteredRequests = websiteId
+            ? workRequestsData.workRequests.filter((request: WorkRequest) => 
+                request.projectId && request.projectId === websiteId
+            )
+            : workRequestsData.workRequests.filter((request: WorkRequest) => !request.projectId);
+
+        return filteredRequests.map((request: WorkRequest) => {
             // Determine status based on process completion
             let status: "pending" | "in-progress" | "completed" | "cancelled" = "pending";
-            
+
             if (request.isCompleted) {
                 status = "completed";
             } else {
                 const hasCompletedSteps = request.process.some(step => step.isCompleted);
                 const allStepsCompleted = request.process.every(step => step.isCompleted);
-                
+
                 if (allStepsCompleted) {
                     status = "completed";
                 } else if (hasCompletedSteps) {
@@ -54,10 +66,10 @@ export default function OverviewTab() {
             const formatDate = (dateString: string) => {
                 try {
                     const date = new Date(dateString);
-                    return date.toLocaleDateString('en-US', { 
-                        month: 'short', 
-                        day: 'numeric', 
-                        year: 'numeric' 
+                    return date.toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
                     });
                 } catch {
                     return dateString;
@@ -79,7 +91,7 @@ export default function OverviewTab() {
                 createdAt: formatDate(request.createdAt)
             };
         });
-    }, [workRequestsData]);
+    }, [workRequestsData, websiteId]);
 
     // Handler to add new request and refetch
     const handleAddRequest = (newRequest: DevRequest) => {
@@ -112,6 +124,32 @@ export default function OverviewTab() {
         );
     }
 
+    // Show wizard for empty state or when creating new request
+    if (devRequests.length === 0) {
+        return (
+            <WebsiteWizard
+                currentWorkspaceId={currentWorkspaceId}
+                projectId={websiteId}
+                onComplete={refetch}
+            />
+        );
+    }
+
+    // Show wizard when "Request Development" is clicked
+    if (showRequestForm) {
+        return (
+            <WebsiteWizard
+                currentWorkspaceId={currentWorkspaceId}
+                projectId={websiteId}
+                onComplete={() => {
+                    setShowRequestForm(false);
+                    refetch();
+                }}
+            />
+        );
+    }
+
+    // Show list of requests and details
     return (
         <ActiveProject
             devRequests={devRequests}

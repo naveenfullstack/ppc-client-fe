@@ -6,10 +6,29 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiArrowLeft, FiChevronRight } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
 import { FiCopy, FiCheck } from "react-icons/fi";
+import { MdDragIndicator } from "react-icons/md";
 import AddRecordModal from "./components/AddRecordModal";
 import ConfirmModal from "./components/ConfirmModal";
 import { useCollection } from "@/shared/hooks/cms/useCollection";
 import { useUpdateCollection } from "@/shared/hooks/cms/useUpdateCollection";
+import {
+    DndContext,
+    closestCenter,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    DragEndEvent,
+} from '@dnd-kit/core';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    useSortable,
+    verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 
 interface NavigationPath {
     label: string;
@@ -44,10 +63,88 @@ export default function CollectionDetailPage() {
     // Update collection mutation
     const updateCollectionMutation = useUpdateCollection(collectionId);
 
+    // Drag and drop sensors
+    const sensors = useSensors(
+        useSensor(PointerSensor),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+
     // Show toast notification
     const showToast = (message: string, type: 'success' | 'error') => {
         setToast({ message, type });
         setTimeout(() => setToast(null), 3000);
+    };
+
+    // Handle drag end
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+
+        if (!over || active.id === over.id || !collectionData) {
+            return;
+        }
+
+        const currentData = getCurrentData();
+        const oldIndex = currentData.findIndex((_, idx) => `record-${idx}` === active.id);
+        const newIndex = currentData.findIndex((_, idx) => `record-${idx}` === over.id);
+
+        if (oldIndex === -1 || newIndex === -1) return;
+
+        const reorderedData = arrayMove(currentData, oldIndex, newIndex);
+
+        if (navigationPath.length === 0) {
+            // Root level - update main records
+            updateCollectionMutation.mutate(
+                { records: reorderedData },
+                {
+                    onSuccess: () => {
+                        showToast('Records reordered successfully!', 'success');
+                    },
+                    onError: (error: any) => {
+                        showToast(
+                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to reorder records',
+                            'error'
+                        );
+                    }
+                }
+            );
+        } else {
+            // Nested level - update nested array
+            const updatedRecords = [...collectionData.records];
+            const lastNav = navigationPath[navigationPath.length - 1];
+
+            if (lastNav.recordIndex !== undefined) {
+                const record = { ...updatedRecords[lastNav.recordIndex] };
+
+                // Navigate to the nested field
+                let current: any = record;
+                for (let i = 0; i < lastNav.fieldPath.length - 1; i++) {
+                    const key = lastNav.fieldPath[i];
+                    current[key] = Array.isArray(current[key]) ? [...current[key]] : { ...current[key] };
+                    current = current[key];
+                }
+
+                const finalKey = lastNav.fieldPath[lastNav.fieldPath.length - 1];
+                current[finalKey] = reorderedData;
+                updatedRecords[lastNav.recordIndex] = record;
+
+                updateCollectionMutation.mutate(
+                    { records: updatedRecords },
+                    {
+                        onSuccess: () => {
+                            showToast('Items reordered successfully!', 'success');
+                        },
+                        onError: (error: any) => {
+                            showToast(
+                                error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to reorder items',
+                                'error'
+                            );
+                        }
+                    }
+                );
+            }
+        }
     };
 
     // Handle copying ID
@@ -615,128 +712,66 @@ export default function CollectionDetailPage() {
                     ) : (
                         <div className="bg-white border border-gray-200 rounded overflow-hidden">
                             <div className="overflow-x-auto">
-                                <table className="w-full min-w-max text-xs">
-                                    <thead>
-                                        <tr className="bg-gray-50 border-b border-gray-200">
-                                            <th className="py-2.5 px-4 text-xs font-medium text-gray-600 w-[40px]">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedRecords.length === currentData.length && currentData.length > 0}
-                                                    onChange={handleSelectAll}
-                                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
-                                                />
-                                            </th>
-                                            <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[140px] whitespace-nowrap">
-                                                id
-                                            </th>
-                                            {columns.filter(col => col !== 'id').map((column) => (
-                                                <th key={column} className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">
-                                                    {column}
+                                <DndContext
+                                    sensors={sensors}
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={handleDragEnd}
+                                    modifiers={[restrictToVerticalAxis]}
+                                >
+                                    <table className="w-full min-w-max text-xs">
+                                        <thead>
+                                            <tr className="bg-gray-50 border-b border-gray-200">
+                                                <th className="py-2.5 px-2 text-xs font-medium text-gray-600 w-[30px]">
+                                                    {/* Drag handle column */}
                                                 </th>
-                                            ))}
-                                            <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {filteredRecords.map((record, index) => {
-                                            const actualIndex = currentData.indexOf(record);
-                                            const flatRecord = flattenObject(record, '', actualIndex);
-                                            const recordId = record.id || flatRecord.id || '';
-                                            return (
-                                                <tr
-                                                    key={index}
-                                                    className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${index === filteredRecords.length - 1 ? 'border-b-0' : ''
-                                                        } ${selectedRecords.includes(actualIndex) ? 'bg-blue-50' : ''}`}
-                                                >
-                                                    {/* Checkbox Column */}
-                                                    <td className="px-4 py-2.5 w-[40px]">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={selectedRecords.includes(actualIndex)}
-                                                            onChange={() => handleSelectRecord(actualIndex)}
-                                                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
-                                                            onClick={(e) => e.stopPropagation()}
+                                                <th className="py-2.5 px-4 text-xs font-medium text-gray-600 w-[40px]">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedRecords.length === currentData.length && currentData.length > 0}
+                                                        onChange={handleSelectAll}
+                                                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                                                    />
+                                                </th>
+                                                <th className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[140px] whitespace-nowrap">
+                                                    id
+                                                </th>
+                                                {columns.filter(col => col !== 'id').map((column) => (
+                                                    <th key={column} className="text-left py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">
+                                                        {column}
+                                                    </th>
+                                                ))}
+                                                <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <SortableContext
+                                            items={filteredRecords.map((_, idx) => `record-${currentData.indexOf(filteredRecords[idx])}`)}                                            strategy={verticalListSortingStrategy}
+                                        >
+                                            <tbody>
+                                                {filteredRecords.map((record, index) => {
+                                                    const actualIndex = currentData.indexOf(record);
+                                                    return (
+                                                        <SortableRow
+                                                            key={`record-${actualIndex}`}
+                                                            id={`record-${actualIndex}`}
+                                                            record={record}
+                                                            actualIndex={actualIndex}
+                                                            columns={columns}
+                                                            selectedRecords={selectedRecords}
+                                                            handleSelectRecord={handleSelectRecord}
+                                                            handleCopyId={handleCopyId}
+                                                            copiedId={copiedId}
+                                                            navigateToArray={navigateToArray}
+                                                            handleOpenEditRecord={handleOpenEditRecord}
+                                                            handleDeleteRecord={handleDeleteRecord}
+                                                            flattenObject={flattenObject}
+                                                            isLastRow={index === filteredRecords.length - 1}
                                                         />
-                                                    </td>
-                                                    {/* ID Column */}
-                                                    <td className="px-4 py-2.5 min-w-[140px]">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-xs text-gray-600 font-mono">
-                                                                {recordId ? recordId.substring(0, 10) + '...' : '-'}
-                                                            </span>
-                                                            {recordId && (
-                                                                <button
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleCopyId(recordId);
-                                                                    }}
-                                                                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                                                                    title="Copy ID"
-                                                                >
-                                                                    {copiedId === recordId ? (
-                                                                        <FiCheck className="text-green-500" />
-                                                                    ) : (
-                                                                        <FiCopy />
-                                                                    )}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    {columns.filter(col => col !== 'id').map((column) => {
-                                                        const cellValue = flatRecord[column];
-                                                        const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
-
-                                                        return (
-                                                            <td key={column} className="px-4 py-2.5 min-w-[120px]">
-                                                                {isArrayCell ? (
-                                                                    <button
-                                                                        onClick={() => navigateToArray(
-                                                                            cellValue.recordIndex,
-                                                                            cellValue.fieldPath,
-                                                                            `${column} (${cellValue.count} items)`
-                                                                        )}
-                                                                        className="text-xs text-blue-600 hover:underline whitespace-nowrap"
-                                                                    >
-                                                                        {cellValue.display}
-                                                                    </button>
-                                                                ) : (
-                                                                    <span className="text-xs text-gray-600 whitespace-nowrap">
-                                                                        {typeof cellValue === 'boolean' 
-                                                                            ? (cellValue ? 'true' : 'false')
-                                                                            : (cellValue ?? '-')
-                                                                        }
-                                                                    </span>
-                                                                )}
-                                                            </td>
-                                                        );
-                                                    })}
-                                                    <td className="py-3 px-4">
-                                                        <div className="flex items-center justify-end gap-3">
-                                                            <button
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    handleOpenEditRecord(record, actualIndex);
-                                                                }}
-                                                                className="text-xs text-blue-600 hover:underline"
-                                                            >
-                                                                Edit
-                                                            </button>
-                                                            <button
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    handleDeleteRecord(actualIndex);
-                                                                }}
-                                                                className="text-xs text-red-600 hover:underline"
-                                                            >
-                                                                Delete
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </SortableContext>
+                                    </table>
+                                </DndContext>
                             </div>
                         </div>
                     )}
@@ -809,5 +844,166 @@ export default function CollectionDetailPage() {
                 </div>
             )}
         </DashboardLayout>
+    );
+}
+
+// Sortable Row Component
+interface SortableRowProps {
+    id: string;
+    record: any;
+    actualIndex: number;
+    columns: string[];
+    selectedRecords: number[];
+    handleSelectRecord: (index: number) => void;
+    handleCopyId: (id: string) => void;
+    copiedId: string | null;
+    navigateToArray: (recordIndex: number, fieldPath: string[], label: string) => void;
+    handleOpenEditRecord: (record: any, index: number) => void;
+    handleDeleteRecord: (index: number) => void;
+    flattenObject: (obj: any, prefix?: string, recordIndex?: number, parentPath?: string[]) => any;
+    isLastRow: boolean;
+}
+
+function SortableRow({
+    id,
+    record,
+    actualIndex,
+    columns,
+    selectedRecords,
+    handleSelectRecord,
+    handleCopyId,
+    copiedId,
+    navigateToArray,
+    handleOpenEditRecord,
+    handleDeleteRecord,
+    flattenObject,
+    isLastRow,
+}: SortableRowProps) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+    };
+
+    const flatRecord = flattenObject(record, '', actualIndex);
+    const recordId = record.id || flatRecord.id || '';
+
+    return (
+        <tr
+            ref={setNodeRef}
+            style={style}
+            className={`border-b border-gray-200 hover:bg-gray-50 transition-colors ${isLastRow ? 'border-b-0' : ''
+                } ${selectedRecords.includes(actualIndex) ? 'bg-blue-50' : ''} ${isDragging ? 'bg-blue-100' : ''}`}
+        >
+            {/* Drag Handle Column */}
+            <td className="px-2 py-2.5 w-[30px]">
+                <div
+                    {...attributes}
+                    {...listeners}
+                    className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    <MdDragIndicator className="text-lg" />
+                </div>
+            </td>
+
+            {/* Checkbox Column */}
+            <td className="px-4 py-2.5 w-[40px]">
+                <input
+                    type="checkbox"
+                    checked={selectedRecords.includes(actualIndex)}
+                    onChange={() => handleSelectRecord(actualIndex)}
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                    onClick={(e) => e.stopPropagation()}
+                />
+            </td>
+
+            {/* ID Column */}
+            <td className="px-4 py-2.5 min-w-[140px]">
+                <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600 font-mono">
+                        {recordId ? recordId.substring(0, 10) + '...' : '-'}
+                    </span>
+                    {recordId && (
+                        <button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopyId(recordId);
+                            }}
+                            className="text-gray-400 hover:text-gray-600 transition-colors"
+                            title="Copy ID"
+                        >
+                            {copiedId === recordId ? (
+                                <FiCheck className="text-green-500" />
+                            ) : (
+                                <FiCopy />
+                            )}
+                        </button>
+                    )}
+                </div>
+            </td>
+
+            {/* Data Columns */}
+            {columns.filter(col => col !== 'id').map((column) => {
+                const cellValue = flatRecord[column];
+                const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
+
+                return (
+                    <td key={column} className="px-4 py-2.5 min-w-[120px]">
+                        {isArrayCell ? (
+                            <button
+                                onClick={() => navigateToArray(
+                                    cellValue.recordIndex,
+                                    cellValue.fieldPath,
+                                    `${column} (${cellValue.count} items)`
+                                )}
+                                className="text-xs text-blue-600 hover:underline whitespace-nowrap"
+                            >
+                                {cellValue.display}
+                            </button>
+                        ) : (
+                            <span className="text-xs text-gray-600 whitespace-nowrap">
+                                {typeof cellValue === 'boolean'
+                                    ? (cellValue ? 'true' : 'false')
+                                    : (cellValue ?? '-')
+                                }
+                            </span>
+                        )}
+                    </td>
+                );
+            })}
+
+            {/* Actions Column */}
+            <td className="py-3 px-4">
+                <div className="flex items-center justify-end gap-3">
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenEditRecord(record, actualIndex);
+                        }}
+                        className="text-xs text-blue-600 hover:underline"
+                    >
+                        Edit
+                    </button>
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteRecord(actualIndex);
+                        }}
+                        className="text-xs text-red-600 hover:underline"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </td>
+        </tr>
     );
 }

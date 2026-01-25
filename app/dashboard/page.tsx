@@ -11,12 +11,20 @@ import Loader from "@/shared/components/loaders/Loader";
 import Link from "next/link";
 import Cookies from "js-cookie";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { Workspace } from "@/api";
+import { Workspace, apiClient, API_ENDPOINTS } from "@/api";
 
 export default function Dashboard() {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
+  const [showCreateWebsiteModal, setShowCreateWebsiteModal] = useState(false);
+  const [websiteName, setWebsiteName] = useState("");
+  const [websiteSlug, setWebsiteSlug] = useState("");
+  const [websiteDescription, setWebsiteDescription] = useState("");
+  const [websiteTags, setWebsiteTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+  const [isCreatingWebsite, setIsCreatingWebsite] = useState(false);
+  const [createError, setCreateError] = useState("");
   const user = getUser();
   const { data: workspacesData } = useWorkspaces();
 
@@ -79,6 +87,68 @@ export default function Dashboard() {
                   >
                     Create Workspace
                   </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Website Creation Infographic Card */}
+          <div className="mb-6">
+            <div className="bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100 border border-blue-200 rounded-lg p-6 cursor-pointer transition-all">
+              <div className="flex items-start gap-4">
+                {/* Icon */}
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center">
+                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="text-base font-semibold text-gray-900">Launch Your Project Today</h3>
+                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">New</span>
+                  </div>
+                  <p className="text-xs text-gray-600 mb-3">Turn your ideas into reality with our streamlined set of solutions. From concept to launch in just a few steps.</p>
+
+                  {/* Quick Stats */}
+                  <div className="flex flex-wrap gap-4 mb-3">
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      <span className="text-xs text-gray-700">Professional Design</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      <span className="text-xs text-gray-700">Fast Delivery</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      <span className="text-xs text-gray-700">Full Support</span>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowCreateWebsiteModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-cyan-600 rounded-md hover:from-blue-700 hover:to-cyan-700"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                      </svg>
+                      <span>Create Website</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -364,6 +434,231 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      {/* Create Website Form Modal */}
+      {showCreateWebsiteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setShowCreateWebsiteModal(false)}>
+          <div className="bg-white rounded-lg max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div className="bg-white px-6 py-4 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Create New Website</h2>
+                  <p className="text-xs text-gray-500 mt-0.5">Enter your website details to get started</p>
+                </div>
+                <button onClick={() => setShowCreateWebsiteModal(false)} className="text-gray-400 hover:text-gray-600">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Form Content */}
+            <div className="p-6 space-y-4">
+              {createError && (
+                <div className="px-3 py-2 bg-red-50 border border-red-200 rounded text-xs text-red-800">
+                  {createError}
+                </div>
+              )}
+
+              {/* Website Name */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  Website or WebApp Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={websiteName}
+                  onChange={(e) => {
+                    setWebsiteName(e.target.value);
+                    // Auto-generate slug
+                    const slug = e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                    setWebsiteSlug(slug);
+                  }}
+                  placeholder="e.g., My Portfolio Website"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                />
+              </div>
+
+              {/* Slug */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  Slug <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={websiteSlug}
+                  onChange={(e) => setWebsiteSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  placeholder="my-portfolio-website"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                />
+                <p className="mt-1 text-xs text-gray-500">URL-friendly identifier (auto-generated, but you can edit it)</p>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  Description
+                </label>
+                <textarea
+                  value={websiteDescription}
+                  onChange={(e) => setWebsiteDescription(e.target.value)}
+                  placeholder="Brief description of your website..."
+                  rows={3}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                />
+              </div>
+
+              {/* Tags */}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  Tags
+                </label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter' && tagInput.trim()) {
+                        e.preventDefault();
+                        if (!websiteTags.includes(tagInput.trim())) {
+                          setWebsiteTags([...websiteTags, tagInput.trim()]);
+                        }
+                        setTagInput('');
+                      }
+                    }}
+                    placeholder="Add a tag..."
+                    className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (tagInput.trim() && !websiteTags.includes(tagInput.trim())) {
+                        setWebsiteTags([...websiteTags, tagInput.trim()]);
+                        setTagInput('');
+                      }
+                    }}
+                    className="px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 border border-blue-700"
+                  >
+                    Add
+                  </button>
+                </div>
+                {websiteTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {websiteTags.map((tag, index) => (
+                      <span key={index} className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-200">
+                        {tag}
+                        <button
+                          onClick={() => setWebsiteTags(websiteTags.filter((_, i) => i !== index))}
+                          className="hover:text-blue-900"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-1 text-xs text-gray-500">Press Enter or click Add to add tags</p>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex gap-3">
+              <button
+                onClick={() => setShowCreateWebsiteModal(false)}
+                className="flex-1 px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                disabled={isCreatingWebsite}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (!websiteName.trim() || !websiteSlug.trim()) {
+                    setCreateError('Please fill in all required fields');
+                    return;
+                  }
+
+                  if (!selectedWorkspace?.workspaceId) {
+                    setCreateError('No workspace selected');
+                    return;
+                  }
+
+                  setIsCreatingWebsite(true);
+                  setCreateError('');
+
+                  try {
+                    // Prepare request body
+                    const requestBody: {
+                      name: string;
+                      slug: string;
+                      description?: string;
+                      tags?: string[];
+                    } = {
+                      name: websiteName,
+                      slug: websiteSlug,
+                    };
+
+                    // Add optional fields only if they have values
+                    if (websiteDescription.trim()) {
+                      requestBody.description = websiteDescription;
+                    }
+                    if (websiteTags.length > 0) {
+                      requestBody.tags = websiteTags;
+                    }
+
+                    // Call API using the same endpoint as create-website page
+                    const response = await apiClient.post(
+                      API_ENDPOINTS.ADD_WEBSITE(selectedWorkspace.workspaceId),
+                      requestBody
+                    );
+
+                    const websiteId = response.data?.website?.id || response.data?.id;
+                    console.log('Website created:', response.data);
+
+                    // Reset form
+                    setWebsiteName('');
+                    setWebsiteSlug('');
+                    setWebsiteDescription('');
+                    setWebsiteTags([]);
+                    setTagInput('');
+                    setShowCreateWebsiteModal(false);
+
+                    // Navigate to the specific website page
+                    if (websiteId) {
+                      router.push(`/dashboard/build-hub/web-builder/${websiteId}`);
+                    } else {
+                      router.push('/dashboard/build-hub/web-builder');
+                    }
+                  } catch (error: any) {
+                    console.error('Error creating website:', error);
+                    setCreateError(error?.response?.data?.message || 'Failed to create website. Please try again.');
+                  } finally {
+                    setIsCreatingWebsite(false);
+                  }
+                }}
+                className="flex-1 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-blue-700 flex items-center justify-center gap-2"
+                disabled={isCreatingWebsite || !websiteName.trim() || !websiteSlug.trim()}
+              >
+                {isCreatingWebsite ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Creating...</span>
+                  </>
+                ) : (
+                  'Create Website'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 }
