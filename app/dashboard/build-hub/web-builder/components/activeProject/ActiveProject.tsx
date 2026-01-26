@@ -380,13 +380,13 @@ export default function ActiveProject({
                         {selectedRequest.process && selectedRequest.process.length > 0 ? (
                             selectedRequest.process.map((processStep, index) => (
                                 <div key={processStep.processId || index} className="p-3 rounded border border-gray-300 bg-white flex items-start gap-3 justify-between">
-                                    <div className="flex items-start gap-3">
+                                    <div className="flex items-start gap-3 flex-1 min-w-0">
                                         {processStep.isCompleted ? (
-                                            <IoIosCheckmarkCircleOutline className="text-green-600 text-2xl" />
+                                            <IoIosCheckmarkCircleOutline className="text-green-600 text-2xl flex-shrink-0" />
                                         ) : (
-                                            <VscLoading className="text-orange-400 text-2xl animate-spin" />
+                                            <VscLoading className="text-orange-400 text-2xl animate-spin flex-shrink-0" />
                                         )}
-                                        <div className="space-y-2">
+                                        <div className="space-y-2 flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
                                                 <p className="text-sm font-semibold">{processStep.name}</p>
                                                 {processStep.approval && (
@@ -396,12 +396,19 @@ export default function ActiveProject({
                                                 )}
                                             </div>
                                             {processStep.domain && (
-                                                <a href={processStep.domain} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-600 text-sm font-semibold">
-                                                    {processStep.domain.replace(/^https?:\/\//, '')}<FaLink />
+                                                <a 
+                                                    href={processStep.domain} 
+                                                    target="_blank" 
+                                                    rel="noopener noreferrer" 
+                                                    className="flex items-center gap-1 text-blue-600 text-sm font-semibold hover:text-blue-800 truncate max-w-full"
+                                                    title={processStep.domain}
+                                                >
+                                                    <span className="truncate">{processStep.domain.replace(/^https?:\/\//, '')}</span>
+                                                    <FaLink className="flex-shrink-0" />
                                                 </a>
                                             )}
                                             {processStep.attachments && processStep.attachments.length > 0 && (
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-2 flex-wrap">
                                                     {processStep.attachments.map((attachment, attIndex) => (
                                                         <button
                                                             key={attachment.assetId || attIndex}
@@ -421,8 +428,8 @@ export default function ActiveProject({
                                             )}
                                         </div>
                                     </div>
-                                    <div className="space-y-2">
-                                        <p className="text-sm font-semibold">
+                                    <div className="space-y-2 flex-shrink-0">
+                                        <p className="text-sm font-semibold whitespace-nowrap">
                                             {new Date(processStep.lastUpdatedDate || processStep.createdDate).toLocaleDateString('en-US', {
                                                 month: 'short',
                                                 day: 'numeric',

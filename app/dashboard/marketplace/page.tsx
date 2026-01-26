@@ -5,10 +5,38 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
 import useMarketplace from '@/shared/hooks/useMarketplace';
 import MarketplaceSkeleton from '@/shared/components/skeletons/MarketplaceSkeleton';
+import { useSubscription } from '@/shared/hooks/useSubscription';
+import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
+import Cookies from 'js-cookie';
+import { useState, useEffect } from 'react';
 
 export default function Marketplace() {
     const router = useRouter();
     const { data, isLoading, isError, refetch } = useMarketplace();
+    const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
+
+    const { data: workspacesData } = useWorkspaces();
+    const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
+
+    useEffect(() => {
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved && workspacesData?.workspaces) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                const workspace = workspacesData.workspaces.find(w => w.workspaceId === workspaceData.workspaceId);
+                if (workspace) {
+                    setSelectedWorkspace(workspace);
+                }
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
+            }
+        }
+    }, [workspacesData]);
+
+    // Get list of installed app IDs
+    const installedAppIds = new Set(
+        subscriptionData?.billing?.subscriptionPlans?.map((plan: any) => plan.appId) || []
+    );
 
     return (
         <DashboardLayout className="max-[769px]:p-4 p-6 space-y-6">
@@ -75,6 +103,8 @@ export default function Marketplace() {
                                         ? `Starting from $${price.toFixed(2)}`
                                         : 'Free trial available');
 
+                                const isInstalled = installedAppIds.has(app.appId);
+
                                 return (
                                     <div
                                         key={app.appId}
@@ -85,7 +115,17 @@ export default function Marketplace() {
                                             <img className="w-12 h-12 rounded flex-shrink-0 object-cover" src={img} alt={app.appName} />
                                             <div className="flex-1 min-w-0">
                                                 <p className="font-semibold text-sm text-gray-900 truncate">{app.appName}</p>
-                                                <p className="text-xs text-gray-500 mt-0.5">{priceLabel}</p>
+                                                <div className="flex items-center gap-2 mt-0.5">
+                                                    <p className="text-xs text-gray-500">{priceLabel}</p>
+                                                    {isInstalled && (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-green-50 text-green-700 text-xs font-medium rounded border border-green-200 flex-shrink-0">
+                                                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                            </svg>
+                                                            Installed
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <p className="text-xs text-gray-600 mt-2 line-clamp-2">{app.description || 'No description available'}</p>
                                             </div>
                                         </div>

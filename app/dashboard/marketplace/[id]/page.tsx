@@ -9,12 +9,19 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import useMarketplaceDetail from '@/shared/hooks/useMarketplaceDetail';
 import MarketplaceDetailSkeleton from '@/shared/components/skeletons/MarketplaceDetailSkeleton';
+import { useSubscription } from '@/shared/hooks/useSubscription';
+import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
+import Cookies from 'js-cookie';
 
 export default function AppDetailPage() {
     const params = useParams();
     const router = useRouter();
     const [currentSlide, setCurrentSlide] = useState(0);
     const [showStickyHeader, setShowStickyHeader] = useState(false);
+    const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
+
+    const { data: workspacesData } = useWorkspaces();
+    const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
 
     useEffect(() => {
         const handleScroll = () => {
@@ -26,11 +33,31 @@ export default function AppDetailPage() {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
+    useEffect(() => {
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved && workspacesData?.workspaces) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                const workspace = workspacesData.workspaces.find(w => w.workspaceId === workspaceData.workspaceId);
+                if (workspace) {
+                    setSelectedWorkspace(workspace);
+                }
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
+            }
+        }
+    }, [workspacesData]);
+
     const { id } = params as { id?: string };
     const { data, isLoading, isError, error, refetch } = useMarketplaceDetail(id);
 
     const app = data?.app;
     const billing = data?.billing;
+
+    // Check if app is already installed
+    const isInstalled = subscriptionData?.billing?.subscriptionPlans?.some(
+        (plan: any) => plan.appId === id
+    );
 
     const errorMessage = isError ? (error as any)?.response?.data?.message || (error as any)?.message || 'Failed to load app details' : null;
 
@@ -80,12 +107,21 @@ export default function AppDetailPage() {
                                 </p>
                             </div>
                         </div>
-                        <button
-                            onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
-                            className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
-                        >
-                            Install
-                        </button>
+                        {isInstalled ? (
+                            <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 text-sm font-medium rounded-lg border border-green-200">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                </svg>
+                                Installed
+                            </div>
+                        ) : (
+                            <button
+                                onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
+                                className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
+                            >
+                                Install
+                            </button>
+                        )}
                     </div>
                 </div>
             )}
@@ -249,12 +285,27 @@ export default function AppDetailPage() {
                                         <div key={plan.id} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                                             <p className="text-xs text-gray-600 mb-1">{plan.name}</p>
                                             <p className="text-xl font-bold text-gray-900 mb-1">
-                                                ${plan.monthlyPrice} <span className="text-xs font-normal text-gray-600">/ month</span>
+                                                {(plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && (plan.annualPrice === 0 || plan.annualPrice === "0" || !plan.annualPrice) ? (
+                                                    plan.payAsYouGo ? (
+                                                        <>Pay as you go</>
+                                                    ) : (
+                                                        <>FREE</>
+                                                    )
+                                                ) : (
+                                                    <>
+                                                        ${plan.monthlyPrice} <span className="text-xs font-normal text-gray-600">/ month</span>
+                                                    </>
+                                                )}
                                             </p>
-                                            {plan.annualPrice && (
+                                            {plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" && (
                                                 <p className="text-xs text-gray-600 mb-2">or ${plan.annualPrice}/year</p>
                                             )}
-                                            <p className="text-xs text-gray-600 mb-4">{plan.description || ''}</p>
+                                            {plan.payAsYouGo && (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && plan.basePrice > 0 && (
+                                                <p className="text-xs text-gray-600 mb-2">Base price: ${plan.basePrice} + Pay as you go</p>
+                                            )}
+                                            {plan.description && plan.description !== "0" && plan.description !== 0 && (
+                                                <p className="text-xs text-gray-600 mb-4">{plan.description}</p>
+                                            )}
                                             <ul className="space-y-2">
                                                 {plan.features?.map((f: any) => (
                                                     <li key={f.id} className="flex items-start gap-2 text-xs text-gray-700">

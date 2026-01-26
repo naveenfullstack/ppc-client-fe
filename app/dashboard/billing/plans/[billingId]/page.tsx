@@ -5,6 +5,11 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useBilling } from '@/shared/hooks/useBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon, HiOutlineCheck as CheckIcon } from 'react-icons/hi2';
+import { apiClient, API_ENDPOINTS } from '@/api';
+import Cookies from 'js-cookie';
+import Toast from '@/shared/components/Toast';
+import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
+import { useSubscription } from '@/shared/hooks/useSubscription';
 
 export default function BillingPlansPage() {
     const router = useRouter();
@@ -12,33 +17,176 @@ export default function BillingPlansPage() {
     const searchParams = useSearchParams();
     const billingId = params.billingId as string;
     const currentPlanId = searchParams.get('planId');
+    const appId = searchParams.get('appId'); // For marketplace apps
 
+    const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
     const { data: billingData, isLoading } = useBilling(billingId);
+    const { data: workspacesData } = useWorkspaces();
+    const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
+    const [isChangingPlan, setIsChangingPlan] = useState(false);
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+    const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({
+        show: false,
+        message: '',
+        type: 'success',
+    });
 
-    const handlePlanAction = (planId: string, action: 'upgrade' | 'downgrade') => {
-        // Implement upgrade/downgrade logic
-        console.log(`${action} to plan:`, planId);
+    useEffect(() => {
+        const saved = Cookies.get('pepcut_selected_workspace');
+        if (saved && workspacesData?.workspaces) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                const workspace = workspacesData.workspaces.find((w: any) => w.workspaceId === workspaceData.workspaceId);
+                if (workspace) {
+                    setSelectedWorkspace(workspace);
+                }
+            } catch (e) {
+                console.error('Failed to parse saved workspace:', e);
+            }
+        }
+    }, [workspacesData]);
+
+    const handlePlanAction = async (planId: string, action: 'upgrade' | 'downgrade') => {
+        const workspaceCookie = Cookies.get('pepcut_selected_workspace');
+        if (!workspaceCookie) {
+            setToast({ show: true, message: 'No workspace selected', type: 'error' });
+            return;
+        }
+
+        // Parse workspace ID from cookie
+        let workspaceId: string;
+        try {
+            const workspaceData = JSON.parse(workspaceCookie);
+            workspaceId = workspaceData.workspaceId;
+        } catch (e) {
+            workspaceId = workspaceCookie;
+        }
+
+        if (!workspaceId) {
+            setToast({ show: true, message: 'Invalid workspace data', type: 'error' });
+            return;
+        }
+
+        // Get the selected plan data
+        const selectedPlan = plans.find((plan: any) => plan.id === planId);
+        if (!selectedPlan) {
+            setToast({ show: true, message: 'Invalid plan selected', type: 'error' });
+            return;
+        }
+
+        // Determine if plan is pay-as-you-go or annual
+        const isPayAsYouGo = selectedPlan.payAsYouGo || false;
+        const isFree = Number(selectedPlan.monthlyPrice) === 0;
+        // Free plans and pay-as-you-go always monthly (isAnnual: false)
+        const isAnnual = !isFree && !isPayAsYouGo && billingCycle === 'annual' && selectedPlan.annualPrice > 0;
+
+        // Check if this is workspace billing (using workspace billing ID as identifier)
+        const WORKSPACE_BILLING_ID = '0a0e11d0-2420-4383-aeda-c2a09c65004a';
+        const isWorkspaceSubscription = billingId === WORKSPACE_BILLING_ID;
+
+        // Construct payload based on whether it's workspace or app subscription
+        const requestBody: any = {
+            workspaceId: workspaceId,
+            billingId: billingId, // Use the current billing ID from URL
+            planId: planId,
+            isAnnual: isAnnual,
+            isPayAsYouGo: isPayAsYouGo,
+        };
+
+        // If it's workspace subscription, add workspace flag
+        // Otherwise, add appId from searchParams
+        if (isWorkspaceSubscription) {
+            requestBody.workspace = true;
+        } else {
+            // For app subscriptions, find appId from subscriptionPlans by matching billingId
+            let appIdToSend = appId;
+
+            if (!appIdToSend && subscriptionData?.billing?.subscriptionPlans) {
+                const matchingPlan = subscriptionData.billing.subscriptionPlans.find(
+                    (plan: any) => plan.billingId === billingId
+                );
+                appIdToSend = matchingPlan?.appId;
+            }
+
+            if (!appIdToSend) {
+                setToast({ show: true, message: 'App ID not found for this subscription', type: 'error' });
+                return;
+            }
+            requestBody.appId = appIdToSend;
+        }
+
+        console.log('Plan change payload:', requestBody);
+
+        try {
+            setIsChangingPlan(true);
+            const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, requestBody);
+
+            setToast({ show: true, message: `Successfully ${action}d to ${selectedPlan.name}!`, type: 'success' });
+
+            // Redirect back to billing page after success
+            setTimeout(() => {
+                router.push('/dashboard/billing');
+            }, 1500);
+        } catch (error: any) {
+            const errorMessage = error?.response?.data?.message || `Failed to ${action} plan. Please try again.`;
+            setToast({ show: true, message: errorMessage, type: 'error' });
+            console.error('Plan change error:', error);
+        } finally {
+            setIsChangingPlan(false);
+        }
     };
 
-    const plans = billingData?.billing?.plans || [];
+    const plans = (billingData as any)?.billing?.plans || [];
     const currentPlanIndex = plans.findIndex((plan: any) => plan.id === currentPlanId);
 
     return (
         <DashboardLayout className="p-6 bg-gray-50">
+            {toast.show && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast({ ...toast, show: false })}
+                />
+            )}
             <div className="space-y-6">
                 {/* Header */}
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => router.back()}
-                        className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    >
-                        <ArrowLeftIcon className="w-5 h-5 text-gray-600" />
-                    </button>
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Choose Your Plan</h1>
-                        <p className="text-sm text-gray-500 mt-1">
-                            {billingData?.billing?.billingName || 'Select a plan that works best for you'}
-                        </p>
+                <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <button
+                            onClick={() => router.back()}
+                            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                        >
+                            <ArrowLeftIcon className="w-5 h-5 text-gray-600" />
+                        </button>
+                        <div>
+                            <h1 className="text-2xl font-bold text-gray-900">Choose Your Plan</h1>
+                            <p className="text-sm text-gray-500 mt-1">
+                                {(billingData as any)?.billing?.billingName || 'Select a plan that works best for you'}
+                            </p>
+                        </div>
+                    </div>
+                    {/* Billing Cycle Toggle */}
+                    <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-lg">
+                        <button
+                            type="button"
+                            onClick={() => setBillingCycle('monthly')}
+                            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${billingCycle === 'monthly'
+                                ? 'bg-white text-gray-900 shadow-sm'
+                                : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                        >
+                            Monthly
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setBillingCycle('annual')}
+                            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${billingCycle === 'annual'
+                                ? 'bg-white text-gray-900 shadow-sm'
+                                : 'text-gray-600 hover:text-gray-900'
+                                }`}
+                        >
+                            Annual
+                        </button>
                     </div>
                 </div>
 
@@ -94,14 +242,22 @@ export default function BillingPlansPage() {
                                                         <p className="text-lg font-bold text-gray-900">Pay as you go</p>
                                                         <p className="text-xs text-gray-500">Base Price + usage</p>
                                                     </>
-                                                ) : plan.monthlyPrice === 0 ? (
+                                                ) : (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") ? (
                                                     <p className="text-2xl font-bold text-gray-900">FREE</p>
                                                 ) : (
                                                     <>
                                                         <p className="text-2xl font-bold text-gray-900">
-                                                            ${plan.monthlyPrice?.toFixed(1)}
+                                                            {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0
+                                                                ? `$${parseFloat(plan.annualPrice).toFixed(2)}`
+                                                                : `$${parseFloat(plan.monthlyPrice).toFixed(2)}`
+                                                            }
                                                         </p>
-                                                        <p className="text-xs text-gray-500">per month</p>
+                                                        <p className="text-xs text-gray-500">
+                                                            {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0
+                                                                ? 'per year'
+                                                                : 'per month'
+                                                            }
+                                                        </p>
                                                     </>
                                                 )}
                                             </div>
@@ -139,23 +295,56 @@ export default function BillingPlansPage() {
                                                 ) : canUpgrade ? (
                                                     <button
                                                         onClick={() => handlePlanAction(plan.id, 'upgrade')}
-                                                        className="w-full py-2 px-3 text-xs font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity"
+                                                        disabled={isChangingPlan}
+                                                        className="w-full py-2 px-3 text-xs font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                                     >
-                                                        Upgrade
+                                                        {isChangingPlan ? (
+                                                            <>
+                                                                <svg className="animate-spin h-3 w-3 text-white" fill="none" viewBox="0 0 24 24">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                </svg>
+                                                                Upgrading...
+                                                            </>
+                                                        ) : (
+                                                            'Upgrade'
+                                                        )}
                                                     </button>
                                                 ) : canDowngrade ? (
                                                     <button
                                                         onClick={() => handlePlanAction(plan.id, 'downgrade')}
-                                                        className="w-full py-2 px-3 text-xs font-medium bg-white text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                                        disabled={isChangingPlan}
+                                                        className="w-full py-2 px-3 text-xs font-medium bg-white text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                                     >
-                                                        Downgrade
+                                                        {isChangingPlan ? (
+                                                            <>
+                                                                <svg className="animate-spin h-3 w-3 text-gray-700" fill="none" viewBox="0 0 24 24">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                </svg>
+                                                                Downgrading...
+                                                            </>
+                                                        ) : (
+                                                            'Downgrade'
+                                                        )}
                                                     </button>
                                                 ) : (
                                                     <button
                                                         onClick={() => handlePlanAction(plan.id, 'upgrade')}
-                                                        className="w-full py-2 px-3 text-xs font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity"
+                                                        disabled={isChangingPlan}
+                                                        className="w-full py-2 px-3 text-xs font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                                                     >
-                                                        Select Plan
+                                                        {isChangingPlan ? (
+                                                            <>
+                                                                <svg className="animate-spin h-3 w-3 text-white" fill="none" viewBox="0 0 24 24">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                </svg>
+                                                                Selecting...
+                                                            </>
+                                                        ) : (
+                                                            'Select Plan'
+                                                        )}
                                                     </button>
                                                 )}
                                             </div>

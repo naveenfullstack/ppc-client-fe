@@ -565,9 +565,7 @@ export default function BillingPage() {
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-semibold text-gray-900">
                                 Subscription Plans {multipleBillingData?.billings && multipleBillingData.billings.length > 0 && (
-                                    <span>({multipleBillingData.billings.filter(billing =>
-                                        billing.plans.find(plan => plan.id === subscriptionData?.billing?.workspaceBilling?.planId)
-                                    ).length})</span>
+                                    <span>({multipleBillingData.billings.length})</span>
                                 )}
                             </h2>
                             <button
@@ -586,17 +584,20 @@ export default function BillingPage() {
                                 </div>
                             ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
                                 <>
-                                    {multipleBillingData.billings.map((billing) => {
-                                        // Find the active plan for this billing
-                                        const activePlan = billing.plans.find(
-                                            plan => plan.id === subscriptionData?.billing?.workspaceBilling?.planId
-                                        );
+                                    {multipleBillingData.billings.slice(0, 3).map((billing) => {
+                                        // Get the current active plan from workspace billing
+                                        const currentPlanId = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId
+                                            ? subscriptionData?.billing?.workspaceBilling?.planId
+                                            : billing.plans[0]?.id; // Default to first plan if no active plan
 
-                                        // Only render if there's an active plan
+                                        const activePlan = billing.plans.find(plan => plan.id === currentPlanId) || billing.plans[0];
+
                                         if (!activePlan) return null;
 
                                         // Determine if subscription is annual based on workspace or subscription data
-                                        const isAnnual = subscriptionData?.billing?.workspaceBilling?.annualy || false;
+                                        const isAnnual = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId
+                                            ? subscriptionData?.billing?.workspaceBilling?.annualy || false
+                                            : false;
                                         const price = isAnnual ? activePlan.annualPrice : activePlan.monthlyPrice;
                                         const showPrice = !activePlan.payAsYouGo;
                                         const isFree = price === 0;
@@ -617,7 +618,7 @@ export default function BillingPage() {
                                                                 {isAnnual ? 'Annually' : 'Monthly'}
                                                             </span>
                                                         </div>
-                                                        <p className="text-xs text-gray-600">{activePlan.description} - {billing.billingName}</p>
+                                                        <p className="text-xs text-gray-600">{activePlan.description} - <strong>{billing.billingName}</strong></p>
                                                         {activePlan.payAsYouGo && (
                                                             <p className="text-xs text-amber-600 mt-1 font-medium">Pay as you go</p>
                                                         )}

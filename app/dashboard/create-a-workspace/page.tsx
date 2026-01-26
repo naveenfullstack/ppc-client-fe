@@ -32,7 +32,7 @@ export default function CreateAWorkspacePage() {
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState("");
     const [isDragging, setIsDragging] = useState(false);
-    const { data: billingData, isLoading: loadingPlans, error: billingError, refetch: refetchBilling } = useBilling();
+    const { data: billingData, isLoading: loadingPlans, error: billingError, refetch: refetchBilling } = useBilling("0a0e11d0-2420-4383-aeda-c2a09c65004a");
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
     const [assetId, setAssetId] = useState("");

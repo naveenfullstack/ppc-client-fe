@@ -22,6 +22,8 @@ interface PricingPlan {
 
 interface BillingData {
     billing: {
+        appId?: string | null;
+        billingId?: string;
         id: string;
         billingName?: string;
         plans: PricingPlan[];
@@ -41,6 +43,8 @@ export const useBilling = (billingId?: string) => {
             return {
                 billing: {
                     id: id,
+                    billingId: id,
+                    appId: response.data?.billing?.appId || response.data?.appId || null,
                     billingName: response.data?.billing?.billingName || response.data?.billingName,
                     plans: plansData || []
                 }

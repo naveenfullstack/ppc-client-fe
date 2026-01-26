@@ -100,6 +100,8 @@ export const API_ENDPOINTS = {
   // Marketplace
   MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
   MARKETPLACE_DETAILED: (appId: string) => `${API_BASE_URLS.ADMIN}/apps/detailed/${appId}`,
+  INSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/install`,
+  CHNAGE_PLAN: `${API_BASE_URLS.MAIN}/billing/apps/change-plan`,
 
   // Password Manager
   PASSWORDS: `${API_BASE_URLS.MAIN}/main/passwords/`,
