@@ -51,7 +51,7 @@ export default function DashboardLayout({ children, className = "", requireDeskt
                                     <button
                                         onClick={() => {
                                             logout();
-                                            router.push("/auth");
+                                            // Navigation is now handled by logout() via window.location.href
                                         }}
                                         className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded transition-colors inline-flex items-center gap-2"
                                     >

@@ -17,7 +17,7 @@ const ENV_URLS = {
   },
   qa: {
     MAIN: 'https://qa.api.pepcut.com', // Update with your dev URL
-    ADMIN: 'https://api.admin.pepcut.com'
+    ADMIN: 'https://api.admin.pepcut.com',  
   },
 };
 
@@ -96,6 +96,7 @@ export const API_ENDPOINTS = {
   SET_SECONDARY_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-secondary`,
   BUDGET: (billingId: string) => `${API_BASE_URLS.MAIN}/billing/budget/${billingId}`,
   PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
+  SUBSCRIPTION_PLANS: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/plans/${subscriptionId}`,
 
   // Marketplace
   MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
@@ -230,6 +231,7 @@ export interface Workspace {
   assetId: string;
   assetUrl: string;
   billingID: string;
+  subscriptionId: string; // Added - API returns this
   billingDate: string;
   planID: string;
   superAdmins: SuperAdmin[];

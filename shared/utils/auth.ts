@@ -142,5 +142,13 @@ export const logout = (): void => {
         });
       });
     }
+
+    // Dispatch a custom event to notify components to clear their state and React Query cache
+    window.dispatchEvent(new Event('user-logged-out'));
+    
+    // Trigger a hard reload after a short delay to ensure all state is cleared
+    setTimeout(() => {
+      window.location.href = '/auth';
+    }, 100);
   }
 };

@@ -12,9 +12,11 @@ import { User } from "@/api";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { IoMenu } from "react-icons/io5";
 import DefaultSideMenu from "../sideMenu/defaultSideMenu";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function DefaultHeader() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -64,8 +66,10 @@ export default function DefaultHeader() {
   };
 
   const handleLogout = () => {
+    // Clear React Query cache before logout
+    queryClient.clear();
     logout();
-    router.push("/auth");
+    // Note: logout() now handles navigation via window.location.href
   };
 
   const handleCloseSideMenu = () => {

@@ -10,6 +10,7 @@ import { AiTwotoneShop } from "react-icons/ai";
 import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+import { useSubscriptionPlans } from "@/shared/hooks/useSubscriptionPlans";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
 import { TbWorldWww } from "react-icons/tb";
@@ -62,6 +63,7 @@ export default function DefaultSideMenu() {
                 companyName: defaultWorkspace.companyName,
                 s3Url: defaultWorkspace.s3Url,
                 billingID: defaultWorkspace.billingID,
+                subscriptionId: defaultWorkspace.subscriptionId,
                 planID: defaultWorkspace.planID
             }), {
                 expires: 365, // 1 year
@@ -76,16 +78,62 @@ export default function DefaultSideMenu() {
     const currentWorkspace = data?.workspaces?.find(w => w.workspaceId === selectedWorkspaceId)
         || data?.workspaces?.[0];
 
+    // Log workspace subscription details initially
+    useEffect(() => {
+        if (currentWorkspace) {
+            console.log('=== Current Workspace Details ===');
+            console.log('Workspace:', currentWorkspace);
+            console.log('subscriptionId:', currentWorkspace.subscriptionId);
+            console.log('billingID:', currentWorkspace.billingID);
+            console.log('planID:', currentWorkspace.planID);
+            console.log('workspaceId:', currentWorkspace.workspaceId);
+        }
+    }, [currentWorkspace]);
+
     // Get other workspaces for dropdown
     const otherWorkspaces = data?.workspaces?.filter(w => w.workspaceId !== currentWorkspace?.workspaceId) || [];
+
+    // Get subscription ID from workspace (use subscriptionId, fallback to billingID)
+    const subscriptionId = currentWorkspace?.subscriptionId || currentWorkspace?.billingID;
+
+    // Fetch subscription plans
+    const { data: subscriptionPlansData, isLoading: plansLoading, error: plansError } = useSubscriptionPlans(subscriptionId);
+
+    // Debug subscription plans
+    useEffect(() => {
+        if (subscriptionId) {
+            console.log('🔑 Using subscriptionId:', subscriptionId);
+        }
+        if (subscriptionPlansData) {
+            console.log('✅ Subscription plans loaded:', subscriptionPlansData);
+        }
+        if (plansError) {
+            console.error('❌ Subscription plans error:', plansError);
+        }
+    }, [subscriptionId, subscriptionPlansData, plansError]);
+
+    // Helper function to check if user has access to an app
+    const hasAppAccess = (appId: string) => {
+        if (!subscriptionPlansData?.subscriptionPlans) {
+            return false;
+        }
+        return subscriptionPlansData.subscriptionPlans.some(
+            (plan: { appId: string; isActive: boolean }) => plan.appId === appId && plan.isActive === true
+        );
+    };
 
     const handleWorkspaceChange = (workspace: { id: string; name: string; logoUrl?: string }) => {
         setSelectedWorkspaceId(workspace.id);
         // Save to secure cookie
         const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
         if (workspaceData) {
+            // Clear old subscription cache when switching workspaces
+            const oldSessionKey = `subscription_plans_${subscriptionId}`;
+            sessionStorage.removeItem(oldSessionKey);
+            
             Cookies.set('pepcut_selected_workspace', JSON.stringify({
                 workspaceId: workspaceData.workspaceId,
+                subscriptionId: workspaceData.subscriptionId,
                 companyName: workspaceData.companyName,
                 s3Url: workspaceData.s3Url,
                 billingID: workspaceData.billingID,
@@ -186,7 +234,7 @@ export default function DefaultSideMenu() {
                     />
                 </div>
 
-                <p className="uppercase text-xs text-gray-400">Management</p>
+                <p className="uppercase text-xs text-gray-400">Apps</p>
 
                 <div className="text-gray-700 space-y-1">
                     <MenuItem
@@ -195,53 +243,14 @@ export default function DefaultSideMenu() {
                         href="/dashboard/password-manager"
                     />
 
-                    {/* <MenuItem
-                        icon={<AiTwotoneShop className={IconSize} />}
-                        label="Meta Console"
-                        subItems={[
-                            { id: "1", label: "Facebook", href: "/reporting/analytics" },
-                            { id: "2", label: "Instagram", href: "/reporting/analytics" },
-                            { id: "3", label: "WhatsApp", href: "/reporting/analytics" },
-                            { id: "4", label: "Threads", href: "/reporting/analytics" },
-                            { id: "5", label: "Meta Adds", href: "/reporting/analytics" },
-                            { id: "6", label: "Boosts", href: "/reporting/analytics" },
-                        ]}
-                    /> */}
-                </div>
-
-                <p className="uppercase text-xs text-gray-400">Apps</p>
-
-                <div className="text-gray-700 space-y-1">
-                    {/* <MenuItem
-                        icon={<AiTwotoneShop className={IconSize} />}
-                        label="E - Commerce"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Template", href: "/reporting/analytics" },
-                            { id: "3", label: "Products", href: "/reporting/analytics" },
-                            { id: "4", label: "Categories", href: "/reporting/analytics" },
-                            { id: "5", label: "Coupons", href: "/reporting/analytics" },
-                            { id: "6", label: "Customers", href: "/reporting/analytics" },
-                        ]}
-                    />
-
-                    <MenuItem
-                        icon={<LuAppWindow className={IconSize} />}
-                        label="Inventory Management"
-                        subItems={[
-                            { id: "1", label: "Overview", href: "/reporting/analytics" },
-                            { id: "2", label: "Products", href: "/reporting/analytics" },
-                            { id: "3", label: "Suppliers", href: "/reporting/analytics" },
-                            { id: "4", label: "Stock Moves", href: "/reporting/analytics" },
-                            { id: "5", label: "Locations", href: "/reporting/analytics" }
-                        ]}
-                    /> */}
-
-                    <MenuItem
-                        icon={<FiDatabase className={IconSize} />}
-                        label="CMS"
-                        href="/dashboard/apps/cms"
-                    />
+                    {/* CMS App - Only show if user has subscribed */}
+                    {hasAppAccess("ece67550-f25b-4b49-8b03-109bd6387b07") && (
+                        <MenuItem
+                            icon={<FiDatabase className={IconSize} />}
+                            label="CMS"
+                            href="/dashboard/apps/cms"
+                        />
+                    )}
                 </div>
 
             </div>

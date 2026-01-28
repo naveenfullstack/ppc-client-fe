@@ -7,14 +7,17 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { isAuthenticated, getUser } from "@/shared/utils/auth";
+import { loadSafeWorkspace, clearWorkspace } from "@/shared/utils/workspaceGuard";
 import Loader from "@/shared/components/loaders/Loader";
 import Link from "next/link";
 import Cookies from "js-cookie";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { Workspace, apiClient, API_ENDPOINTS } from "@/api";
+import { useQueryClient } from '@tanstack/react-query';
 
 export default function Dashboard() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [checking, setChecking] = useState(true);
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(null);
   const [showCreateWebsiteModal, setShowCreateWebsiteModal] = useState(false);
@@ -26,35 +29,49 @@ export default function Dashboard() {
   const [isCreatingWebsite, setIsCreatingWebsite] = useState(false);
   const [createError, setCreateError] = useState("");
   const user = getUser();
-  const { data: workspacesData } = useWorkspaces();
+  const { data: workspacesData, refetch: refetchWorkspaces } = useWorkspaces();
 
   useEffect(() => {
     // Check if user is authenticated
     if (!isAuthenticated()) {
+      // Clear workspace state and cookie when not authenticated
+      setSelectedWorkspace(null);
+      clearWorkspace();
       router.push("/auth");
     } else {
       setChecking(false);
     }
   }, [router]);
 
+  // Listen for logout events to clear workspace state and query cache
+  useEffect(() => {
+    const handleLogout = () => {
+      setSelectedWorkspace(null);
+      clearWorkspace();
+      // Clear all React Query cache
+      queryClient.clear();
+    };
+
+    window.addEventListener('user-logged-out', handleLogout);
+    return () => window.removeEventListener('user-logged-out', handleLogout);
+  }, [queryClient]);
+
   // Load selected workspace from cookie
   useEffect(() => {
-    const saved = Cookies.get('pepcut_selected_workspace');
-    if (saved && workspacesData?.workspaces) {
-      try {
-        const workspaceData = JSON.parse(saved);
-        const workspace = workspacesData.workspaces.find(w => w.workspaceId === workspaceData.workspaceId);
-        if (workspace) {
-          setSelectedWorkspace(workspace);
-        }
-      } catch (e) {
-        console.error('Failed to parse saved workspace:', e);
-      }
-    } else if (workspacesData?.workspaces && workspacesData.workspaces.length > 0) {
-      // If no saved workspace, use the first one
-      setSelectedWorkspace(workspacesData.workspaces[0]);
+    // Only proceed if we have fresh workspace data and user is authenticated
+    if (!workspacesData?.workspaces || !user) {
+      setSelectedWorkspace(null);
+      return;
     }
-  }, [workspacesData]);
+
+    // Use the safe workspace loader utility
+    const workspace = loadSafeWorkspace(workspacesData.workspaces);
+    if (workspace) {
+      setSelectedWorkspace(workspace);
+    } else {
+      setSelectedWorkspace(null);
+    }
+  }, [workspacesData, user?.userId]); // Depend on userId to refetch when user changes
 
   if (checking) {
     return <Loader message="Verifying access..." />;
