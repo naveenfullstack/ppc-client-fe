@@ -10,7 +10,7 @@ import { AiTwotoneShop } from "react-icons/ai";
 import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { useSubscriptionPlans } from "@/shared/hooks/useSubscriptionPlans";
+import { useSubscription } from "@/shared/hooks/useSubscription";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
 import { TbWorldWww } from "react-icons/tb";
@@ -96,32 +96,36 @@ export default function DefaultSideMenu() {
     // Get subscription ID from workspace (use subscriptionId, fallback to billingID)
     const subscriptionId = currentWorkspace?.subscriptionId || currentWorkspace?.billingID;
 
-    // Fetch subscription plans
-    const { data: subscriptionPlansData, isLoading: plansLoading, error: plansError } = useSubscriptionPlans(subscriptionId);
+    // Fetch subscription data
+    const { data: subscriptionData, isLoading: plansLoading, error: plansError } = useSubscription(subscriptionId);
+
+    // Extract subscription plans from the billing data
+    const subscriptionPlans = subscriptionData?.billing?.subscriptionPlans || [];
 
     // Debug subscription plans
     useEffect(() => {
         console.log('🔍 DEBUG INFO:');
         console.log('- subscriptionId:', subscriptionId);
         console.log('- plansLoading:', plansLoading);
-        console.log('- subscriptionPlansData:', subscriptionPlansData);
+        console.log('- subscriptionData:', subscriptionData);
+        console.log('- subscriptionPlans:', subscriptionPlans);
         console.log('- plansError:', plansError);
         
-        if (subscriptionPlansData?.subscriptionPlans) {
-            console.log('📋 Available apps:', subscriptionPlansData.subscriptionPlans.map(p => ({
+        if (subscriptionPlans.length > 0) {
+            console.log('📋 Available apps:', subscriptionPlans.map((p: any) => ({
                 appId: p.appId,
                 isActive: p.isActive
             })));
             console.log('🎯 CMS Access:', hasAppAccess("ece67550-f25b-4b49-8b03-109bd6387b07"));
         }
-    }, [subscriptionId, subscriptionPlansData, plansError, plansLoading]);
+    }, [subscriptionId, subscriptionData, subscriptionPlans, plansError, plansLoading]);
 
     // Helper function to check if user has access to an app
     const hasAppAccess = (appId: string) => {
-        if (!subscriptionPlansData?.subscriptionPlans) {
+        if (!subscriptionPlans || subscriptionPlans.length === 0) {
             return false;
         }
-        return subscriptionPlansData.subscriptionPlans.some(
+        return subscriptionPlans.some(
             (plan: { appId: string; isActive: boolean }) => plan.appId === appId && plan.isActive === true
         );
     };
@@ -131,10 +135,6 @@ export default function DefaultSideMenu() {
         // Save to secure cookie
         const workspaceData = data?.workspaces?.find(w => w.workspaceId === workspace.id);
         if (workspaceData) {
-            // Clear old subscription cache when switching workspaces
-            const oldSessionKey = `subscription_plans_${subscriptionId}`;
-            sessionStorage.removeItem(oldSessionKey);
-            
             Cookies.set('pepcut_selected_workspace', JSON.stringify({
                 workspaceId: workspaceData.workspaceId,
                 subscriptionId: workspaceData.subscriptionId,
