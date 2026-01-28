@@ -101,16 +101,20 @@ export default function DefaultSideMenu() {
 
     // Debug subscription plans
     useEffect(() => {
-        if (subscriptionId) {
-            console.log('🔑 Using subscriptionId:', subscriptionId);
+        console.log('🔍 DEBUG INFO:');
+        console.log('- subscriptionId:', subscriptionId);
+        console.log('- plansLoading:', plansLoading);
+        console.log('- subscriptionPlansData:', subscriptionPlansData);
+        console.log('- plansError:', plansError);
+        
+        if (subscriptionPlansData?.subscriptionPlans) {
+            console.log('📋 Available apps:', subscriptionPlansData.subscriptionPlans.map(p => ({
+                appId: p.appId,
+                isActive: p.isActive
+            })));
+            console.log('🎯 CMS Access:', hasAppAccess("ece67550-f25b-4b49-8b03-109bd6387b07"));
         }
-        if (subscriptionPlansData) {
-            console.log('✅ Subscription plans loaded:', subscriptionPlansData);
-        }
-        if (plansError) {
-            console.error('❌ Subscription plans error:', plansError);
-        }
-    }, [subscriptionId, subscriptionPlansData, plansError]);
+    }, [subscriptionId, subscriptionPlansData, plansError, plansLoading]);
 
     // Helper function to check if user has access to an app
     const hasAppAccess = (appId: string) => {
