@@ -32,7 +32,7 @@ export default function DefaultSideMenu() {
                 const workspaceData = JSON.parse(saved);
                 setSelectedWorkspaceId(workspaceData.workspaceId);
             } catch (e) {
-                console.error('Failed to parse saved workspace:', e);
+                // Failed to parse saved workspace
             }
         }
     }, []);
@@ -52,7 +52,7 @@ export default function DefaultSideMenu() {
                         defaultWorkspace = foundWorkspace;
                     }
                 } catch (e) {
-                    console.error('Failed to parse saved workspace:', e);
+                    // Failed to parse saved workspace
                 }
             }
 
@@ -78,18 +78,6 @@ export default function DefaultSideMenu() {
     const currentWorkspace = data?.workspaces?.find(w => w.workspaceId === selectedWorkspaceId)
         || data?.workspaces?.[0];
 
-    // Log workspace subscription details initially
-    useEffect(() => {
-        if (currentWorkspace) {
-            console.log('=== Current Workspace Details ===');
-            console.log('Workspace:', currentWorkspace);
-            console.log('subscriptionId:', currentWorkspace.subscriptionId);
-            console.log('billingID:', currentWorkspace.billingID);
-            console.log('planID:', currentWorkspace.planID);
-            console.log('workspaceId:', currentWorkspace.workspaceId);
-        }
-    }, [currentWorkspace]);
-
     // Get other workspaces for dropdown
     const otherWorkspaces = data?.workspaces?.filter(w => w.workspaceId !== currentWorkspace?.workspaceId) || [];
 
@@ -97,28 +85,10 @@ export default function DefaultSideMenu() {
     const subscriptionId = currentWorkspace?.subscriptionId || currentWorkspace?.billingID;
 
     // Fetch subscription data
-    const { data: subscriptionData, isLoading: plansLoading, error: plansError } = useSubscription(subscriptionId);
+    const { data: subscriptionData } = useSubscription(subscriptionId);
 
     // Extract subscription plans from the billing data
     const subscriptionPlans = subscriptionData?.billing?.subscriptionPlans || [];
-
-    // Debug subscription plans
-    useEffect(() => {
-        console.log('🔍 DEBUG INFO:');
-        console.log('- subscriptionId:', subscriptionId);
-        console.log('- plansLoading:', plansLoading);
-        console.log('- subscriptionData:', subscriptionData);
-        console.log('- subscriptionPlans:', subscriptionPlans);
-        console.log('- plansError:', plansError);
-        
-        if (subscriptionPlans.length > 0) {
-            console.log('📋 Available apps:', subscriptionPlans.map((p: any) => ({
-                appId: p.appId,
-                isActive: p.isActive
-            })));
-            console.log('🎯 CMS Access:', hasAppAccess("ece67550-f25b-4b49-8b03-109bd6387b07"));
-        }
-    }, [subscriptionId, subscriptionData, subscriptionPlans, plansError, plansLoading]);
 
     // Helper function to check if user has access to an app
     const hasAppAccess = (appId: string) => {
