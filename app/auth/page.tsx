@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { apiClient, API_ENDPOINTS, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/api";
+import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/api";
 import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";
@@ -14,6 +14,9 @@ function AuthContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const page = searchParams.get("page");
+  const emailParam = searchParams.get("email") || "";
+  const planIdParam = searchParams.get("planId") || "";
+  const isAnnualParam = searchParams.get("isAnnual") || "";
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
@@ -34,6 +37,15 @@ function AuthContent() {
   const [lastName, setLastName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [agreeToTerms, setAgreeToTerms] = useState(false);
+
+  // Prefill email from query param on mount
+  useEffect(() => {
+    if (emailParam) {
+      setLoginEmail(emailParam);
+      setSignupEmail(emailParam);
+    }
+  }, [emailParam]);
 
   useVisitorTracking({
     sendToAPI: true,
@@ -134,7 +146,12 @@ function AuthContent() {
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          router.push("/dashboard/create-a-workspace");
+          const workspaceUrl = planIdParam && isAnnualParam 
+            ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
+            : planIdParam
+            ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+            : "/dashboard/create-a-workspace";
+          router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
           router.push("/dashboard");
@@ -197,7 +214,12 @@ function AuthContent() {
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          router.push("/dashboard/create-a-workspace");
+          const workspaceUrl = planIdParam && isAnnualParam 
+            ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
+            : planIdParam
+            ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+            : "/dashboard/create-a-workspace";
+          router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
           router.push("/dashboard");
@@ -306,6 +328,7 @@ function AuthContent() {
                     className="w-full outline-none px-4 py-2.5 border border-gray-300 bg-white text-gray-900 placeholder:text-gray-400 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                     placeholder="mail@website.com"
                     required
+                    autoComplete="email"
                   />
                 </div>
 
@@ -480,6 +503,7 @@ function AuthContent() {
                     className="w-full outline-none px-4 py-2.5 border border-gray-300 bg-white text-gray-900 placeholder:text-gray-400 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                     placeholder="mail@website.com"
                     required
+                    autoComplete="email"
                   />
                 </div>
 
@@ -517,10 +541,35 @@ function AuthContent() {
                   </div>
                 </div>
 
+                {/* Terms and Conditions Checkbox */}
+                <div className="flex items-start gap-2">
+                  <input
+                    id="terms"
+                    type="checkbox"
+                    checked={agreeToTerms}
+                    onChange={(e) => setAgreeToTerms(e.target.checked)}
+                    className="w-4 h-4 border-gray-300 rounded text-primary focus:ring-primary mt-0.5"
+                    required
+                  />
+                  <label htmlFor="terms" className="text-sm text-gray-700 flex items-center gap-1.5">
+                    I agree to the Terms and Conditions
+                    <button
+                      type="button"
+                      onClick={() => window.open(`${CLIENT_BASE_URL}/terms-and-conditions`, '_blank')}
+                      className="text-blue-600 hover:text-blue-700 transition-colors"
+                      title="View Terms and Conditions"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </button>
+                  </label>
+                </div>
+
                 {/* Sign Up Button */}
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !agreeToTerms}
                   className="w-full bg-primary hover:bg-[#1e40af] text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-sm"
                 >
                   {loading ? "Signing up..." : "Sign Up"}

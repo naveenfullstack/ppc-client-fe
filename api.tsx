@@ -17,12 +17,15 @@ const ENV_URLS = {
   },
   qa: {
     MAIN: 'https://qa.api.pepcut.com', // Update with your dev URL
-    ADMIN: 'https://api.admin.pepcut.com',  
+    ADMIN: 'https://api.admin.pepcut.com'  
   },
 };
 
 // Get active environment URLs
 export const API_BASE_URLS = ENV_URLS[ACTIVE_ENV];
+
+// Client Url
+export const CLIENT_BASE_URL = `https://pepcut.com`;
 
 // API Headers
 export const API_HEADERS = {

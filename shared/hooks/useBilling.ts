@@ -10,6 +10,7 @@ interface Feature {
 }
 
 interface PricingPlan {
+    basePrice: number;
     id: string;
     name: string;
     description: string;

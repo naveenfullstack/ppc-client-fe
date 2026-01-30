@@ -10,25 +10,31 @@ declare global {
     }
 }
 
-import { useEffect, useState, useRef } from "react";
+import { useSearchParams } from 'next/navigation';
+
+import { useEffect, useState, useRef, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { isAuthenticated, getUser, getAuthToken, setUser } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL } from "@/api";
 import Toast from "@/shared/components/Toast";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
 import { IoCloudUploadOutline, IoImageOutline, IoAlertCircle, IoCheckmark } from "react-icons/io5";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { useBilling, PricingPlan } from "@/shared/hooks/useBilling";
 
-export default function CreateAWorkspacePage() {
+function CreateAWorkspaceContent() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const planIdFromUrl = searchParams.get('planId');
+    const isAnnualFromUrl = searchParams.get('isAnnual');
     const [checking, setChecking] = useState(true);
     const [currentStep, setCurrentStep] = useState(1);
     const [selectedPlan, setSelectedPlan] = useState("");
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>(isAnnualFromUrl === 'false' ? 'monthly' : 'annual');
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState("");
     const [isDragging, setIsDragging] = useState(false);
@@ -52,6 +58,7 @@ export default function CreateAWorkspacePage() {
     const [tokenizing, setTokenizing] = useState(false);
     const jsPaymentClientRef = useRef<any>(null);
     const componentRef = useRef<any>(null);
+    const [agreeToPolicies, setAgreeToPolicies] = useState(false);
 
     useEffect(() => {
         if (twoPayReady && currentStep === 3 && requiresPayment()) {
@@ -91,14 +98,24 @@ export default function CreateAWorkspacePage() {
             selectedPlan === '5e09c236-2b70-41d9-8490-cd9c592c800c';   // Pay As You Go plan
     };
 
-    const steps = requiresPayment() ? [
-        { number: 1, title: "Workspace Info", description: "Logo & name" },
-        { number: 2, title: "Choose Plan", description: "Select pricing" },
-        { number: 3, title: "Payment Details", description: "Card information" }
-    ] : [
-        { number: 1, title: "Workspace Info", description: "Logo & name" },
-        { number: 2, title: "Choose Plan", description: "Select pricing" }
-    ];
+    // Determine if we should skip step 2 (when planId is in URL)
+    const skipPlanSelection = planIdFromUrl !== null;
+
+    const steps = skipPlanSelection
+        ? (requiresPayment() ? [
+            { number: 1, title: "Workspace Info", description: "Logo & name" },
+            { number: 3, title: "Payment Details", description: "Card information" }
+        ] : [
+            { number: 1, title: "Workspace Info", description: "Logo & name" }
+        ])
+        : (requiresPayment() ? [
+            { number: 1, title: "Workspace Info", description: "Logo & name" },
+            { number: 2, title: "Choose Plan", description: "Select pricing" },
+            { number: 3, title: "Payment Details", description: "Card information" }
+        ] : [
+            { number: 1, title: "Workspace Info", description: "Logo & name" },
+            { number: 2, title: "Choose Plan", description: "Select pricing" }
+        ]);
 
     const [branches, setBranches] = useState([
         { id: 1, branchName: "", location: "", country: "", googleMapsUrl: "", noPhysicalLocation: false }
@@ -116,17 +133,35 @@ export default function CreateAWorkspacePage() {
         }
     }, [router]);
 
-    // Auto-select Business plan by default
+    // Auto-select plan from URL or default to Business plan
     useEffect(() => {
         if (pricingPlans.length > 0 && !selectedPlan) {
-            const businessPlan = pricingPlans.find((p: PricingPlan) => p.id === '0de858b2-e179-4255-8561-8f488897618d');
-            if (businessPlan) {
-                setSelectedPlan(businessPlan.id);
+            // If planId is in URL, use it
+            if (planIdFromUrl) {
+                const planFromUrl = pricingPlans.find((p: PricingPlan) => p.id === planIdFromUrl);
+                if (planFromUrl) {
+                    setSelectedPlan(planIdFromUrl);
+                } else {
+                    // If planId in URL is invalid, fall back to default
+                    console.warn(`Invalid planId in URL: ${planIdFromUrl}`);
+                    const businessPlan = pricingPlans.find((p: PricingPlan) => p.id === '0de858b2-e179-4255-8561-8f488897618d');
+                    if (businessPlan) {
+                        setSelectedPlan(businessPlan.id);
+                    } else {
+                        setSelectedPlan(pricingPlans[0].id);
+                    }
+                }
             } else {
-                setSelectedPlan(pricingPlans[0].id);
+                // Default behavior when no planId in URL
+                const businessPlan = pricingPlans.find((p: PricingPlan) => p.id === '0de858b2-e179-4255-8561-8f488897618d');
+                if (businessPlan) {
+                    setSelectedPlan(businessPlan.id);
+                } else {
+                    setSelectedPlan(pricingPlans[0].id);
+                }
             }
         }
-    }, [pricingPlans, selectedPlan]);
+    }, [pricingPlans, selectedPlan, planIdFromUrl]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
@@ -213,7 +248,11 @@ export default function CreateAWorkspacePage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const totalSteps = requiresPayment() ? 3 : 2;
+
+        // Determine the final step based on whether we're skipping step 2
+        const totalSteps = skipPlanSelection
+            ? (requiresPayment() ? 3 : 1)
+            : (requiresPayment() ? 3 : 2);
 
         if (currentStep < totalSteps) {
             // Upload logo to S3 before moving to next step (only on step 1)
@@ -253,11 +292,22 @@ export default function CreateAWorkspacePage() {
                     setUploadProgress(0);
                 }
             }
-            setCurrentStep(prev => prev + 1);
+
+            // If skipping step 2 and on step 1, jump to step 3 (or finish if free plan)
+            if (skipPlanSelection && currentStep === 1) {
+                if (requiresPayment()) {
+                    setCurrentStep(3);
+                }
+                // If free plan and skipping, we'll go to the else block to create workspace
+            } else {
+                setCurrentStep(prev => prev + 1);
+            }
         } else {
             // Create workspace
             try {
                 const billingId = "0a0e11d0-2420-4383-aeda-c2a09c65004a";
+                const isPayAsYouGo = selectedPlan === '5e09c236-2b70-41d9-8490-cd9c592c800c';
+
                 const workspaceData: any = {
                     assetId: assetId,
                     s3Url: s3Url,
@@ -265,6 +315,11 @@ export default function CreateAWorkspacePage() {
                     billingID: billingId,
                     planID: selectedPlan
                 };
+
+                // Add isAnnual for paid plans (Pay As You Go is always monthly)
+                if (requiresPayment()) {
+                    workspaceData.isAnnual = isPayAsYouGo ? false : billingCycle === 'annual';
+                }
 
                 // Handle payment tokenization for paid plans
                 if (requiresPayment()) {
@@ -348,7 +403,12 @@ export default function CreateAWorkspacePage() {
 
     const goToPreviousStep = () => {
         if (currentStep > 1) {
-            setCurrentStep(prev => prev - 1);
+            // If we're on step 3 and skipped step 2, go back to step 1
+            if (skipPlanSelection && currentStep === 3) {
+                setCurrentStep(1);
+            } else {
+                setCurrentStep(prev => prev - 1);
+            }
         }
     };
 
@@ -502,9 +562,53 @@ export default function CreateAWorkspacePage() {
                         {/* Step 2: Pricing Selection */}
                         {currentStep === 2 && (
                             <div className="bg-white rounded-lg border border-gray-200">
-                                <div className="p-6 border-b border-gray-200">
-                                    <h3 className="text-base font-semibold text-gray-900">Choose Your Plan</h3>
-                                    <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
+                                <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-base font-semibold text-gray-900">Choose Your Plan</h3>
+                                        <p className="text-sm text-gray-500 mt-1">Select the plan that best fits your needs</p>
+                                    </div>
+                                    {/* Billing Cycle Toggle */}
+                                    <div className="inline-flex rounded-lg border border-gray-300 p-1 bg-gray-50">
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillingCycle('monthly')}
+                                            className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${billingCycle === 'monthly'
+                                                ? 'bg-white text-gray-900 shadow-sm'
+                                                : 'text-gray-700 hover:text-gray-900'
+                                                }`}
+                                        >
+                                            Monthly
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillingCycle('annual')}
+                                            className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${billingCycle === 'annual'
+                                                ? 'bg-white text-blue-600 shadow-sm'
+                                                : 'text-gray-700 hover:text-gray-900'
+                                                }`}
+                                        >
+                                            Annual
+                                            {(() => {
+                                                // Calculate average savings percentage from all paid plans
+                                                const paidPlans = pricingPlans.filter((p: any) =>
+                                                    p.monthlyPrice > 0 && p.annualPrice && p.id !== '5e09c236-2b70-41d9-8490-cd9c592c800c'
+                                                );
+                                                if (paidPlans.length > 0) {
+                                                    const avgSavings = paidPlans.reduce((acc: number, p: any) => {
+                                                        const monthlyYearly = p.monthlyPrice * 12;
+                                                        const savings = ((monthlyYearly - p.annualPrice) / monthlyYearly) * 100;
+                                                        return acc + savings;
+                                                    }, 0) / paidPlans.length;
+                                                    return (
+                                                        <span className="ml-1.5 text-xs text-green-600 font-semibold">
+                                                            Save {Math.round(avgSavings)}%
+                                                        </span>
+                                                    );
+                                                }
+                                                return null;
+                                            })()}
+                                        </button>
+                                    </div>
                                 </div>
                                 <div className="p-6 space-y-4">
                                     {loadingPlans ? (
@@ -558,14 +662,46 @@ export default function CreateAWorkspacePage() {
                                                         </div>
                                                     </div>
                                                     <div className="mb-3">
-                                                        <div className="text-2xl font-bold text-gray-900">
-                                                            {plan.payAsYouGo ? 'Pay as you go' : plan.monthlyPrice === 0 ? 'FREE' : `$${plan.monthlyPrice}`}
-                                                        </div>
-                                                        {plan.payAsYouGo ? (
-                                                            <p className="text-xs text-gray-500 mt-0.5">$11.9 per month base fee + usage</p>
-                                                        ) : !plan.payAsYouGo && plan.monthlyPrice > 0 && (
-                                                            <p className="text-xs text-gray-500 mt-0.5">per month</p>
-                                                        )}
+                                                        {(() => {
+                                                            const isPayAsYouGo = plan.id === '5e09c236-2b70-41d9-8490-cd9c592c800c';
+                                                            const isFree = plan.monthlyPrice === 0;
+
+                                                            if (plan.payAsYouGo || isPayAsYouGo) {
+                                                                const basePrice = plan.basePrice || 1.90;
+                                                                return (
+                                                                    <>
+                                                                        <div className="text-2xl font-bold text-gray-900">Pay as you go</div>
+                                                                        <p className="text-xs text-gray-500 mt-0.5">${basePrice.toFixed(2)} per month base fee + usage</p>
+                                                                    </>
+                                                                );
+                                                            }
+
+                                                            if (isFree) {
+                                                                return <div className="text-2xl font-bold text-gray-900">FREE</div>;
+                                                            }
+
+                                                            // Calculate display price - if annual selected, show monthly cost (annual/12)
+                                                            let displayPrice;
+                                                            if (billingCycle === 'annual' && plan.annualPrice) {
+                                                                displayPrice = (plan.annualPrice / 12);
+                                                            } else {
+                                                                displayPrice = plan.monthlyPrice;
+                                                            }
+
+                                                            return (
+                                                                <>
+                                                                    <div className="flex items-baseline gap-1">
+                                                                        <span className="text-2xl font-bold text-gray-900">${displayPrice.toFixed(2)}</span>
+                                                                        <span className="text-sm text-gray-500">/month</span>
+                                                                    </div>
+                                                                    {billingCycle === 'annual' && plan.monthlyPrice && plan.annualPrice && (
+                                                                        <p className="text-xs text-green-600 mt-1 font-medium">
+                                                                            Save ${((plan.monthlyPrice * 12) - plan.annualPrice).toFixed(2)}/year
+                                                                        </p>
+                                                                    )}
+                                                                </>
+                                                            );
+                                                        })()}
                                                     </div>
                                                     <div className="space-y-2">
                                                         {plan.features.map((feature) => (
@@ -598,6 +734,51 @@ export default function CreateAWorkspacePage() {
                                     <p className="text-sm text-gray-500 mt-1">Enter your card information securely</p>
                                 </div>
                                 <div className="p-6 space-y-4">
+                                    {/* Selected Plan Info */}
+                                    {(() => {
+                                        const selectedPlanData = pricingPlans.find((p: any) => p.id === selectedPlan);
+                                        if (!selectedPlanData) return null;
+
+                                        const isPayAsYouGo = selectedPlan === '5e09c236-2b70-41d9-8490-cd9c592c800c';
+                                        // Show annual price if annual billing is selected, otherwise monthly price
+                                        const isAnnualBilling = billingCycle === 'annual' && !isPayAsYouGo && selectedPlanData.annualPrice;
+                                        const price = isAnnualBilling ? selectedPlanData.annualPrice : selectedPlanData.monthlyPrice;
+                                        const billingPeriod = isAnnualBilling ? 'Annual' : 'Monthly';
+                                        const priceLabel = isAnnualBilling ? '/year' : '/month';
+
+                                        return (
+                                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                                                <div className="flex items-center justify-between gap-4">
+                                                    <div>
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <h4 className="text-sm font-semibold text-gray-900">Selected Plan</h4>
+                                                            <div className="bg-blue-600 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                                                                {billingPeriod}
+                                                            </div>
+                                                        </div>
+                                                        <p className="text-lg font-bold text-blue-600">{selectedPlanData.name}</p>
+                                                        {isPayAsYouGo && billingCycle === 'annual' && (
+                                                            <p className="text-xs text-amber-600">
+                                                                Note: Pay As You Go is billed monthly only
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <div className="flex items-baseline gap-1 justify-end">
+                                                            <span className="text-2xl font-bold text-gray-900">${price.toFixed(2)}</span>
+                                                            <span className="text-sm text-gray-600">{priceLabel}</span>
+                                                        </div>
+                                                        {isAnnualBilling && selectedPlanData.monthlyPrice && (
+                                                            <p className="text-xs text-green-600 font-medium mt-1 text-right">
+                                                                You are saving ${((selectedPlanData.monthlyPrice * 12) - selectedPlanData.annualPrice).toFixed(2)} annually
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
                                     <div className="max-w-xl space-y-4">
                                         <div className="space-y-2 max-w-[551px]">
                                             <input
@@ -624,6 +805,46 @@ export default function CreateAWorkspacePage() {
                                             <p className="text-xs text-blue-900">
                                                 Your payment information is encrypted and secure with 2checkout. We use industry-standard security measures to protect your data.
                                             </p>
+                                        </div>
+
+                                        {/* Terms and Conditions Checkbox */}
+                                        <div className="pt-4 border-t border-gray-200">
+                                            <div className="flex items-start gap-2">
+                                                <input
+                                                    id="policies"
+                                                    type="checkbox"
+                                                    checked={agreeToPolicies}
+                                                    onChange={(e) => setAgreeToPolicies(e.target.checked)}
+                                                    className="w-4 h-4 border-gray-300 rounded text-blue-600 focus:ring-blue-500 mt-0.5"
+                                                    required
+                                                />
+                                                <label htmlFor="policies" className="text-sm text-gray-700 flex flex-wrap items-center gap-1">
+                                                    I agree to the{' '}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => window.open(`${CLIENT_BASE_URL}/terms-and-conditions`, '_blank')}
+                                                        className="text-blue-600 hover:text-blue-700 hover:underline transition-colors font-medium"
+                                                    >
+                                                        Terms and Conditions
+                                                    </button>
+                                                    ,{' '}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => window.open(`${CLIENT_BASE_URL}/refund-policy`, '_blank')}
+                                                        className="text-blue-600 hover:text-blue-700 hover:underline transition-colors font-medium"
+                                                    >
+                                                        Refund Policy
+                                                    </button>
+                                                    {' '}and{' '}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => window.open(`${CLIENT_BASE_URL}/privacy-policy`, '_blank')}
+                                                        className="text-blue-600 hover:text-blue-700 hover:underline transition-colors font-medium"
+                                                    >
+                                                        Privacy Policy
+                                                    </button>
+                                                </label>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -652,7 +873,7 @@ export default function CreateAWorkspacePage() {
                                 type="submit"
                                 disabled={
                                     (currentStep === 2 && !selectedPlan) ||
-                                    (currentStep === 3 && requiresPayment() && (!twoPayReady || !formData.cardholderName.trim())) ||
+                                    (currentStep === 3 && requiresPayment() && (!twoPayReady || !formData.cardholderName.trim() || !agreeToPolicies)) ||
                                     uploadingLogo ||
                                     tokenizing
                                 }
@@ -674,12 +895,11 @@ export default function CreateAWorkspacePage() {
 
                         {/* Message Display */}
                         {message && (
-                            <div className={`mt-4 p-4 rounded-lg border ${
-                                message.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
+                            <div className={`mt-4 p-4 rounded-lg border ${message.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' :
                                 message.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' :
-                                message.type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' :
-                                'bg-blue-50 border-blue-200 text-blue-800'
-                            }`}>
+                                    message.type === 'warning' ? 'bg-amber-50 border-amber-200 text-amber-800' :
+                                        'bg-blue-50 border-blue-200 text-blue-800'
+                                }`}>
                                 <div className="flex items-start gap-3">
                                     {message.type === 'error' && <IoAlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />}
                                     {message.type === 'success' && <IoCheckmark className="w-5 h-5 flex-shrink-0 mt-0.5" />}
@@ -704,4 +924,12 @@ export default function CreateAWorkspacePage() {
             </div>
         </div>
     )
+}
+
+export default function CreateAWorkspacePage() {
+    return (
+        <Suspense fallback={<Loader message="Loading workspace creation..." />}>
+            <CreateAWorkspaceContent />
+        </Suspense>
+    );
 };
