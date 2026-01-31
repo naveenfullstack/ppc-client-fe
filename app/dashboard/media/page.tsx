@@ -6,7 +6,7 @@ import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { uploadToS3, validateFile, deleteFromS3 } from "@/shared/utils/s3UploadClient";
+import { uploadToS3, validateFile, deleteFromS3, generateSignedUrl } from "@/shared/utils/s3UploadClient";
 import { getUser } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { useFolders, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
@@ -118,6 +118,7 @@ function MediaContent() {
             parentId: parentFolderId,
             s3Url: asset.s3Url,
             s3Key: asset.s3Key,
+            private: asset.private || false,
         };
     }) || [];
 
@@ -366,6 +367,28 @@ function MediaContent() {
             setError(error.message || 'Upload failed');
             setUploading(false);
             setUploadProgress(0);
+        }
+    };
+
+    const handleAssetClick = async (file: any) => {
+        if (!file.s3Url) return;
+
+        // If asset is private, generate signed URL
+        if (file.private) {
+            try {
+                const result = await generateSignedUrl(file.s3Url, 1800, true); // 30 minutes = 1800 seconds
+                if (result.success && result.signedUrl) {
+                    window.open(result.signedUrl, '_blank');
+                } else {
+                    setError(result.error || 'Failed to generate access URL');
+                }
+            } catch (error: any) {
+                console.error('Error generating signed URL:', error);
+                setError('Failed to generate access URL');
+            }
+        } else {
+            // Public asset - open directly
+            window.open(file.s3Url, '_blank');
         }
     };
 
@@ -696,7 +719,7 @@ function MediaContent() {
                                         {assets.map((file) => (
                                             <tr
                                                 key={file.id}
-                                                onClick={() => (file as any).s3Url && window.open((file as any).s3Url, '_blank')}
+                                                onClick={() => handleAssetClick(file)}
                                                 className="hover:bg-gray-50 transition-colors cursor-pointer"
                                             >
                                                 <td className="px-4 py-3">
@@ -711,6 +734,11 @@ function MediaContent() {
                                                         <span className="text-sm text-gray-900 truncate">
                                                             {file.name}
                                                         </span>
+                                                        {(file as any).private && (
+                                                            <svg className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-label="Private">
+                                                                <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                                            </svg>
+                                                        )}
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-3 text-sm text-gray-600">{file.type}</td>
@@ -851,9 +879,16 @@ function MediaContent() {
                                                 {assets.map((file) => (
                                                     <div
                                                         key={file.id}
-                                                        onClick={() => (file as any).s3Url && window.open((file as any).s3Url, '_blank')}
+                                                        onClick={() => handleAssetClick(file)}
                                                         className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-gray-300 transition-all group relative cursor-pointer"
                                                     >
+                                                        {(file as any).private && (
+                                                            <div className="absolute top-2 right-2 bg-gray-100 rounded-full p-1.5" title="Private">
+                                                                <svg className="w-3 h-3 text-gray-600" fill="currentColor" viewBox="0 0 20 20" aria-label="Private">
+                                                                    <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                                                </svg>
+                                                            </div>
+                                                        )}
                                                         <div className="flex flex-col items-center">
                                                             <div className="mb-3 relative">
                                                                 {deletingAssetId === file.id && (

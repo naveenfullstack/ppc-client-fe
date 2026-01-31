@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/api';
 
 export interface Asset {
+    private: boolean;
     fileId: string;
     assetId?: string;
     fileName: string;
