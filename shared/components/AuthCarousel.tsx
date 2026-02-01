@@ -129,7 +129,7 @@ export default function AuthCarousel() {
           animation: slideOutRight 0.4s ease-in forwards;
         }
       `}</style>
-      <div className="max-[1100px]:hidden w-full bg-gradient-to-br from-[#182E91] to-[#3b82f6] relative overflow-hidden flex items-center justify-center p-12">
+      <div className="max-[1100px]:hidden w-full bg-gradient-to-t from-blue-600 via-indigo-600 to-purple-600 relative overflow-hidden flex items-center justify-center p-12">
         {/* Decorative circles */}
         <div className="absolute top-10 right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
         <div className="absolute bottom-10 left-10 w-60 h-60 bg-white/10 rounded-full blur-3xl"></div>
