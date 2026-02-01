@@ -10,6 +10,7 @@ export interface S3UploadOptions {
     workspaceId?: string;
     folderId?: string | null;
     useClientBucket?: boolean; // If true, uses NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT
+    usePrivateBucket?: boolean; // If true, uses NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE
 }
 
 export interface S3UploadResult {
@@ -34,9 +35,14 @@ export async function uploadToS3(
         const userId = user?.userId || 'anonymous';
 
         // Determine which bucket to use
-        const baseBucketName = options?.useClientBucket 
-            ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
-            : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        let baseBucketName;
+        if (options?.usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (options?.useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
 
         const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
@@ -258,12 +264,14 @@ export function validateFile(
  * @param s3Url - The full S3 URL (e.g., https://bucket.s3.region.amazonaws.com/path/to/file)
  * @param expiresIn - URL expiration time in seconds (default: 900 = 15 minutes)
  * @param useClientBucket - Whether to use the client media bucket
+ * @param usePrivateBucket - Whether to use the private client media bucket
  * @returns Promise with signed URL or error
  */
 export async function generateSignedUrl(
     s3Url: string,
     expiresIn: number = 900, // 15 minutes in seconds
-    useClientBucket: boolean = false
+    useClientBucket: boolean = false,
+    usePrivateBucket: boolean = false
 ): Promise<{ success: boolean; signedUrl?: string; error?: string }> {
     try {
         // Parse the S3 URL to extract bucket and key
@@ -271,9 +279,14 @@ export async function generateSignedUrl(
         const pathParts = url.pathname.split('/').filter(part => part);
         const key = pathParts.join('/');
 
-        const baseBucketName = useClientBucket 
-            ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
-            : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        let baseBucketName;
+        if (usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
 
         const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
@@ -311,19 +324,26 @@ export async function generateSignedUrl(
  * @param workspaceId - The workspace ID where the file is stored (optional if using full s3Key)
  * @param fileExtension - The file extension (e.g., 'pdf', 'jpg', 'png') (optional if using full s3Key)
  * @param useClientBucket - Whether to use the client media bucket (default: true)
+ * @param usePrivateBucket - Whether to use the private client media bucket (default: false)
  * @returns Promise with deletion result
  */
 export async function deleteFromS3(
     s3KeyOrAssetId: string,
     workspaceId: string,
     fileExtension: string,
-    useClientBucket: boolean = true
+    useClientBucket: boolean = true,
+    usePrivateBucket: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
     try {
         // Determine which bucket to use
-        const baseBucketName = useClientBucket 
-            ? process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT 
-            : process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        let baseBucketName;
+        if (usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
 
         const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 

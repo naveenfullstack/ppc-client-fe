@@ -28,7 +28,7 @@ function MediaContent() {
     const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false);
     const [newFolderName, setNewFolderName] = useState("");
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string } | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string, private?: boolean } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
@@ -45,6 +45,22 @@ function MediaContent() {
             const folderIdFromUrl = searchParams.get('folder');
             if (folderIdFromUrl) {
                 setCurrentFolder(folderIdFromUrl);
+            }
+            
+            // Check if we should refresh after upload
+            const shouldRefresh = searchParams.get('refresh');
+            if (shouldRefresh === 'true') {
+                // Refresh the data
+                refetchAssets();
+                refetchFolders();
+                
+                // Remove the refresh parameter from URL
+                const params = new URLSearchParams(searchParams.toString());
+                params.delete('refresh');
+                const newUrl = params.toString() 
+                    ? `/dashboard/media?${params.toString()}` 
+                    : '/dashboard/media';
+                router.replace(newUrl);
             }
         }
     }, [mounted, searchParams]);
@@ -182,7 +198,12 @@ function MediaContent() {
 
     const handleUploadClick = () => {
         if (!uploading) {
-            fileInputRef.current?.click();
+            // Navigate to upload page
+            if (currentFolder) {
+                router.push(`/dashboard/media/upload?folder=${currentFolder}`);
+            } else {
+                router.push('/dashboard/media/upload');
+            }
         }
     };
 
@@ -232,8 +253,8 @@ function MediaContent() {
         setIsDeleteModalOpen(true);
     };
 
-    const handleDeleteAsset = async (assetId: string, fileName: string, s3Key?: string) => {
-        setDeleteTarget({ type: 'asset', id: assetId, name: fileName, s3Key });
+    const handleDeleteAsset = async (assetId: string, fileName: string, s3Key?: string, isPrivate?: boolean) => {
+        setDeleteTarget({ type: 'asset', id: assetId, name: fileName, s3Key, private: isPrivate });
         setIsDeleteModalOpen(true);
     };
 
@@ -257,9 +278,12 @@ function MediaContent() {
                 // Use s3Key if available, otherwise fall back to constructing it
                 const fileExtension = deleteTarget.name.split('.').pop() || '';
                 const keyToDelete = deleteTarget.s3Key || `${workspaceId}/${assetIdToDelete}.${fileExtension}`;
+                
+                // Determine if it's a private asset
+                const isPrivateAsset = deleteTarget.private || false;
 
-                // Delete from S3
-                const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true);
+                // Delete from S3 - use correct bucket based on private flag
+                const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
 
                 if (!result.success) {
                     setError(result.error || 'Failed to delete file');
@@ -376,7 +400,7 @@ function MediaContent() {
         // If asset is private, generate signed URL
         if (file.private) {
             try {
-                const result = await generateSignedUrl(file.s3Url, 1800, true); // 30 minutes = 1800 seconds
+                const result = await generateSignedUrl(file.s3Url, 1800, true, true); // 30 minutes = 1800 seconds, use client bucket, use private bucket
                 if (result.success && result.signedUrl) {
                     window.open(result.signedUrl, '_blank');
                 } else {
@@ -749,7 +773,7 @@ function MediaContent() {
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key);
+                                                                file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key, (file as any).private);
                                                             }}
                                                             className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
                                                         >
@@ -909,7 +933,7 @@ function MediaContent() {
                                                                 <button
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
-                                                                        file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key);
+                                                                        file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key, (file as any).private);
                                                                     }}
                                                                     className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
                                                                     title="Delete"
