@@ -146,11 +146,11 @@ function AuthContent() {
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          const workspaceUrl = planIdParam && isAnnualParam 
+          const workspaceUrl = planIdParam && isAnnualParam
             ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
             : planIdParam
-            ? `/dashboard/create-a-workspace?planId=${planIdParam}`
-            : "/dashboard/create-a-workspace";
+              ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+              : "/dashboard/create-a-workspace";
           router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
@@ -214,11 +214,11 @@ function AuthContent() {
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          const workspaceUrl = planIdParam && isAnnualParam 
+          const workspaceUrl = planIdParam && isAnnualParam
             ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
             : planIdParam
-            ? `/dashboard/create-a-workspace?planId=${planIdParam}`
-            : "/dashboard/create-a-workspace";
+              ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+              : "/dashboard/create-a-workspace";
           router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
@@ -551,18 +551,21 @@ function AuthContent() {
                     className="w-4 h-4 border-gray-300 rounded text-primary focus:ring-primary mt-0.5"
                     required
                   />
-                  <label htmlFor="terms" className="text-sm text-gray-700 flex items-center gap-1.5">
-                    I agree to the Terms and Conditions
-                    <button
-                      type="button"
+                  <label htmlFor="terms" className="text-sm text-gray-700">
+                    I agree to the{" "}
+                    <span
                       onClick={() => window.open(`${CLIENT_BASE_URL}/terms-and-conditions`, '_blank')}
-                      className="text-blue-600 hover:text-blue-700 transition-colors"
-                      title="View Terms and Conditions"
+                      className="text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition-colors font-semibold"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </button>
+                      Terms and Conditions
+                    </span>
+                    {" "}and{" "}
+                    <span
+                      onClick={() => window.open(`${CLIENT_BASE_URL}/privacy-policy`, '_blank')}
+                      className="text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition-colors font-semibold"
+                    >
+                      Privacy policy
+                    </span>
                   </label>
                 </div>
 
