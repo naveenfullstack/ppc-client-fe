@@ -209,7 +209,7 @@ function MediaUploadContent() {
         if (allCompleted && !isUploading) {
             const timer = setTimeout(() => {
                 handleBack(true);
-            }, 2000); // Wait 2 seconds to allow S3 event handlers to process
+            }, 2500); // Wait 2.5 seconds to allow S3 event handlers to process
             return () => clearTimeout(timer);
         }
     }, [allCompleted, isUploading]);

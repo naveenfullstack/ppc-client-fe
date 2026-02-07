@@ -9,8 +9,9 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { uploadToS3, validateFile, deleteFromS3, generateSignedUrl } from "@/shared/utils/s3UploadClient";
 import { getUser } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
-import { useFolders, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
-import { useFolderAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
+import { useFolders, useFolderTree, useFolderPath, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
+import { useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
+import AssetPreviewModal from './AssetPreviewModal';
 
 function MediaContent() {
     const router = useRouter();
@@ -32,6 +33,8 @@ function MediaContent() {
     const [error, setError] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
+    const [previewAsset, setPreviewAsset] = useState<any | null>(null);
+    const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Prevent hydration mismatch by ensuring client-side only rendering
@@ -46,19 +49,20 @@ function MediaContent() {
             if (folderIdFromUrl) {
                 setCurrentFolder(folderIdFromUrl);
             }
-            
+
             // Check if we should refresh after upload
             const shouldRefresh = searchParams.get('refresh');
             if (shouldRefresh === 'true') {
-                // Refresh the data
-                refetchAssets();
-                refetchFolders();
-                
+                // Wait for backend to process uploads, then do comprehensive refresh
+                setTimeout(async () => {
+                    await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree()]);
+                }, 1500);
+
                 // Remove the refresh parameter from URL
                 const params = new URLSearchParams(searchParams.toString());
                 params.delete('refresh');
-                const newUrl = params.toString() 
-                    ? `/dashboard/media?${params.toString()}` 
+                const newUrl = params.toString()
+                    ? `/dashboard/media?${params.toString()}`
                     : '/dashboard/media';
                 router.replace(newUrl);
             }
@@ -67,6 +71,8 @@ function MediaContent() {
 
     // Fetch folders from API
     const { data: foldersData, isLoading: foldersLoading, refetch: refetchFolders } = useFolders(workspaceId);
+    const { data: folderTreeData, isLoading: folderTreeLoading, refetch: refetchFolderTree } = useFolderTree(workspaceId);
+    const { data: folderPathData } = useFolderPath(currentFolder);
     const updateFolderMutation = useUpdateFolder(workspaceId);
     const deleteFolderMutation = useDeleteFolder(workspaceId);
     const createFolderMutation = useCreateFolder(workspaceId);
@@ -139,27 +145,37 @@ function MediaContent() {
     }) || [];
 
     // Transform API folders to match component structure
-    const apiFolders = foldersData?.folders.map(folder => ({
-        id: folder.folderId,
-        type: 'Folder',
-        name: folder.folderName,
-        created: new Date(folder.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        size: '',
-        parentId: null,
-    })) || [];
+    // Only show folders whose parentFolderId matches the current folder (nested display)
+    const apiFolders = foldersData?.folders
+        .filter(folder => {
+            // Backend returns parentFolderId, normalize to handle both
+            const folderParentId = folder.parentFolderId || folder.parentId || null;
+            const currentFolderId = currentFolder || null;
+            return folderParentId === currentFolderId;
+        })
+        .map(folder => ({
+            id: folder.folderId,
+            type: 'Folder',
+            name: folder.folderName,
+            created: new Date(folder.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            size: '',
+            parentId: folder.parentFolderId || folder.parentId || null,
+        })) || [];
 
-    // Get current folder name for breadcrumb
-    const getCurrentFolderName = () => {
-        if (currentFolder === null) return null;
-        const folder = apiFolders.find(f => f.id === currentFolder);
-        return folder?.name || null;
-    };
+    // Filter assets to show only those in the current folder (nested display)
+    const filteredApiAssets = apiAssets.filter(asset => {
+        const assetParentId = asset.parentId || null;
+        const currentFolderId = currentFolder || null;
+        return assetParentId === currentFolderId;
+    });
 
-    // When inside a folder, only show assets from API (already filtered by backend)
-    // When at root, show folders + all assets
-    const files = currentFolder !== null
-        ? apiAssets  // Inside folder: only assets from that folder (already filtered by API)
-        : [...apiFolders, ...apiAssets];  // Root: show folders + all assets
+    // Get breadcrumb path from API
+    const breadcrumbPath = folderPathData?.path || [];
+
+    // Combine folders and assets for display
+    // apiFolders: filtered to show only child folders of current directory
+    // filteredApiAssets: filtered to show only assets in current folder
+    const files = [...apiFolders, ...filteredApiAssets];
 
     const filteredFiles = files.filter(file =>
         file.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -244,7 +260,7 @@ function MediaContent() {
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
-        await Promise.all([refetchFolders(), refetchAssets()]);
+        await Promise.all([refetchFolders(), refetchFolderTree(), refetchAssets()]);
         setIsRefreshing(false);
     };
 
@@ -278,7 +294,7 @@ function MediaContent() {
                 // Use s3Key if available, otherwise fall back to constructing it
                 const fileExtension = deleteTarget.name.split('.').pop() || '';
                 const keyToDelete = deleteTarget.s3Key || `${workspaceId}/${assetIdToDelete}.${fileExtension}`;
-                
+
                 // Determine if it's a private asset
                 const isPrivateAsset = deleteTarget.private || false;
 
@@ -315,11 +331,18 @@ function MediaContent() {
         try {
             await createFolderMutation.mutateAsync({
                 folderName: newFolderName.trim(),
-                workspaceId: workspaceId
+                workspaceId: workspaceId,
+                parentFolderId: currentFolder
             });
             setIsCreateFolderModalOpen(false);
             setNewFolderName("");
             setError(null);
+
+            // Auto-refresh after folder creation
+            setTimeout(() => {
+                refetchFolders();
+                refetchFolderTree();
+            }, 500);
         } catch (error: any) {
             console.error('Failed to create folder:', error);
             setError(error.response?.data?.message || 'Failed to create folder');
@@ -344,9 +367,6 @@ function MediaContent() {
         setUploading(true);
         setUploadProgress(0);
 
-        console.log('Uploading file to folder:', currentFolder || 'root');
-        console.log('Workspace ID:', workspaceId);
-
         try {
             const result = await uploadToS3(file, {
                 useClientBucket: true,
@@ -365,10 +385,10 @@ function MediaContent() {
                     console.log('Upload successful! Refreshing asset list...');
                     setError(null);
 
-                    // Wait a bit for S3 event handler to process, then refetch
-                    setTimeout(() => {
-                        refetchAssets();
-                    }, 1500);
+                    // Wait for S3 event handler to process, then do full refresh
+                    setTimeout(async () => {
+                        await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree()]);
+                    }, 2000);
 
                     setTimeout(() => {
                         setUploading(false);
@@ -377,7 +397,7 @@ function MediaContent() {
                         if (fileInputRef.current) {
                             fileInputRef.current.value = '';
                         }
-                    }, 1000);
+                    }, 2500);
                 }
             });
 
@@ -395,24 +415,79 @@ function MediaContent() {
     };
 
     const handleAssetClick = async (file: any) => {
-        if (!file.s3Url) return;
+        setPreviewAsset(file);
+        setIsPreviewModalOpen(true);
+    };
 
-        // If asset is private, generate signed URL
-        if (file.private) {
-            try {
-                const result = await generateSignedUrl(file.s3Url, 1800, true, true); // 30 minutes = 1800 seconds, use client bucket, use private bucket
-                if (result.success && result.signedUrl) {
-                    window.open(result.signedUrl, '_blank');
-                } else {
-                    setError(result.error || 'Failed to generate access URL');
-                }
-            } catch (error: any) {
-                console.error('Error generating signed URL:', error);
-                setError('Failed to generate access URL');
+    const handleClosePreview = () => {
+        setIsPreviewModalOpen(false);
+        setPreviewAsset(null);
+    };
+
+    const handleNavigateAsset = (asset: any) => {
+        setPreviewAsset(asset);
+    };
+
+    const handleDownloadAsset = async (asset: any) => {
+        if (!asset.s3Url) return;
+
+        try {
+            // Generate signed URL for download
+            const result = await generateSignedUrl(asset.s3Url, 300, true, asset.private || false);
+
+            if (result.success && result.signedUrl) {
+                // Fetch the file as blob
+                const response = await fetch(result.signedUrl);
+                if (!response.ok) throw new Error('Download failed');
+
+                const blob = await response.blob();
+
+                // Create blob URL and trigger download
+                const blobUrl = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = asset.name;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                // Clean up blob URL
+                window.URL.revokeObjectURL(blobUrl);
+            } else {
+                setError('Failed to generate download URL');
             }
-        } else {
-            // Public asset - open directly
-            window.open(file.s3Url, '_blank');
+        } catch (error: any) {
+            console.error('Download error:', error);
+            setError('Failed to download file');
+        }
+    };
+
+    const handleCopySignedUrl = async (asset: any) => {
+        if (!asset.s3Url) return;
+
+        try {
+            // Generate signed URL with 1 hour expiry
+            const result = await generateSignedUrl(asset.s3Url, 3600, true, asset.private || false);
+
+            if (result.success && result.signedUrl) {
+                await navigator.clipboard.writeText(result.signedUrl);
+            } else {
+                setError('Failed to generate signed URL');
+            }
+        } catch (error: any) {
+            console.error('Copy URL error:', error);
+            setError('Failed to copy signed URL');
+        }
+    };
+
+    const handleCopyAssetId = async (asset: any) => {
+        if (!asset.id) return;
+
+        try {
+            await navigator.clipboard.writeText(asset.id);
+        } catch (error: any) {
+            console.error('Copy ID error:', error);
+            setError('Failed to copy asset ID');
         }
     };
 
@@ -426,18 +501,31 @@ function MediaContent() {
                 </div>
 
                 {/* Breadcrumb Navigation */}
-                {currentFolder !== null && (
-                    <div className="mb-3 sm:mb-4 flex items-center gap-2 text-xs sm:text-sm">
+                {(currentFolder !== null || breadcrumbPath.length > 0) && (
+                    <div className="mb-3 sm:mb-4 flex items-center gap-2 text-xs sm:text-sm flex-wrap">
                         <button
                             onClick={() => handleBreadcrumbClick(null)}
                             className="text-gray-600 hover:text-gray-900 transition-colors"
                         >
                             Home
                         </button>
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                        <span className="text-gray-900 font-medium">{getCurrentFolderName()}</span>
+                        {breadcrumbPath.map((folder, index) => (
+                            <div key={folder.folderId} className="flex items-center gap-2">
+                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                                {index === breadcrumbPath.length - 1 ? (
+                                    <span className="text-gray-900 font-medium">{folder.folderName}</span>
+                                ) : (
+                                    <button
+                                        onClick={() => handleBreadcrumbClick(folder.folderId)}
+                                        className="text-gray-600 hover:text-gray-900 transition-colors"
+                                    >
+                                        {folder.folderName}
+                                    </button>
+                                )}
+                            </div>
+                        ))}
                     </div>
                 )}
 
@@ -447,22 +535,22 @@ function MediaContent() {
                         <div>
                             <p className="text-xs text-gray-500">Storage Used</p>
                             <p className="text-lg font-semibold text-gray-900">
-                                {assetsData ? bytesToGB(assetsData.totalStorage) : '0.0'} GB
+                                {assetsData ? bytesToGB(assetsData.totalStorage) : '0.00'} GB
                             </p>
                         </div>
                         <div className="hidden sm:block h-8 w-px bg-gray-200"></div>
                         <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-600">
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-green-500 mr-1"></span>
-                                Images: {assetsData ? bytesToGB(assetsData.totalImages) : '0.0'} GB
+                                Images: {assetsData ? bytesToGB(assetsData.totalImages) : '0.00'} GB
                             </span>
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-purple-500 mr-1"></span>
-                                Videos: {assetsData ? bytesToGB(assetsData.totalVideos) : '0.0'} GB
+                                Videos: {assetsData ? bytesToGB(assetsData.totalVideos) : '0.00'} GB
                             </span>
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-orange-500 mr-1"></span>
-                                Documents: {assetsData ? bytesToGB(assetsData.totalDocuments) : '0.0'} GB
+                                Documents: {assetsData ? bytesToGB(assetsData.totalDocuments) : '0.00'} GB
                             </span>
                         </div>
                     </div>
@@ -477,17 +565,15 @@ function MediaContent() {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                             </svg>
                         </button>
-                        {currentFolder === null && (
-                            <button
-                                onClick={() => setIsCreateFolderModalOpen(true)}
-                                className="w-full sm:w-auto px-3 py-1.5 bg-white border border-gray-300 text-gray-800 rounded text-sm font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5"
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                                </svg>
-                                Create Folder
-                            </button>
-                        )}
+                        <button
+                            onClick={() => setIsCreateFolderModalOpen(true)}
+                            className="w-full sm:w-auto px-3 py-1.5 bg-white border border-gray-300 text-gray-800 rounded text-sm font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                            </svg>
+                            Create Folder
+                        </button>
                         {uploading ? (
                             <div className="flex items-center gap-2 w-full sm:w-auto">
                                 <button
@@ -550,7 +636,17 @@ function MediaContent() {
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                             {currentFolder !== null && (
                                 <button
-                                    onClick={() => handleBreadcrumbClick(null)}
+                                    onClick={() => {
+                                        // Go back one folder level at a time
+                                        if (breadcrumbPath.length > 1) {
+                                            // Go to parent folder (second to last in breadcrumb)
+                                            const parentFolder = breadcrumbPath[breadcrumbPath.length - 2];
+                                            handleBreadcrumbClick(parentFolder.folderId);
+                                        } else {
+                                            // If only one level deep, go to root
+                                            handleBreadcrumbClick(null);
+                                        }
+                                    }}
                                     className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
                                     title="Go back"
                                 >
@@ -997,6 +1093,11 @@ function MediaContent() {
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
                         <div className="px-5 py-4 border-b border-gray-200">
                             <h3 className="text-base font-semibold text-gray-900">Create New Folder</h3>
+                            {currentFolder && breadcrumbPath.length > 0 && (
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Creating in: <span className="font-medium text-gray-700">{breadcrumbPath[breadcrumbPath.length - 1]?.folderName}</span>
+                                </p>
+                            )}
                         </div>
                         <div className="px-5 py-4">
                             <label className="block text-xs font-medium text-gray-700 mb-2">
@@ -1054,6 +1155,18 @@ function MediaContent() {
                     </div>
                 </div>
             )}
+
+            {/* Asset Preview Modal */}
+            <AssetPreviewModal
+                isOpen={isPreviewModalOpen}
+                onClose={handleClosePreview}
+                asset={previewAsset}
+                allAssets={filteredApiAssets.filter(asset => asset.id !== undefined) as any[]}
+                onNavigate={handleNavigateAsset}
+                onDownload={handleDownloadAsset}
+                onCopySignedUrl={handleCopySignedUrl}
+                onCopyAssetId={handleCopyAssetId}
+            />
 
         </DashboardLayout>
     );

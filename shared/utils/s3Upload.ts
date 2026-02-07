@@ -219,7 +219,9 @@ export function validateFile(
  */
 export async function generateSignedUrl(
     s3Url: string,
-    expiresIn: number = 900 // 15 minutes in seconds
+    expiresIn: number = 900, // 15 minutes in seconds
+    forceDownload: boolean = false,
+    isPrivate: boolean = false
 ): Promise<{ success: boolean; signedUrl?: string; error?: string }> {
     try {
         // Parse the S3 URL to extract bucket and key
@@ -227,7 +229,9 @@ export async function generateSignedUrl(
         const pathParts = url.pathname.split('/').filter(part => part);
         const key = pathParts.join('/');
 
-        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        // Determine bucket name based on whether it's a private asset
+        const bucketSuffix = isPrivate ? '-private' : '';
+        const bucketName = `${process.env.NEXT_PUBLIC_S3_BUCKET_NAME}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}${bucketSuffix}`;
 
         const s3Client = new S3Client({
             region: process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION,
@@ -237,10 +241,17 @@ export async function generateSignedUrl(
             },
         });
 
-        const command = new GetObjectCommand({
+        const commandParams: any = {
             Bucket: bucketName,
             Key: key,
-        });
+        };
+
+        // Add response headers for download if forceDownload is true
+        if (forceDownload) {
+            commandParams.ResponseContentDisposition = 'attachment';
+        }
+
+        const command = new GetObjectCommand(commandParams);
 
         const signedUrl = await getSignedUrl(s3Client, command, { expiresIn });
 

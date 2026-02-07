@@ -73,11 +73,27 @@ export const useFolderAssets = (workspaceId: string, folderId: string | null, li
 };
 
 /**
- * Convert bytes to GB with 1 decimal place
+ * Hook to fetch nested assets (includes subfolders)
+ */
+export const useNestedAssets = (workspaceId: string, folderId: string | null, limit: number = 50, page: number = 1) => {
+    return useQuery<AssetsResponse>({
+        queryKey: ['nestedAssets', workspaceId, folderId, limit, page],
+        queryFn: async () => {
+            const response = await apiClient.get(API_ENDPOINTS.GET_MEDIA_NESTED(workspaceId, folderId, limit, page));
+            return response.data;
+        },
+        enabled: !!workspaceId && workspaceId !== 'default-workspace',
+        staleTime: 1000 * 60 * 5, // 5 minutes
+        refetchOnWindowFocus: false,
+    });
+};
+
+/**
+ * Convert bytes to GB with 2 decimal places
  */
 export const bytesToGB = (bytes: number): string => {
     const gb = bytes / (1024 * 1024 * 1024);
-    return gb.toFixed(1);
+    return gb.toFixed(2);
 };
 
 /**

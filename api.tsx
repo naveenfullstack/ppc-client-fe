@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'prod' | 'local' | 'qa';
-export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
+export const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
@@ -114,11 +114,17 @@ export const API_ENDPOINTS = {
 
   // Media
   GET_FOLDERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders?workspaceId=${workspaceId}`,
+  GET_FOLDER_TREE: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders/tree?workspaceId=${workspaceId}`,
+  GET_FOLDER_PATH: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}/path`,
   UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
   DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
   CREATE_FOLDER: `${API_BASE_URLS.MAIN}/media/folders`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
+  GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) => 
+    folderId 
+      ? `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`
+      : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets/folder?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
 
   // CMS
