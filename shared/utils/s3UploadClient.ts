@@ -234,7 +234,21 @@ export function validateFile(
         'application/vnd.ms-excel',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-powerpoint',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/zip',
+        'application/x-zip-compressed',
+        'application/x-rar-compressed',
+        'application/x-7z-compressed',
+        'application/x-tar',
+        'application/gzip',
+        'text/plain',
+        'text/html',
+        'text/css',
+        'text/javascript',
+        'application/javascript',
+        'application/json',
+        'application/xml',
+        'text/xml'
     ];
 
     const maxSizeMB = options?.maxSizeMB || 100; // 100MB for media files
@@ -244,7 +258,7 @@ export function validateFile(
     if (!allowedTypes.includes(file.type)) {
         return {
             valid: false,
-            error: `Invalid file type. Please upload images, videos, or documents.`
+            error: `Invalid file type. Please upload images, videos, documents, or archive files.`
         };
     }
 

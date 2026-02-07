@@ -16,7 +16,7 @@ import { useParams } from "next/navigation";
 export default function WebsiteDetailsPage() {
     const params = useParams();
     const websiteId = params?.id as string;
-    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'env'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'custom-developments' | 'deployments' | 'env' | 'env'>('custom-developments');
 
     return (
         <DashboardLayout>
@@ -39,14 +39,32 @@ export default function WebsiteDetailsPage() {
                     <div className="border-b border-gray-200">
                         <div className="flex items-center gap-2">
                             <button
-                                onClick={() => setActiveTab('overview')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overview'
+                                onClick={() => setActiveTab('custom-developments')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'custom-developments'
                                     ? 'border-blue-600 text-blue-600'
                                     : 'border-transparent text-gray-600 hover:text-gray-900'
                                     }`}
                             >
-                                Overview
+                                Custom Development
                             </button>
+                            {/* <button
+                                onClick={() => setActiveTab('deployments')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'deployments'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                Deployements
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('env')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'env'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                ENV
+                            </button> */}
                             <button
                                 onClick={() => setActiveTab('analytics')}
                                 className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'analytics'
@@ -79,7 +97,7 @@ export default function WebsiteDetailsPage() {
 
                     {/* Tab Content */}
                     <div className="py-6">
-                        {activeTab === 'overview' && <OverviewTab websiteId={websiteId} />}
+                        {activeTab === 'custom-developments' && <OverviewTab websiteId={websiteId} />}
                         {activeTab === 'analytics' && <AnalyticsTab />}
                         {activeTab === 'domain' && <DomainTab />}
                         {activeTab === 'deployments' && <DeploymentsTab />}
