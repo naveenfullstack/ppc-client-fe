@@ -266,7 +266,7 @@ export const sendTrackingDataToAPI = async (
     trackingData: VisitorTrackingData
 ): Promise<void> => {
     try {
-        const { apiClient, API_ENDPOINTS } = await import('@/api');
+        const { apiClient, API_ENDPOINTS } = await import('@/shared/config/api');
         
         // Remove date field as API will add it
         const { date, ...dataToSend } = trackingData;

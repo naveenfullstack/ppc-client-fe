@@ -7,7 +7,7 @@ import { BiSearch } from "react-icons/bi";
 import { HiOutlineCheckCircle } from "react-icons/hi";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useDomains } from "@/shared/hooks/useDomains";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
 import { useParams } from "next/navigation";
 

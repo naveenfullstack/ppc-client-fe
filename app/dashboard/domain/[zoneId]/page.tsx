@@ -6,7 +6,7 @@ import { FiArrowLeft, FiCopy, FiCheck, FiTrash2, FiPlus, FiAlertTriangle, FiX } 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import Toast from "@/shared/components/Toast";
 import { useDNSRecords } from "@/shared/hooks/useDNSRecords";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
 
 interface DNSRecord {

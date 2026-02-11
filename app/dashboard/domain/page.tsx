@@ -9,7 +9,7 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useDomains } from "@/shared/hooks/useDomains";
 import Toast from "@/shared/components/Toast";
 import Cookies from "js-cookie";
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
 export default function Domain() {
     const router = useRouter();

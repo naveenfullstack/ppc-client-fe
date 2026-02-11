@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
 export type MarketplaceDetail = {
     success: boolean;

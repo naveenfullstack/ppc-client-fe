@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, API_ENDPOINTS, WorkspaceGetResponse } from '@/api';
+import { apiClient, API_ENDPOINTS, WorkspaceGetResponse } from '@/shared/config/api';
 import { getAuthToken, getUser } from '@/shared/utils/auth';
 
 export const useWorkspaces = () => {

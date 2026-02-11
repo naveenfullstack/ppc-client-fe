@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'prod' | 'local' | 'qa';
-export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
+export const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
 
 // API Base URLs for different environments
 const ENV_URLS = {
@@ -17,7 +17,7 @@ const ENV_URLS = {
   },
   qa: {
     MAIN: 'https://qa.api.pepcut.com', // Update with your dev URL
-    ADMIN: 'https://api.admin.pepcut.com'  
+    ADMIN: 'https://k64n9ocxj7.execute-api.us-east-1.amazonaws.com'
   },
 };
 
@@ -76,7 +76,6 @@ export const API_ENDPOINTS = {
   SEND_OTP: `${API_BASE_URLS.MAIN}/main/auth/send-otp`,
   VERIFY_OTP: `${API_BASE_URLS.MAIN}/main/auth/verify-otp`,
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
-  SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
 
   // Domain
   DOMAIN: `${API_BASE_URLS.MAIN}/main/domain`,
@@ -100,6 +99,7 @@ export const API_ENDPOINTS = {
   BUDGET: (billingId: string) => `${API_BASE_URLS.MAIN}/billing/budget/${billingId}`,
   PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
   SUBSCRIPTION_PLANS: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/plans/${subscriptionId}`,
+  SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
 
   // Marketplace
   MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
@@ -121,8 +121,8 @@ export const API_ENDPOINTS = {
   CREATE_FOLDER: `${API_BASE_URLS.MAIN}/media/folders`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
-  GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) => 
-    folderId 
+  GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>
+    folderId
       ? `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`
       : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets/folder?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,

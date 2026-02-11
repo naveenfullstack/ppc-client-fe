@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, API_ENDPOINTS, API_HEADERS } from '@/api';
+import { apiClient, API_ENDPOINTS, API_HEADERS } from '@/shared/config/api';
 import { getAuthToken } from '@/shared/utils/auth';
 
 interface Attachment {

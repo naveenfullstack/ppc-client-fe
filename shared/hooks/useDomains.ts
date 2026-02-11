@@ -1,5 +1,5 @@
 import { useState, useEffect, ReactNode, useRef } from 'react';
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
 interface DomainRecord {
   domainId: string;

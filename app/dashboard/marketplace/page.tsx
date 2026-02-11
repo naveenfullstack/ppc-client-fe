@@ -140,7 +140,7 @@ export default function Marketplace() {
                                     <button
                                         onClick={() => refetch()}
                                         disabled={isLoading}
-                                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary border border-gray-900 rounded disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                                        className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                                     >
                                         {isLoading ? (
                                             <>

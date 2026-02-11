@@ -8,7 +8,7 @@ import { IoMdMenu } from "react-icons/io";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
 import { useCollection } from '@/shared/hooks/cms/useCollection';

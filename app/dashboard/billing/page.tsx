@@ -23,7 +23,7 @@ import {
 import BudgetModal from './popups/BudgetModal';
 import AddPaymentModal from './popups/AddPaymentModal';
 import ManagePaymentModal from './popups/ManagePaymentModal';
-import { API_ENDPOINTS, apiClient } from "@/api";
+import { API_ENDPOINTS, apiClient } from "@/shared/config/api";
 
 interface PaymentDue {
     id: string;

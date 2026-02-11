@@ -291,16 +291,22 @@ export default function AppDetailPage() {
                                                     ) : (
                                                         <>FREE</>
                                                     )
-                                                ) : (
+                                                ) : plan.monthlyPrice && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" ? (
                                                     <>
                                                         ${plan.monthlyPrice} <span className="text-xs font-normal text-gray-600">/ month</span>
                                                     </>
+                                                ) : plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" ? (
+                                                    <>
+                                                        ${plan.annualPrice} <span className="text-xs font-normal text-gray-600">/ year</span>
+                                                    </>
+                                                ) : (
+                                                    <>FREE</>
                                                 )}
                                             </p>
-                                            {plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" && (
+                                            {plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" && plan.monthlyPrice && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" && (
                                                 <p className="text-xs text-gray-600 mb-2">or ${plan.annualPrice}/year</p>
                                             )}
-                                            {plan.payAsYouGo && (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && plan.basePrice > 0 && (
+                                            {plan.payAsYouGo && (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && plan.basePrice && plan.basePrice > 0 && (
                                                 <p className="text-xs text-gray-600 mb-2">Base price: ${plan.basePrice} + Pay as you go</p>
                                             )}
                                             {plan.description && plan.description !== "0" && plan.description !== 0 && (

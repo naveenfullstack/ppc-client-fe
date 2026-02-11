@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import useMarketplaceDetail from '@/shared/hooks/useMarketplaceDetail';
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 import Cookies from 'js-cookie';
 import Toast from '@/shared/components/Toast';
 

@@ -3,7 +3,7 @@
 import { useState, useRef, Suspense, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Loader from "@/shared/components/loaders/Loader";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import AuthCarousel from "../../../shared/components/AuthCarousel";
 
 function ForgetPasswordContent() {

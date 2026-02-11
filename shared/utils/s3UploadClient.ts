@@ -1,7 +1,7 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
-import { ACTIVE_ENV } from "@/api";
+import { ACTIVE_ENV } from "@/shared/config/api";
 
 export interface S3UploadOptions {
     onProgress?: (progress: number) => void;

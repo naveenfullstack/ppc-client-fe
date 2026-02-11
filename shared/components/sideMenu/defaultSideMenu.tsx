@@ -11,6 +11,7 @@ import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useSubscription } from "@/shared/hooks/useSubscription";
+import { APP_IDS } from "@/shared/config/apps";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
 import { TbWorldWww } from "react-icons/tb";
@@ -118,6 +119,9 @@ export default function DefaultSideMenu() {
                 sameSite: 'lax',
                 path: '/'
             });
+            
+            // Hard refresh to reload all data for the new workspace
+            window.location.reload();
         }
     };
 
@@ -218,7 +222,7 @@ export default function DefaultSideMenu() {
                     />
 
                     {/* CMS App - Only show if user has subscribed */}
-                    {hasAppAccess("ece67550-f25b-4b49-8b03-109bd6387b07") && (
+                    {hasAppAccess(APP_IDS.CMS) && (
                         <MenuItem
                             icon={<FiDatabase className={IconSize} />}
                             label="CMS"

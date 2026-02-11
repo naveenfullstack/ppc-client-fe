@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
 
 export default function CreateWebsitePage() {

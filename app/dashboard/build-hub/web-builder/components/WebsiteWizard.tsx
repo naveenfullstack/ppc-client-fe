@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { uploadToS3 } from "@/shared/utils/s3Upload";
 import { getAuthToken } from "@/shared/utils/auth";
 

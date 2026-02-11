@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/api";
+import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/shared/config/api";
 import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";

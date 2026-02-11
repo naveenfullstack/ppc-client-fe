@@ -1,5 +1,17 @@
-import { apiClient } from "@/api";
+import { apiClient } from "@/shared/config/api";
 import { getUser } from "@/shared/utils/auth";
+
+// PayHere window interface
+declare global {
+    interface Window {
+        payhere?: {
+            startPayment: (payment: any) => void;
+            onCompleted: (orderId: string) => void;
+            onDismissed: () => void;
+            onError: (error: string) => void;
+        };
+    }
+}
 
 export interface PayHerePaymentData {
     orderId: string;

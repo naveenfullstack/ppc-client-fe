@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { User } from '@/api';
+import { User } from '@/shared/config/api';
 import Cookies from 'js-cookie';
 
 const TOKEN_KEY = 'pepcut_auth_token';

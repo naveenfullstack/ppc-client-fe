@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
 import SEODetailView from "../seo/SEODetailView";
 

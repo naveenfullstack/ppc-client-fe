@@ -1,5 +1,5 @@
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { ACTIVE_ENV } from "@/api";
+import { ACTIVE_ENV } from "@/shared/config/api";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
 

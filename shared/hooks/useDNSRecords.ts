@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { apiClient, API_ENDPOINTS } from '../../api';
+import { apiClient, API_ENDPOINTS } from '../config/api';
 import Cookies from 'js-cookie';
 
 export interface CloudflareDNSRecord {

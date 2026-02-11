@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { logout, getUser } from "@/shared/utils/auth";
-import { User } from "@/api";
+import { User } from "@/shared/config/api";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { IoMenu } from "react-icons/io5";
 import DefaultSideMenu from "../sideMenu/defaultSideMenu";

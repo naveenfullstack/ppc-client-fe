@@ -1,7 +1,6 @@
 import DefaultHeader from "@/shared/components/header/dashboardHeader";
 import DefaultSideMenu from "@/shared/components/sideMenu/defaultSideMenu";
 import ProtectedRoute from "@/shared/components/ProtectedRoute";
-import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { logout } from "@/shared/utils/auth";
 
@@ -12,7 +11,6 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children, className = "", requireDesktop = true }: DashboardLayoutProps) {
-    const router = useRouter();
     const [isLargeScreen, setIsLargeScreen] = useState(true);
 
     useEffect(() => {

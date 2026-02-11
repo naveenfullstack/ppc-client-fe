@@ -12,7 +12,8 @@ import Loader from "@/shared/components/loaders/Loader";
 import Link from "next/link";
 import Cookies from "js-cookie";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { Workspace, apiClient, API_ENDPOINTS } from "@/api";
+import { Workspace, apiClient, API_ENDPOINTS } from "@/shared/config/api";
+import { APP_IDS } from "@/shared/config/apps";
 import { useQueryClient } from '@tanstack/react-query';
 
 export default function Dashboard() {
@@ -189,7 +190,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {/* CMS App */}
               <Link
-                href="/dashboard/marketplace/ece67550-f25b-4b49-8b03-109bd6387b07"
+                href={`/dashboard/marketplace/${APP_IDS.CMS}`}
                 className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-4"
               >
                 <div className="flex flex-col items-center space-y-3">

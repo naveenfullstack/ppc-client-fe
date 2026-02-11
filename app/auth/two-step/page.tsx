@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import AuthCarousel from "@/shared/components/AuthCarousel";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { setAuthToken, setUser, validateToken } from "@/shared/utils/auth";
 import axios from "axios";
 

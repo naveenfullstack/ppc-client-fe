@@ -6,7 +6,7 @@ import { FaLink } from "react-icons/fa6";
 import { IoDocumentOutline } from "react-icons/io5";
 import { MdOutlineFileDownload } from "react-icons/md";
 import { VscLoading } from "react-icons/vsc";
-import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/api";
+import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/shared/config/api";
 import { uploadToS3, generateSignedUrl } from "@/shared/utils/s3Upload";
 import { getAuthToken } from "@/shared/utils/auth";
 import Toast from "@/shared/components/Toast";

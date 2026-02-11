@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import Loader from "@/shared/components/loaders/Loader";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import Toast from "@/shared/components/Toast";
-import { apiClient, API_ENDPOINTS, User } from "@/api";
+import { apiClient, API_ENDPOINTS, User } from "@/shared/config/api";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useUserData } from "@/shared/hooks/useUserData";

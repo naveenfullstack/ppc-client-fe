@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, API_ENDPOINTS, User } from '@/api';
+import { apiClient, API_ENDPOINTS, User } from '@/shared/config/api';
 
 export const useUserData = () => {
     return useQuery<{ user: User }>({

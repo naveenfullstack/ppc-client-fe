@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { apiClient, API_ENDPOINTS } from "@/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
 import { FiCopy, FiCheck, FiEye, FiEyeOff, FiEdit2, FiTrash2, FiPlus, FiX } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";

@@ -9,7 +9,7 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useBilling } from "@/shared/hooks/useBilling";
 import { uploadToS3, validateFile } from "@/shared/utils/s3Upload";
-import { apiClient, API_ENDPOINTS, ACTIVE_ENV } from "@/api";
+import { apiClient, API_ENDPOINTS, ACTIVE_ENV } from "@/shared/config/api";
 import { getAuthToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";

@@ -5,7 +5,8 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useBilling } from '@/shared/hooks/useBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon, HiOutlineCheck as CheckIcon } from 'react-icons/hi2';
-import { apiClient, API_ENDPOINTS } from '@/api';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
+import { BILLING_IDS } from '@/shared/config/billing';
 import Cookies from 'js-cookie';
 import Toast from '@/shared/components/Toast';
 import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
@@ -80,9 +81,8 @@ export default function BillingPlansPage() {
         // Free plans and pay-as-you-go always monthly (isAnnual: false)
         const isAnnual = !isFree && !isPayAsYouGo && billingCycle === 'annual' && selectedPlan.annualPrice > 0;
 
-        // Check if this is workspace billing (using workspace billing ID as identifier)
-        const WORKSPACE_BILLING_ID = '0a0e11d0-2420-4383-aeda-c2a09c65004a';
-        const isWorkspaceSubscription = billingId === WORKSPACE_BILLING_ID;
+        // Check if this is workspace billing (using workspace billing ID from config)
+        const isWorkspaceSubscription = billingId === BILLING_IDS.WORKSPACE.billingId;
 
         // Construct payload based on whether it's workspace or app subscription
         const requestBody: any = {
