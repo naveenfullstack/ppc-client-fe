@@ -83,8 +83,8 @@ export const useSubscription = (subscriptionId?: string) => {
             return response.data;
         },
         enabled: !!subscriptionId, // Only run query if subscriptionId exists
-        staleTime: 2 * 60 * 1000, // Consider data fresh for 2 minutes
-        gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+        staleTime: 2 * 60 * 1000, // 2 minutes
+        gcTime: 5 * 60 * 1000, // 5 minutes
         retry: 2,
     });
 };

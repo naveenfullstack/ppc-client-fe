@@ -5,7 +5,6 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useBilling } from '@/shared/hooks/useBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon, HiOutlineCheck as CheckIcon } from 'react-icons/hi2';
-import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 import { BILLING_IDS } from '@/shared/config/billing';
 import Cookies from 'js-cookie';
 import Toast from '@/shared/components/Toast';
@@ -47,7 +46,7 @@ export default function BillingPlansPage() {
         }
     }, [workspacesData]);
 
-    const handlePlanAction = async (planId: string, action: 'upgrade' | 'downgrade') => {
+    const handlePlanAction = (planId: string, action: 'upgrade' | 'downgrade') => {
         const workspaceCookie = Cookies.get('pepcut_selected_workspace');
         if (!workspaceCookie) {
             setToast({ show: true, message: 'No workspace selected', type: 'error' });
@@ -84,21 +83,20 @@ export default function BillingPlansPage() {
         // Check if this is workspace billing (using workspace billing ID from config)
         const isWorkspaceSubscription = billingId === BILLING_IDS.WORKSPACE.billingId;
 
-        // Construct payload based on whether it's workspace or app subscription
-        const requestBody: any = {
-            workspaceId: workspaceId,
-            billingId: billingId, // Use the current billing ID from URL
-            planId: planId,
-            isAnnual: isAnnual,
-            isPayAsYouGo: isPayAsYouGo,
-        };
+        // Build checkout URL with query parameters
+        const queryParams = new URLSearchParams();
+        queryParams.set('isAnnual', String(isAnnual));
+        queryParams.set('workspaceId', workspaceId);
+        queryParams.set('billingId', billingId);
+        queryParams.set('planId', planId);
 
-        // If it's workspace subscription, add workspace flag
-        // Otherwise, add appId from searchParams
-        if (isWorkspaceSubscription) {
-            requestBody.workspace = true;
-        } else {
-            // For app subscriptions, find appId from subscriptionPlans by matching billingId
+        // Always add currentPlanId for upgrade/downgrade
+        if (currentPlanId) {
+            queryParams.set('currentPlanId', currentPlanId);
+        }
+
+        // For app subscriptions, add appId
+        if (!isWorkspaceSubscription) {
             let appIdToSend = appId;
 
             if (!appIdToSend && subscriptionData?.billing?.subscriptionPlans) {
@@ -112,28 +110,11 @@ export default function BillingPlansPage() {
                 setToast({ show: true, message: 'App ID not found for this subscription', type: 'error' });
                 return;
             }
-            requestBody.appId = appIdToSend;
+            queryParams.set('appId', appIdToSend);
         }
 
-        console.log('Plan change payload:', requestBody);
-
-        try {
-            setIsChangingPlan(true);
-            const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, requestBody);
-
-            setToast({ show: true, message: `Successfully ${action}d to ${selectedPlan.name}!`, type: 'success' });
-
-            // Redirect back to billing page after success
-            setTimeout(() => {
-                router.push('/dashboard/billing');
-            }, 1500);
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.message || `Failed to ${action} plan. Please try again.`;
-            setToast({ show: true, message: errorMessage, type: 'error' });
-            console.error('Plan change error:', error);
-        } finally {
-            setIsChangingPlan(false);
-        }
+        // Navigate to checkout page
+        router.push(`/checkout?${queryParams.toString()}`);
     };
 
     const plans = (billingData as any)?.billing?.plans || [];
@@ -150,7 +131,7 @@ export default function BillingPlansPage() {
             )}
             <div className="space-y-6">
                 {/* Header */}
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center justify-between gap-4 max-w-4xl">
                     <div className="flex items-center gap-4">
                         <button
                             onClick={() => router.back()}
@@ -246,18 +227,35 @@ export default function BillingPlansPage() {
                                                     <p className="text-2xl font-bold text-gray-900">FREE</p>
                                                 ) : (
                                                     <>
-                                                        <p className="text-2xl font-bold text-gray-900">
-                                                            {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0
-                                                                ? `$${parseFloat(plan.annualPrice).toFixed(2)}`
-                                                                : `$${parseFloat(plan.monthlyPrice).toFixed(2)}`
-                                                            }
-                                                        </p>
-                                                        <p className="text-xs text-gray-500">
-                                                            {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0
-                                                                ? 'per year'
-                                                                : 'per month'
-                                                            }
-                                                        </p>
+                                                        {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0 ? (
+                                                            <>
+                                                                <div className="flex items-baseline gap-2">
+                                                                    <p className="text-2xl font-bold text-gray-900">
+                                                                        ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}
+                                                                    </p>
+                                                                    <span className="text-sm text-gray-500 line-through">
+                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-xs text-gray-500">per month (billed annually)</p>
+                                                                {(() => {
+                                                                    const annualSavings = (parseFloat(plan.monthlyPrice) * 12) - parseFloat(plan.annualPrice);
+                                                                    const savingsPercentage = ((annualSavings / (parseFloat(plan.monthlyPrice) * 12)) * 100).toFixed(0);
+                                                                    return (
+                                                                        <div className="mt-1 inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded">
+                                                                            Save ${annualSavings.toFixed(2)} annually ({savingsPercentage}%)
+                                                                        </div>
+                                                                    );
+                                                                })()}
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <p className="text-2xl font-bold text-gray-900">
+                                                                    ${parseFloat(plan.monthlyPrice).toFixed(2)}
+                                                                </p>
+                                                                <p className="text-xs text-gray-500">per month</p>
+                                                            </>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>

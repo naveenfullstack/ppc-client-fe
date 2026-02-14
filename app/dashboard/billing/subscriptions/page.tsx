@@ -80,7 +80,27 @@ export default function AllSubscriptionsPage() {
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">All Subscription Plans</h1>
                         <p className="text-sm text-gray-500 mt-1">
-                            {multipleBillingData?.billings?.length || 0} active {(multipleBillingData?.billings?.length || 0) === 1 ? 'subscription' : 'subscriptions'}
+                            {multipleBillingData?.billings?.filter((billing) => {
+                                // Always show workspace billing
+                                if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
+                                    return true;
+                                }
+                                // For app subscriptions, check if isActive is true
+                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                    (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                );
+                                return subscriptionPlan?.isActive === true;
+                            }).length || 0} active {(multipleBillingData?.billings?.filter((billing) => {
+                                // Always show workspace billing
+                                if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
+                                    return true;
+                                }
+                                // For app subscriptions, check if isActive is true
+                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                    (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                );
+                                return subscriptionPlan?.isActive === true;
+                            }).length || 0) === 1 ? 'subscription' : 'subscriptions'}
                         </p>
                     </div>
                 </div>
@@ -96,19 +116,42 @@ export default function AllSubscriptionsPage() {
                         </div>
                     ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
                         <div className="space-y-4">
-                            {multipleBillingData.billings.map((billing) => {
+                            {multipleBillingData.billings
+                                .filter((billing) => {
+                                    // Always show workspace billing
+                                    if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
+                                        return true;
+                                    }
+                                    // For app subscriptions, check if isActive is true
+                                    const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                        (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                    );
+                                    return subscriptionPlan?.isActive === true;
+                                })
+                                .map((billing) => {
                                 // Find matching plan from subscription data
                                 const workspacePlan = subscriptionData?.billing?.subscriptionPlans?.find(
                                     (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
                                 );
 
-                                // Get current plan from billing.plans array if it exists
+                                // Get current plan from billing.plans array
+                                // For workspace billing, use workspaceBilling.planId
+                                // For app subscriptions, use the planId from the subscriptionPlan
+                                const isWorkspaceBilling = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId;
+                                const targetPlanId = isWorkspaceBilling 
+                                    ? subscriptionData?.billing?.workspaceBilling?.planId
+                                    : workspacePlan?.planId;
+                                
                                 const currentPlan = billing.plans?.find?.(
-                                    (plan: any) => plan.id === subscriptionData?.billing?.workspaceBilling?.planId
+                                    (plan: any) => plan.id === targetPlanId
                                 ) || billing.plans?.[0];
 
-                                // Determine if subscription is annual based on workspace billing data (matches billing page logic)
-                                const isAnnual = subscriptionData?.billing?.workspaceBilling?.annualy || false;
+                                // Determine if subscription is annual based on the specific subscription
+                                // For workspace billing, use workspaceBilling.annualy
+                                // For app subscriptions, use isAnnual from the subscriptionPlan
+                                const isAnnual = isWorkspaceBilling
+                                    ? subscriptionData?.billing?.workspaceBilling?.annualy || false
+                                    : workspacePlan?.isAnnual || false;
 
                                 return (
                                     <div key={billing.billingId} className="bg-white border border-gray-200 rounded-lg p-4">

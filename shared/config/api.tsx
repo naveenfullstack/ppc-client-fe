@@ -106,6 +106,7 @@ export const API_ENDPOINTS = {
   MARKETPLACE_DETAILED: (appId: string) => `${API_BASE_URLS.ADMIN}/apps/detailed/${appId}`,
   INSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/install`,
   CHNAGE_PLAN: `${API_BASE_URLS.MAIN}/billing/apps/change-plan`,
+  UNINSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/unsubscribe`,
 
   // Password Manager
   PASSWORDS: `${API_BASE_URLS.MAIN}/main/passwords/`,
@@ -215,6 +216,11 @@ export interface User {
   isGoogleAuth?: boolean;
   s3Url?: string; // Direct S3 URL for profile picture
   twoStepEnabled?: boolean; // 2-Step Verification status
+  address?: string; // User address
+  contactNumber?: string; // User contact number
+  city?: string; // User city
+  country?: string; // User country
+  zipCode?: string; // User zip code
 }
 
 export interface AuthResponse {

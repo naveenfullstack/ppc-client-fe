@@ -565,7 +565,17 @@ export default function BillingPage() {
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-semibold text-gray-900">
                                 Subscription Plans {multipleBillingData?.billings && multipleBillingData.billings.length > 0 && (
-                                    <span>({multipleBillingData.billings.length})</span>
+                                    <span>({multipleBillingData.billings.filter((billing) => {
+                                        // Always show workspace billing
+                                        if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
+                                            return true;
+                                        }
+                                        // For app subscriptions, check if isActive is true
+                                        const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                            (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                        );
+                                        return subscriptionPlan?.isActive === true;
+                                    }).length})</span>
                                 )}
                             </h2>
                             <button
@@ -584,20 +594,42 @@ export default function BillingPage() {
                                 </div>
                             ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
                                 <>
-                                    {multipleBillingData.billings.slice(0, 3).map((billing) => {
-                                        // Get the current active plan from workspace billing
-                                        const currentPlanId = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId
+                                    {multipleBillingData.billings
+                                        .filter((billing) => {
+                                            // Always show workspace billing
+                                            if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
+                                                return true;
+                                            }
+                                            // For app subscriptions, check if isActive is true
+                                            const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                                (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                            );
+                                            return subscriptionPlan?.isActive === true;
+                                        })
+                                        .slice(0, 3).map((billing) => {
+                                        // Find matching subscription plan for app subscriptions
+                                        const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                            (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
+                                        );
+
+                                        // Get the current active plan
+                                        // For workspace billing, use workspaceBilling.planId
+                                        // For app subscriptions, use the planId from the subscriptionPlan
+                                        const isWorkspaceBilling = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId;
+                                        const currentPlanId = isWorkspaceBilling
                                             ? subscriptionData?.billing?.workspaceBilling?.planId
-                                            : billing.plans[0]?.id; // Default to first plan if no active plan
+                                            : subscriptionPlan?.planId || billing.plans[0]?.id;
 
                                         const activePlan = billing.plans.find(plan => plan.id === currentPlanId) || billing.plans[0];
 
                                         if (!activePlan) return null;
 
-                                        // Determine if subscription is annual based on workspace or subscription data
-                                        const isAnnual = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId
+                                        // Determine if subscription is annual based on the specific subscription
+                                        // For workspace billing, use workspaceBilling.annualy
+                                        // For app subscriptions, use isAnnual from the subscriptionPlan
+                                        const isAnnual = isWorkspaceBilling
                                             ? subscriptionData?.billing?.workspaceBilling?.annualy || false
-                                            : false;
+                                            : subscriptionPlan?.isAnnual || false;
                                         const price = isAnnual ? activePlan.annualPrice : activePlan.monthlyPrice;
                                         const showPrice = !activePlan.payAsYouGo;
                                         const isFree = price === 0;

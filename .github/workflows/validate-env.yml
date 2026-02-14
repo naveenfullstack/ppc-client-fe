@@ -1,0 +1,55 @@
+name: Validate Production Environment
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate-env:
+    name: Check ACTIVE_ENV is set to prod
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate ACTIVE_ENV is prod
+        run: |
+          # Check if ACTIVE_ENV is set to 'prod' in api.tsx
+          API_FILE="shared/config/api.tsx"
+          
+          if [ ! -f "$API_FILE" ]; then
+            echo "❌ Error: $API_FILE not found!"
+            exit 1
+          fi
+          
+          # Extract the ACTIVE_ENV value
+          ACTIVE_ENV_LINE=$(grep -E "^export const ACTIVE_ENV.*=.*;" "$API_FILE" || true)
+          
+          if [ -z "$ACTIVE_ENV_LINE" ]; then
+            echo "❌ Error: ACTIVE_ENV declaration not found in $API_FILE"
+            exit 1
+          fi
+          
+          echo "Found: $ACTIVE_ENV_LINE"
+          
+          # Check if it's set to 'prod'
+          if echo "$ACTIVE_ENV_LINE" | grep -q "'prod'"; then
+            echo "✅ ACTIVE_ENV is correctly set to 'prod'"
+            exit 0
+          else
+            echo ""
+            echo "❌ ERROR: ACTIVE_ENV must be set to 'prod' before merging to main!"
+            echo ""
+            echo "Current setting: $ACTIVE_ENV_LINE"
+            echo ""
+            echo "Please update shared/config/api.tsx:"
+            echo "  Change: export const ACTIVE_ENV: Environment = 'qa';"
+            echo "  To:     export const ACTIVE_ENV: Environment = 'prod';"
+            echo ""
+            exit 1
+          fi

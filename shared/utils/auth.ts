@@ -45,7 +45,11 @@ export const removeAuthToken = (): void => {
  * Store user data in secure cookie
  */
 export const setUser = (user: User): void => {
-  Cookies.set(USER_KEY, JSON.stringify(user), {
+  // Get existing user data and merge with new data to preserve all fields
+  const existingUser = getUser();
+  const mergedUser = existingUser ? { ...existingUser, ...user } : user;
+  
+  Cookies.set(USER_KEY, JSON.stringify(mergedUser), {
     expires: 7, // 7 days
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax', // Changed from 'strict' to 'lax' for better compatibility

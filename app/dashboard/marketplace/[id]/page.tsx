@@ -5,12 +5,14 @@ export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import useMarketplaceDetail from '@/shared/hooks/useMarketplaceDetail';
 import MarketplaceDetailSkeleton from '@/shared/components/skeletons/MarketplaceDetailSkeleton';
 import { useSubscription } from '@/shared/hooks/useSubscription';
 import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
+import { getAuthToken } from '@/shared/utils/auth';
 import Cookies from 'js-cookie';
 
 export default function AppDetailPage() {
@@ -19,6 +21,10 @@ export default function AppDetailPage() {
     const [currentSlide, setCurrentSlide] = useState(0);
     const [showStickyHeader, setShowStickyHeader] = useState(false);
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+    const [selectedPlan, setSelectedPlan] = useState<string>('');
+    const [uninstalling, setUninstalling] = useState(false);
+    const pricingSectionRef = useRef<HTMLDivElement>(null);
 
     const { data: workspacesData } = useWorkspaces();
     const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
@@ -54,9 +60,9 @@ export default function AppDetailPage() {
     const app = data?.app;
     const billing = data?.billing;
 
-    // Check if app is already installed
+    // Check if app is already installed (must have isActive: true)
     const isInstalled = subscriptionData?.billing?.subscriptionPlans?.some(
-        (plan: any) => plan.appId === id
+        (plan: any) => plan.appId === id && plan.isActive === true
     );
 
     const errorMessage = isError ? (error as any)?.response?.data?.message || (error as any)?.message || 'Failed to load app details' : null;
@@ -81,6 +87,85 @@ export default function AppDetailPage() {
         ? 'grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4'
         : 'grid grid-cols-1 md:grid-cols-3 gap-4';
 
+    useEffect(() => {
+        if (billing?.plans?.length && !selectedPlan) {
+            setSelectedPlan(billing.plans[0].id);
+        }
+    }, [billing?.plans, selectedPlan]);
+
+    const handleCheckout = () => {
+        if (!billing?.billingId || !selectedPlan || !id) return;
+
+        const workspaceCookie = Cookies.get('pepcut_selected_workspace');
+        if (!workspaceCookie) return;
+
+        let workspaceId: string | undefined;
+        let subscriptionId: string | undefined;
+        try {
+            const workspaceData = JSON.parse(workspaceCookie);
+            workspaceId = workspaceData.workspaceId;
+            subscriptionId = workspaceData.subscriptionId || workspaceData.billingID;
+        } catch (e) {
+            workspaceId = workspaceCookie;
+        }
+
+        if (!workspaceId) return;
+
+        const selectedPlanData = billing.plans.find((plan: any) => plan.id === selectedPlan);
+        if (!selectedPlanData) return;
+
+        const isFree = selectedPlanData.monthlyPrice === 0 || selectedPlanData.monthlyPrice === "0";
+        const isPayAsYouGo = selectedPlanData.payAsYouGo || false;
+        const isAnnual = !isFree && !isPayAsYouGo && billingCycle === 'annual' && selectedPlanData.annualPrice > 0;
+
+        const query = new URLSearchParams({
+            isAnnual: String(isAnnual),
+            workspaceId,
+            billingId: billing.billingId,
+            planId: selectedPlan,
+            appId: String(id),
+            trial: String(true),
+        });
+
+        if (subscriptionId) {
+            query.set('subscriptionId', subscriptionId);
+        }
+
+        router.push(`/checkout?${query.toString()}`);
+    };
+
+    const handleInstallClick = () => {
+        // If only one plan available, navigate directly to checkout
+        if (billing?.plans?.length === 1) {
+            handleCheckout();
+            return;
+        }
+        // Otherwise scroll to pricing section
+        pricingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const handleUninstall = async () => {
+        if (!id || !selectedWorkspace?.workspaceId) return;
+
+        try {
+            setUninstalling(true);
+            await apiClient.post(API_ENDPOINTS.UNINSTALL_APP, {
+                workspaceId: selectedWorkspace.workspaceId,
+                appId: id
+            }, {
+                headers: {
+                    'Authorization': `Bearer ${getAuthToken() || ''}`
+                }
+            });
+
+            // Hard refresh and navigate to marketplace
+            window.location.href = '/dashboard/marketplace';
+        } catch (error) {
+            console.error('Failed to uninstall app:', error);
+            setUninstalling(false);
+        }
+    };
+
     return (
         <DashboardLayout>
             {!isError && (
@@ -96,7 +181,7 @@ export default function AppDetailPage() {
                                 </svg>
                             </Link>
                             <img
-                                className="w-10 h-10 rounded flex-shrink-0"
+                                className="w-10 h-10 rounded flex-shrink-0 border border-gray-200"
                                 src={app?.appIcon?.s3Url || 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/App_Store_%28iOS%29.svg/512px-App_Store_%28iOS%29.svg.png'}
                                 alt={app?.appName || 'app-icon'}
                             />
@@ -108,15 +193,16 @@ export default function AppDetailPage() {
                             </div>
                         </div>
                         {isInstalled ? (
-                            <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 text-sm font-medium rounded-lg border border-green-200">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                </svg>
-                                Installed
-                            </div>
+                            <button
+                                onClick={handleUninstall}
+                                disabled={uninstalling}
+                                className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {uninstalling ? 'Uninstalling...' : 'Uninstall'}
+                            </button>
                         ) : (
                             <button
-                                onClick={() => router.push(`/dashboard/marketplace/${params.id}/select-plan`)}
+                                onClick={handleInstallClick}
                                 className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors"
                             >
                                 Install
@@ -172,7 +258,7 @@ export default function AppDetailPage() {
                                                             <img
                                                                 src={item.src}
                                                                 alt={item.alt}
-                                                                className="w-full h-full object-cover"
+                                                                className="w-full h-full object-cover border border-gray-200"
                                                             />
                                                         )}
                                                     </div>
@@ -228,7 +314,7 @@ export default function AppDetailPage() {
                                                     className="w-full h-full"
                                                 ></iframe>
                                             ) : (
-                                                <img src={mediaItems[0].src} alt={app?.appName || 'Preview'} className="w-full h-full object-cover" />
+                                                <img src={mediaItems[0].src} alt={app?.appName || 'Preview'} className="w-full h-full object-cover border border-gray-200" />
                                             )
                                         ) : (
                                             <div className="w-full h-full bg-gray-100 flex items-center justify-center text-sm text-gray-500">No preview available</div>
@@ -241,7 +327,7 @@ export default function AppDetailPage() {
                                                 {m.type === 'video' ? (
                                                     <iframe src={m.src} className="w-full h-full" />
                                                 ) : (
-                                                    <img src={m.src} alt={m.alt} className="w-full h-full object-cover" />
+                                                    <img src={m.src} alt={m.alt} className="w-full h-full object-cover border border-gray-200" />
                                                 )}
                                             </div>
                                         ))}
@@ -252,7 +338,7 @@ export default function AppDetailPage() {
 
                         {/* Description */}
                         {!isError && (
-                            <div className="bg-white rounded-lg p-4">
+                            <div className="bg-white rounded-lg p-4 border border-gray-200">
                                 <p className="text-sm text-gray-700 leading-relaxed">
                                     {app?.description || 'No description available for this app.'}
                                 </p>
@@ -261,7 +347,7 @@ export default function AppDetailPage() {
 
                         {/* App Features */}
                         {!isError && app?.features && app.features.length > 0 && (
-                            <div className="bg-white rounded-lg p-4">
+                            <div className="bg-white rounded-lg p-4 border border-gray-200">
                                 <h2 className="text-base font-semibold text-gray-900 mb-3">App Features</h2>
                                 <ul className="space-y-2">
                                     {app.features.map((feat: string) => (
@@ -278,34 +364,98 @@ export default function AppDetailPage() {
 
                         {/* Pricing */}
                         {!isError && billing?.plans?.length > 0 && (
-                            <div className="bg-white rounded-lg p-4">
-                                <h2 className="text-base font-semibold text-gray-900 mb-3">Pricing</h2>
+                            <div ref={pricingSectionRef} className="bg-white rounded-lg p-4 border border-gray-200">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h2 className="text-base font-semibold text-gray-900">Pricing</h2>
+                                    {/* Billing Cycle Toggle */}
+                                    <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-lg">
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillingCycle('monthly')}
+                                            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${billingCycle === 'monthly'
+                                                ? 'bg-white text-gray-900 shadow-sm'
+                                                : 'text-gray-600 hover:text-gray-900'
+                                                }`}
+                                        >
+                                            Monthly
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillingCycle('annual')}
+                                            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${billingCycle === 'annual'
+                                                ? 'bg-white text-gray-900 shadow-sm'
+                                                : 'text-gray-600 hover:text-gray-900'
+                                                }`}
+                                        >
+                                            Annual
+                                        </button>
+                                    </div>
+                                </div>
                                 <div className={pricingGridClass}>
                                     {billing.plans.map((plan: any) => (
-                                        <div key={plan.id} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                                            <p className="text-xs text-gray-600 mb-1">{plan.name}</p>
-                                            <p className="text-xl font-bold text-gray-900 mb-1">
-                                                {(plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && (plan.annualPrice === 0 || plan.annualPrice === "0" || !plan.annualPrice) ? (
-                                                    plan.payAsYouGo ? (
-                                                        <>Pay as you go</>
-                                                    ) : (
-                                                        <>FREE</>
-                                                    )
-                                                ) : plan.monthlyPrice && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" ? (
-                                                    <>
-                                                        ${plan.monthlyPrice} <span className="text-xs font-normal text-gray-600">/ month</span>
-                                                    </>
-                                                ) : plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" ? (
-                                                    <>
-                                                        ${plan.annualPrice} <span className="text-xs font-normal text-gray-600">/ year</span>
-                                                    </>
-                                                ) : (
-                                                    <>FREE</>
+                                        <div
+                                            key={plan.id}
+                                            onClick={() => !isInstalled && setSelectedPlan(plan.id)}
+                                            className={`border rounded-lg p-4 bg-gray-50 transition-all ${isInstalled
+                                                ? 'border-gray-200 cursor-default'
+                                                : selectedPlan === plan.id
+                                                    ? 'border-primary ring-1 ring-primary/30 bg-white cursor-pointer'
+                                                    : 'border-gray-200 hover:border-gray-300 cursor-pointer'
+                                                }`}
+                                        >
+                                            <div className="flex items-start justify-between mb-1">
+                                                <p className="text-xs text-gray-600">{plan.name}</p>
+                                                {!isInstalled && (
+                                                    <div
+                                                        className={`w-4 h-4 rounded-full border flex items-center justify-center ${selectedPlan === plan.id
+                                                            ? 'border-primary bg-primary'
+                                                            : 'border-gray-300 bg-white'
+                                                            }`}
+                                                    >
+                                                        {selectedPlan === plan.id && (
+                                                            <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                                                        )}
+                                                    </div>
                                                 )}
-                                            </p>
-                                            {plan.annualPrice && plan.annualPrice !== 0 && plan.annualPrice !== "0" && plan.monthlyPrice && plan.monthlyPrice !== 0 && plan.monthlyPrice !== "0" && (
-                                                <p className="text-xs text-gray-600 mb-2">or ${plan.annualPrice}/year</p>
-                                            )}
+                                            </div>
+                                            <div className="mb-1">
+                                                {plan.payAsYouGo ? (
+                                                    <p className="text-xl font-bold text-gray-900">Pay as you go</p>
+                                                ) : (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") ? (
+                                                    <p className="text-xl font-bold text-gray-900">FREE</p>
+                                                ) : (
+                                                    <>
+                                                        {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0 ? (
+                                                            <>
+                                                                <div className="flex items-baseline gap-2">
+                                                                    <p className="text-xl font-bold text-gray-900">
+                                                                        ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}
+                                                                    </p>
+                                                                    <span className="text-sm text-gray-500 line-through">
+                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-xs text-gray-500">per month (billed annually)</p>
+                                                                {(() => {
+                                                                    const annualSavings = (parseFloat(plan.monthlyPrice) * 12) - parseFloat(plan.annualPrice);
+                                                                    const savingsPercentage = ((annualSavings / (parseFloat(plan.monthlyPrice) * 12)) * 100).toFixed(0);
+                                                                    return (
+                                                                        <div className="mt-1 inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded">
+                                                                            Save ${annualSavings.toFixed(2)} annually ({savingsPercentage}%)
+                                                                        </div>
+                                                                    );
+                                                                })()}
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <p className="text-xl font-bold text-gray-900">
+                                                                    ${parseFloat(plan.monthlyPrice).toFixed(2)} <span className="text-xs font-normal text-gray-600">/ month</span>
+                                                                </p>
+                                                            </>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </div>
                                             {plan.payAsYouGo && (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && plan.basePrice && plan.basePrice > 0 && (
                                                 <p className="text-xs text-gray-600 mb-2">Base price: ${plan.basePrice} + Pay as you go</p>
                                             )}
@@ -324,6 +474,17 @@ export default function AppDetailPage() {
                                             </ul>
                                         </div>
                                     ))}
+                                </div>
+                                <div className="mt-5 flex justify-end">
+                                    {!isInstalled && (
+                                        <button
+                                            onClick={handleCheckout}
+                                            disabled={!selectedPlan}
+                                            className="px-6 py-2.5 bg-primary hover:bg-primary/90 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            Select plan and continue
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         )}

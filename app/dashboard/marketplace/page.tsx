@@ -33,9 +33,11 @@ export default function Marketplace() {
         }
     }, [workspacesData]);
 
-    // Get list of installed app IDs
+    // Get list of installed app IDs (only those with isActive: true)
     const installedAppIds = new Set(
-        subscriptionData?.billing?.subscriptionPlans?.map((plan: any) => plan.appId) || []
+        subscriptionData?.billing?.subscriptionPlans
+            ?.filter((plan: any) => plan.isActive === true)
+            ?.map((plan: any) => plan.appId) || []
     );
 
     return (

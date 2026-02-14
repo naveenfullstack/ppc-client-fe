@@ -17,6 +17,7 @@ interface CountrySelectorProps {
     showPhoneCode?: boolean;
     required?: boolean;
     compact?: boolean;
+    disabled?: boolean;
 }
 
 export default function CountrySelector({ 
@@ -25,7 +26,8 @@ export default function CountrySelector({
     placeholder = "Select country",
     showPhoneCode = false,
     required = false,
-    compact = false
+    compact = false,
+    disabled = false
 }: CountrySelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
@@ -68,8 +70,9 @@ export default function CountrySelector({
         <div className="relative" ref={dropdownRef}>
             <button
                 type="button"
-                onClick={() => setIsOpen(!isOpen)}
-                className={`w-full ${compact ? 'px-3 py-2.5' : 'px-4 py-2.5'} border border-gray-300 ${compact ? 'rounded-l-lg' : 'rounded-lg'} outline-none transition-all text-sm bg-white text-left flex items-center justify-between hover:border-gray-400`}
+                onClick={() => !disabled && setIsOpen(!isOpen)}
+                disabled={disabled}
+                className={`w-full ${compact ? 'px-3 py-2' : 'px-4 py-2'} ${compact ? 'border-0 rounded-l' : 'border border-gray-300 rounded'} outline-none transition-all text-sm text-left flex items-center justify-between ${disabled ? 'bg-gray-50 cursor-not-allowed text-gray-500' : 'bg-white hover:border-gray-400'}`}
             >
                 <div className="flex items-center gap-2">
                     {selectedCountry ? (
