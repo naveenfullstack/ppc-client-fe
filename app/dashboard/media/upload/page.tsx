@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { uploadToS3, validateFile } from "@/shared/utils/s3UploadClient";
+import { uploadToS3, validateFile, uploadImageWithPreview, isConvertibleImage } from "@/shared/utils/s3UploadClient";
 import Cookies from "js-cookie";
 
 interface UploadFile {
@@ -93,17 +93,20 @@ function MediaUploadContent() {
         ));
 
         try {
-            const result = await uploadToS3(uploadFile.file, {
+            // Check if file is a convertible image - use image upload with AVIF preview
+            const isImage = isConvertibleImage(uploadFile.file);
+            
+            const uploadOptions = {
                 useClientBucket: true,
                 usePrivateBucket: isPrivate,
                 workspaceId: workspaceId,
                 folderId: folderId || undefined,
-                onProgress: (progress) => {
+                onProgress: (progress: number) => {
                     setFiles(prev => prev.map(f =>
                         f.id === uploadFile.id ? { ...f, progress } : f
                     ));
                 },
-                onError: (error) => {
+                onError: (error: Error) => {
                     setFiles(prev => prev.map(f =>
                         f.id === uploadFile.id ? {
                             ...f,
@@ -121,7 +124,16 @@ function MediaUploadContent() {
                         } : f
                     ));
                 }
-            });
+            };
+
+            // Use uploadImageWithPreview for images, regular uploadToS3 for other files
+            const result = isImage 
+                ? await uploadImageWithPreview(uploadFile.file, {
+                    ...uploadOptions,
+                    avifQuality: 50,
+                    avifMaxWidth: 1920
+                })
+                : await uploadToS3(uploadFile.file, uploadOptions);
 
             if (!result.success) {
                 setFiles(prev => prev.map(f =>

@@ -1,5 +1,13 @@
 "use client";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+
+interface PreviewVariant {
+    s3Url: string;
+    s3Key: string;
+    fileType: string;
+    assetId: string;
+    size: number;
+}
 
 interface Asset {
     id: string;
@@ -10,7 +18,8 @@ interface Asset {
     s3Url?: string;
     s3Key?: string;
     private?: boolean;
-    previewUrl?: string; // Add previewUrl for pre-generated signed URLs
+    previewUrl?: string;
+    preview?: PreviewVariant[];
 }
 
 interface AssetPreviewModalProps {
@@ -19,51 +28,219 @@ interface AssetPreviewModalProps {
     asset: Asset | null;
     allAssets: Asset[];
     onNavigate: (asset: Asset) => void;
-    onDownload: (asset: Asset) => void;
+    onDownload: (asset: Asset) => Promise<void>;
     onCopySignedUrl: (asset: Asset) => Promise<void>;
     onCopyAssetId: (asset: Asset) => void;
 }
 
+// Image cache to store loaded images
+const imageCache = new Map<string, HTMLImageElement>();
+
+// Preload an image and cache it
+const preloadImage = (url: string): Promise<HTMLImageElement> => {
+    return new Promise((resolve, reject) => {
+        if (imageCache.has(url)) {
+            resolve(imageCache.get(url)!);
+            return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+            imageCache.set(url, img);
+            resolve(img);
+        };
+        img.onerror = reject;
+        img.src = url;
+    });
+};
+
+// Preload range constants
+const INITIAL_PRELOAD_COUNT = 10; // Initial preload: 10 forward, 10 backward
+const BUFFER_THRESHOLD = 5; // When 5 images remain, load more
+const LOAD_MORE_COUNT = 5; // Load 5 more images when threshold reached
+
+// Helper function to get the best preview URL for an image asset
+const getImagePreviewUrl = (asset: Asset): string | null => {
+    if (asset.type !== 'Image') return asset.s3Url || null;
+    
+    // Try to find an AVIF preview first (or any image preview)
+    if (asset.preview && Array.isArray(asset.preview) && asset.preview.length > 0) {
+        // Prefer AVIF, then any other image preview
+        const avifPreview = asset.preview.find(p => p.fileType === 'image/avif');
+        if (avifPreview?.s3Url) {
+            return avifPreview.s3Url;
+        }
+        // Fallback to first available preview
+        const firstPreview = asset.preview[0];
+        if (firstPreview?.s3Url) {
+            return firstPreview.s3Url;
+        }
+    }
+    
+    // Fallback to original s3Url
+    return asset.s3Url || null;
+};
+
+// Helper function to get the original URL (for downloads)
+const getOriginalUrl = (asset: Asset): string | null => {
+    return asset.s3Url || null;
+};
+
 export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, onNavigate, onDownload, onCopySignedUrl, onCopyAssetId }: AssetPreviewModalProps) {
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const [imageLoaded, setImageLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [copiedType, setCopiedType] = useState<'url' | 'id' | null>(null);
     const [videoLoading, setVideoLoading] = useState(false);
     const [videoError, setVideoError] = useState(false);
+    const [isNavigating, setIsNavigating] = useState(false);
+    const [isDownloading, setIsDownloading] = useState(false);
+
+    // Track preloaded range
+    const preloadedRef = useRef<Set<string>>(new Set());
+    const preloadRangeRef = useRef<{ minIndex: number; maxIndex: number }>({ minIndex: -1, maxIndex: -1 });
+    const initialLoadDoneRef = useRef(false);
 
     const currentIndex = allAssets.findIndex(a => a?.id === asset?.id);
     const hasPrevious = currentIndex > 0;
     const hasNext = currentIndex < allAssets.length - 1;
 
-    const handlePrevious = () => {
-        if (hasPrevious) {
-            onNavigate(allAssets[currentIndex - 1]);
-        }
-    };
+    // Preload images in a specific range
+    const preloadImagesInRange = useCallback((startIndex: number, endIndex: number) => {
+        const imagesToPreload: { asset: Asset; url: string }[] = [];
 
-    const handleNext = () => {
-        if (hasNext) {
-            onNavigate(allAssets[currentIndex + 1]);
+        for (let i = startIndex; i <= endIndex; i++) {
+            if (i >= 0 && i < allAssets.length) {
+                const assetToPreload = allAssets[i];
+                if (assetToPreload?.type === 'Image') {
+                    // Use preview URL if available for preloading
+                    const preloadUrl = getImagePreviewUrl(assetToPreload);
+                    if (preloadUrl && !preloadedRef.current.has(preloadUrl)) {
+                        imagesToPreload.push({ asset: assetToPreload, url: preloadUrl });
+                        preloadedRef.current.add(preloadUrl);
+                    }
+                }
+            }
         }
-    };
+
+        // Preload in background
+        imagesToPreload.forEach(({ url }) => {
+            preloadImage(url).catch(() => {
+                // Remove from preloaded set if failed
+                preloadedRef.current.delete(url);
+            });
+        });
+
+        // Update preload range
+        if (preloadRangeRef.current.minIndex === -1) {
+            preloadRangeRef.current.minIndex = startIndex;
+            preloadRangeRef.current.maxIndex = endIndex;
+        } else {
+            preloadRangeRef.current.minIndex = Math.min(preloadRangeRef.current.minIndex, startIndex);
+            preloadRangeRef.current.maxIndex = Math.max(preloadRangeRef.current.maxIndex, endIndex);
+        }
+    }, [allAssets]);
+
+    // Initial preload: 10 forward and 10 backward
+    const initialPreload = useCallback((index: number) => {
+        if (initialLoadDoneRef.current) return;
+
+        const startIndex = Math.max(0, index - INITIAL_PRELOAD_COUNT);
+        const endIndex = Math.min(allAssets.length - 1, index + INITIAL_PRELOAD_COUNT);
+
+        preloadImagesInRange(startIndex, endIndex);
+        initialLoadDoneRef.current = true;
+    }, [allAssets.length, preloadImagesInRange]);
+
+    // Check if we need to load more images based on current position
+    const checkAndLoadMore = useCallback((index: number) => {
+        const { minIndex, maxIndex } = preloadRangeRef.current;
+
+        // Check forward buffer: if we're within BUFFER_THRESHOLD of the max preloaded index
+        const forwardRemaining = maxIndex - index;
+        if (forwardRemaining <= BUFFER_THRESHOLD && maxIndex < allAssets.length - 1) {
+            const newEndIndex = Math.min(allAssets.length - 1, maxIndex + LOAD_MORE_COUNT);
+            preloadImagesInRange(maxIndex + 1, newEndIndex);
+        }
+
+        // Check backward buffer: if we're within BUFFER_THRESHOLD of the min preloaded index
+        const backwardRemaining = index - minIndex;
+        if (backwardRemaining <= BUFFER_THRESHOLD && minIndex > 0) {
+            const newStartIndex = Math.max(0, minIndex - LOAD_MORE_COUNT);
+            preloadImagesInRange(newStartIndex, minIndex - 1);
+        }
+    }, [allAssets.length, preloadImagesInRange]);
+
+    const handlePrevious = useCallback(() => {
+        if (hasPrevious && !isNavigating) {
+            setIsNavigating(true);
+            setImageLoaded(false);
+            const nextIndex = currentIndex - 1;
+            onNavigate(allAssets[nextIndex]);
+            // Check if we need to preload more images backward
+            checkAndLoadMore(nextIndex);
+            setTimeout(() => setIsNavigating(false), 100);
+        }
+    }, [hasPrevious, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore]);
+
+    const handleNext = useCallback(() => {
+        if (hasNext && !isNavigating) {
+            setIsNavigating(true);
+            setImageLoaded(false);
+            const nextIndex = currentIndex + 1;
+            onNavigate(allAssets[nextIndex]);
+            // Check if we need to preload more images forward
+            checkAndLoadMore(nextIndex);
+            setTimeout(() => setIsNavigating(false), 100);
+        }
+    }, [hasNext, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore]);
 
     useEffect(() => {
         if (isOpen && asset) {
-            // Direct S3 URL for preview (bucket has public access for domains)
-            setPreviewUrl(asset.s3Url || null);
+            // For images, use preview URL if available, otherwise original
+            const displayUrl = asset.type === 'Image' 
+                ? getImagePreviewUrl(asset) 
+                : (asset.s3Url || null);
+            
+            setPreviewUrl(displayUrl);
             setLoading(false);
             setError(null);
             setVideoLoading(asset.type === 'Video');
             setVideoError(false);
+
+            // Check if image is already cached
+            if (asset.type === 'Image' && asset.s3Url && imageCache.has(asset.s3Url)) {
+                setImageLoaded(true);
+            } else {
+                setImageLoaded(false);
+            }
+
+            // Initial preload when modal opens
+            initialPreload(currentIndex);
+
+            // Also check if we need more preloading based on current position
+            if (initialLoadDoneRef.current) {
+                checkAndLoadMore(currentIndex);
+            }
         } else {
             setPreviewUrl(null);
             setError(null);
             setLoading(false);
             setVideoLoading(false);
             setVideoError(false);
+            setImageLoaded(false);
         }
-    }, [asset, isOpen]);
+    }, [asset, isOpen, currentIndex, initialPreload, checkAndLoadMore]);
+
+    // Reset preload state when modal closes
+    useEffect(() => {
+        if (!isOpen) {
+            preloadedRef.current.clear();
+            preloadRangeRef.current = { minIndex: -1, maxIndex: -1 };
+            initialLoadDoneRef.current = false;
+        }
+    }, [isOpen]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -77,7 +254,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             window.addEventListener('keydown', handleKeyDown);
             return () => window.removeEventListener('keydown', handleKeyDown);
         }
-    }, [isOpen, currentIndex, allAssets, hasPrevious, hasNext]);
+    }, [isOpen, hasPrevious, hasNext, handlePrevious, handleNext, onClose]);
 
     useEffect(() => {
         if (copiedType) {
@@ -95,6 +272,26 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
         onCopyAssetId(asset!);
         setCopiedType('id');
     };
+
+    const handleDownload = useCallback(async () => {
+        if (isDownloading || !asset) return;
+        setIsDownloading(true);
+        try {
+            await onDownload(asset);
+        } finally {
+            setIsDownloading(false);
+        }
+    }, [isDownloading, asset, onDownload]);
+
+    const handleImageLoad = useCallback(() => {
+        setImageLoaded(true);
+        // Cache the current image
+        if (previewUrl && !imageCache.has(previewUrl)) {
+            const img = new Image();
+            img.src = previewUrl;
+            imageCache.set(previewUrl, img);
+        }
+    }, [previewUrl]);
 
     if (!isOpen || !asset) return null;
 
@@ -126,11 +323,27 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
         switch (asset.type) {
             case 'Image':
                 return (
-                    <div className="flex items-center justify-center h-full p-4 bg-gray-50">
+                    <div className="flex items-center justify-center h-full p-4 bg-gray-50 relative">
+                        {/* Loading skeleton with blur placeholder */}
+                        {!imageLoaded && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
+                                <div className="text-center">
+                                    <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent mb-3"></div>
+                                    <p className="text-sm text-gray-500">Loading image...</p>
+                                    <p className="text-xs text-gray-400 mt-1">Size: {asset.size}</p>
+                                </div>
+                            </div>
+                        )}
+                        {/* Main image with fade-in transition */}
                         <img
+                            key={previewUrl}
                             src={previewUrl}
                             alt={asset.name}
-                            className="max-w-full max-h-full object-contain rounded"
+                            className={`max-w-full max-h-full object-contain rounded transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'
+                                }`}
+                            onLoad={handleImageLoad}
+                            loading="eager"
+                            decoding="async"
                         />
                     </div>
                 );
@@ -216,7 +429,8 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             {hasPrevious && (
                 <button
                     onClick={handlePrevious}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10"
+                    disabled={isNavigating}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10 disabled:opacity-50"
                     title="Previous (←)"
                 >
                     <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -228,7 +442,8 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             {hasNext && (
                 <button
                     onClick={handleNext}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10"
+                    disabled={isNavigating}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10 disabled:opacity-50"
                     title="Next (→)"
                 >
                     <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -282,13 +497,26 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                         </button>
                         {previewUrl && (
                             <button
-                                onClick={() => onDownload(asset)}
-                                className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5"
+                                onClick={handleDownload}
+                                disabled={isDownloading}
+                                className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed"
                             >
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                </svg>
-                                Download
+                                {isDownloading ? (
+                                    <>
+                                        <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        Downloading...
+                                    </>
+                                ) : (
+                                    <>
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                        </svg>
+                                        Download
+                                    </>
+                                )}
                             </button>
                         )}
                         <button
@@ -307,6 +535,30 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                 <div className="flex-1 overflow-hidden">
                     {renderPreview()}
                 </div>
+            </div>
+
+            {/* Preload hidden images for faster navigation - uses extended range */}
+            <div className="hidden">
+                {allAssets.slice(
+                    Math.max(0, currentIndex - INITIAL_PRELOAD_COUNT),
+                    Math.min(allAssets.length, currentIndex + INITIAL_PRELOAD_COUNT + 1)
+                ).map((a, idx) => {
+                    if (a?.type === 'Image' && a.id !== asset?.id) {
+                        // Use preview URL if available for preloading
+                        const preloadUrl = getImagePreviewUrl(a);
+                        if (preloadUrl) {
+                            return (
+                                <link
+                                    key={a.id || idx}
+                                    rel="preload"
+                                    as="image"
+                                    href={preloadUrl}
+                                />
+                            );
+                        }
+                    }
+                    return null;
+                })}
             </div>
         </div>
     );

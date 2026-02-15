@@ -10,7 +10,7 @@ import { uploadToS3, validateFile, deleteFromS3, generateSignedUrl } from "@/sha
 import { getUser } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { useFolders, useFolderTree, useFolderPath, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
-import { useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
+import { useAssets, useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
 import AssetPreviewModal from './AssetPreviewModal';
 
 function MediaContent() {
@@ -55,7 +55,7 @@ function MediaContent() {
             if (shouldRefresh === 'true') {
                 // Wait for backend to process uploads, then do comprehensive refresh
                 setTimeout(async () => {
-                    await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree()]);
+                    await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree(), refetchAllAssets()]);
                 }, 1500);
 
                 // Remove the refresh parameter from URL
@@ -79,6 +79,9 @@ function MediaContent() {
 
     // Fetch assets from API (uses FOLDER_MEDIA when currentFolder is set)
     const { data: assetsData, isLoading: assetsLoading, refetch: refetchAssets } = useFolderAssets(workspaceId, currentFolder);
+
+    // Fetch all assets for workspace-wide storage stats (uses different query key)
+    const { data: allAssetsData, refetch: refetchAllAssets } = useAssets(workspaceId);
 
     // Get workspace ID from cookie on mount
     useState(() => {
@@ -141,6 +144,7 @@ function MediaContent() {
             s3Url: asset.s3Url,
             s3Key: asset.s3Key,
             private: asset.private || false,
+            preview: asset.preview || undefined,
         };
     }) || [];
 
@@ -260,7 +264,7 @@ function MediaContent() {
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
-        await Promise.all([refetchFolders(), refetchFolderTree(), refetchAssets()]);
+        await Promise.all([refetchFolders(), refetchFolderTree(), refetchAssets(), refetchAllAssets()]);
         setIsRefreshing(false);
     };
 
@@ -387,7 +391,7 @@ function MediaContent() {
 
                     // Wait for S3 event handler to process, then do full refresh
                     setTimeout(async () => {
-                        await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree()]);
+                        await Promise.all([refetchAssets(), refetchFolders(), refetchFolderTree(), refetchAllAssets()]);
                     }, 2000);
 
                     setTimeout(() => {
@@ -533,24 +537,36 @@ function MediaContent() {
                 <div className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4 mb-4 sm:mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 w-full lg:w-auto">
                         <div>
-                            <p className="text-xs text-gray-500">Storage Used</p>
+                            <p className="text-xs text-gray-500">Total Storage Used</p>
                             <p className="text-lg font-semibold text-gray-900">
-                                {assetsData ? bytesToGB(assetsData.totalStorage) : '0.00'} GB
+                                {allAssetsData ? bytesToGB(allAssetsData.totalStorage) : '0.00'} GB
                             </p>
                         </div>
+                        {/* Show folder storage when inside a folder */}
+                        {currentFolder && assetsData && (
+                            <>
+                                <div className="hidden sm:block h-8 w-px bg-gray-200"></div>
+                                <div>
+                                    <p className="text-xs text-gray-500">Folder Storage</p>
+                                    <p className="text-lg font-semibold text-gray-900">
+                                        {bytesToGB(assetsData.totalStorage)} GB
+                                    </p>
+                                </div>
+                            </>
+                        )}
                         <div className="hidden sm:block h-8 w-px bg-gray-200"></div>
                         <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-gray-600">
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-green-500 mr-1"></span>
-                                Images: {assetsData ? bytesToGB(assetsData.totalImages) : '0.00'} GB
+                                Images: {allAssetsData ? bytesToGB(allAssetsData.totalImages) : '0.00'} GB
                             </span>
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-purple-500 mr-1"></span>
-                                Videos: {assetsData ? bytesToGB(assetsData.totalVideos) : '0.00'} GB
+                                Videos: {allAssetsData ? bytesToGB(allAssetsData.totalVideos) : '0.00'} GB
                             </span>
                             <span>
                                 <span className="inline-block w-2 h-2 rounded-full bg-orange-500 mr-1"></span>
-                                Documents: {assetsData ? bytesToGB(assetsData.totalDocuments) : '0.00'} GB
+                                Documents: {allAssetsData ? bytesToGB(allAssetsData.totalDocuments) : '0.00'} GB
                             </span>
                         </div>
                     </div>

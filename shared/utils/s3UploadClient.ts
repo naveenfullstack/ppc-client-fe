@@ -404,3 +404,335 @@ export async function deleteFromS3(
         };
     }
 }
+
+/**
+ * Preview asset interface for optimized versions
+ */
+export interface PreviewAsset {
+    s3Url: string;
+    s3Key: string;
+    fileType: string;
+    assetId: string;
+    size: number;
+}
+
+export interface S3UploadWithPreviewResult extends S3UploadResult {
+    preview?: PreviewAsset[];
+}
+
+/**
+ * Check if a file is an image that can be converted to AVIF
+ */
+export function isConvertibleImage(file: File): boolean {
+    const convertibleTypes = [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/tiff',
+        'image/bmp'
+    ];
+    return convertibleTypes.includes(file.type.toLowerCase());
+}
+
+/**
+ * Convert an image to AVIF using the server API
+ * @param file - The image file to convert
+ * @param quality - Quality 1-100 (default: 50)
+ * @param maxWidth - Max width in pixels (default: 1920)
+ * @returns Promise with the AVIF blob or null if conversion fails
+ */
+export async function convertImageToAvif(
+    file: File,
+    quality: number = 50,
+    maxWidth: number = 1920
+): Promise<{ blob: Blob; size: number } | null> {
+    try {
+        const formData = new FormData();
+        formData.append('image', file);
+
+        const response = await fetch(`/api/image/convert?quality=${quality}&maxWidth=${maxWidth}`, {
+            method: 'POST',
+            body: formData,
+        });
+
+        if (!response.ok) {
+            console.error('Failed to convert image:', await response.text());
+            return null;
+        }
+
+        const blob = await response.blob();
+        const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
+        
+        console.log(`[AVIF Convert] Original: ${(file.size / 1024 / 1024).toFixed(2)}MB, Compressed: ${(compressedSize / 1024 / 1024).toFixed(2)}MB`);
+
+        return {
+            blob,
+            size: compressedSize || blob.size
+        };
+    } catch (error) {
+        console.error('Error converting image to AVIF:', error);
+        return null;
+    }
+}
+
+/**
+ * Upload a raw buffer/blob to S3 (used for preview uploads)
+ * @param buffer - The buffer or blob to upload
+ * @param fileName - The S3 key/filename
+ * @param contentType - The content type
+ * @param options - Upload options
+ * @returns Promise with upload result
+ */
+export async function uploadBufferToS3(
+    buffer: ArrayBuffer | Blob,
+    fileName: string,
+    contentType: string,
+    options?: {
+        useClientBucket?: boolean;
+        usePrivateBucket?: boolean;
+        metadata?: Record<string, string>;
+    }
+): Promise<{ success: boolean; s3Url?: string; error?: string }> {
+    try {
+        let baseBucketName;
+        if (options?.usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (options?.useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
+
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const region = process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1';
+
+        const s3Client = new S3Client({
+            region,
+            credentials: {
+                accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY || ''
+            },
+            forcePathStyle: false,
+        });
+
+        const arrayBuffer = buffer instanceof Blob ? await buffer.arrayBuffer() : buffer;
+
+        const command = new PutObjectCommand({
+            Bucket: bucketName,
+            Key: fileName,
+            Body: new Uint8Array(arrayBuffer),
+            ContentType: contentType,
+            Metadata: options?.metadata || {}
+        });
+
+        await s3Client.send(command);
+
+        const s3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
+
+        console.log('Preview upload successful:', s3Url);
+
+        return {
+            success: true,
+            s3Url
+        };
+    } catch (error: any) {
+        console.error('Error uploading buffer to S3:', error);
+        return {
+            success: false,
+            error: error.message || 'Failed to upload buffer'
+        };
+    }
+}
+
+/**
+ * Uploads an image file to S3 with an AVIF preview version
+ * @param file - The image file to upload
+ * @param options - Upload options including callbacks
+ * @returns Promise with upload result including preview array
+ */
+export async function uploadImageWithPreview(
+    file: File,
+    options?: S3UploadOptions & {
+        avifQuality?: number;
+        avifMaxWidth?: number;
+    }
+): Promise<S3UploadWithPreviewResult> {
+    try {
+        const user = getUser();
+        const userId = user?.userId || 'anonymous';
+
+        // Determine which bucket to use
+        let baseBucketName;
+        if (options?.usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (options?.useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
+
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const region = process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1';
+
+        // Remove spaces and special characters from filename
+        const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
+        const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
+        const fileExtension = sanitizedFileName.split('.').pop();
+        
+        // Organize by workspace: {workspaceId}/{assetId}.{extension}
+        const workspaceFolder = options?.workspaceId || 'default-workspace';
+        const originalFileName = `${workspaceFolder}/${assetId}.${fileExtension}`;
+        const previewFileName = `${workspaceFolder}/previews/${assetId}.avif`;
+
+        console.log('=== Uploading Image with Preview ===');
+        console.log('Original file:', originalFileName);
+        console.log('Preview file:', previewFileName);
+
+        // Step 1: Convert image to AVIF (0-30% progress)
+        options?.onProgress?.(5);
+        console.log('Converting image to AVIF...');
+        
+        const avifResult = await convertImageToAvif(
+            file,
+            options?.avifQuality || 50,
+            options?.avifMaxWidth || 1920
+        );
+
+        options?.onProgress?.(30);
+
+        // Step 2: Upload AVIF preview first (30-50% progress)
+        let previewAsset: PreviewAsset | null = null;
+        
+        if (avifResult) {
+            console.log('Uploading AVIF preview...');
+            
+            const previewS3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${previewFileName}`;
+            
+            const previewUploadResult = await uploadBufferToS3(
+                avifResult.blob,
+                previewFileName,
+                'image/avif',
+                {
+                    useClientBucket: options?.useClientBucket,
+                    usePrivateBucket: options?.usePrivateBucket,
+                    metadata: {
+                        'assetid': `${assetId}-preview`,
+                        'parentassetid': assetId,
+                        'ispreview': 'true',
+                        'previewtype': 'avif',
+                        'originalfilename': sanitizedFileName,
+                    }
+                }
+            );
+
+            if (previewUploadResult.success) {
+                previewAsset = {
+                    s3Url: previewS3Url,
+                    s3Key: previewFileName,
+                    fileType: 'image/avif',
+                    assetId: `${assetId}-preview`,
+                    size: avifResult.size
+                };
+                console.log('AVIF preview uploaded successfully');
+            }
+        }
+
+        options?.onProgress?.(50);
+
+        // Step 3: Upload original image (50-100% progress)
+        console.log('Uploading original image...');
+
+        const s3Client = new S3Client({
+            region,
+            credentials: {
+                accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY || ''
+            },
+            forcePathStyle: false,
+        });
+
+        const fileBuffer = await file.arrayBuffer();
+        const s3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${originalFileName}`;
+
+        // Build metadata object - include preview info so S3 event handler can use it
+        const metadata: Record<string, string> = {
+            'assetid': assetId,
+            's3url': s3Url,
+            'filename': sanitizedFileName,
+            'filesize': file.size.toString(),
+            'filetype': file.type,
+            'uploadedby': userId,
+            'uploadedat': new Date().toISOString(),
+            'haspreview': previewAsset ? 'true' : 'false',
+        };
+
+        if (options?.workspaceId) {
+            metadata['workspaceid'] = options.workspaceId;
+        }
+
+        metadata['folderid'] = options?.folderId || '';
+
+        // Add preview information to metadata (for S3 event handler to use)
+        if (previewAsset) {
+            // Extract type from fileType (e.g., 'image/avif' -> 'avif')
+            const previewType = previewAsset.fileType.split('/').pop() || 'avif';
+            metadata['previewtype'] = previewType;
+            metadata['previews3key'] = previewAsset.s3Key;
+            metadata['previews3url'] = previewAsset.s3Url;
+            metadata['previewsize'] = previewAsset.size.toString();
+            metadata['previewassetid'] = previewAsset.assetId;
+        }
+
+        console.log('=== S3 Upload Metadata with Preview ===');
+        console.log('Full metadata object:', JSON.stringify(metadata, null, 2));
+
+        // Simulate progress for original upload
+        const progressInterval = setInterval(() => {
+            const currentProgress = parseInt(metadata['progress'] || '50', 10);
+            if (currentProgress < 95) {
+                metadata['progress'] = (currentProgress + 5).toString();
+                options?.onProgress?.(currentProgress + 5);
+            }
+        }, 200);
+
+        const command = new PutObjectCommand({
+            Bucket: bucketName,
+            Key: originalFileName,
+            Body: new Uint8Array(fileBuffer),
+            ContentType: file.type,
+            Metadata: metadata
+        });
+
+        await s3Client.send(command);
+
+        clearInterval(progressInterval);
+        options?.onProgress?.(100);
+
+        const extractedAssetId = originalFileName.split('/')[1].split('.')[0];
+
+        console.log('Upload successful with preview!');
+        console.log('Original S3 URL:', s3Url);
+        if (previewAsset) {
+            console.log('Preview S3 URL:', previewAsset.s3Url);
+        }
+
+        options?.onSuccess?.(extractedAssetId, s3Url);
+
+        return {
+            success: true,
+            assetId: extractedAssetId,
+            s3Url: s3Url,
+            preview: previewAsset ? [previewAsset] : undefined
+        };
+    } catch (error: any) {
+        console.error("Error uploading image with preview:", error);
+        
+        options?.onError?.(error);
+
+        return {
+            success: false,
+            error: error.message || "Unknown error"
+        };
+    }
+}

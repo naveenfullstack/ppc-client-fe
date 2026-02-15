@@ -1,6 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
+export interface PreviewVariant {
+    s3Url: string;
+    s3Key: string;
+    fileType: string;
+    assetId: string;
+    size: number;
+}
+
 export interface Asset {
     private: boolean;
     fileId: string;
@@ -22,6 +30,7 @@ export interface Asset {
     createdAt?: string;
     updatedAt?: string;
     subscriptionId?: string;
+    preview?: PreviewVariant[];
 }
 
 export interface AssetsResponse {
