@@ -437,6 +437,87 @@ export function isConvertibleImage(file: File): boolean {
 }
 
 /**
+ * Compress an image on the client-side using Canvas API before sending to server
+ * This helps avoid CloudFront 413 errors for large images
+ * @param file - The image file to compress
+ * @param maxWidth - Maximum width (default: 1920)
+ * @param quality - JPEG quality 0-1 (default: 0.8)
+ * @returns Promise with compressed blob or original file if compression fails
+ */
+export async function compressImageClientSide(
+    file: File,
+    maxWidth: number = 1920,
+    quality: number = 0.8
+): Promise<File> {
+    // Skip compression for small files (< 1MB) or non-images
+    if (file.size < 1024 * 1024 || !file.type.startsWith('image/')) {
+        return file;
+    }
+
+    // Skip compression for formats that don't work well with canvas
+    const skipTypes = ['image/gif', 'image/svg+xml'];
+    if (skipTypes.includes(file.type)) {
+        return file;
+    }
+
+    return new Promise((resolve) => {
+        const img = new Image();
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        img.onload = () => {
+            try {
+                // Calculate new dimensions
+                let width = img.width;
+                let height = img.height;
+
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+
+                canvas.width = width;
+                canvas.height = height;
+
+                // Draw image on canvas
+                ctx?.drawImage(img, 0, 0, width, height);
+
+                // Convert to blob
+                canvas.toBlob(
+                    (blob) => {
+                        if (blob && blob.size < file.size) {
+                            // Only use compressed version if it's smaller
+                            const compressedFile = new File([blob], file.name, {
+                                type: 'image/jpeg',
+                                lastModified: Date.now(),
+                            });
+                            console.log(`[Client Compress] ${(file.size / 1024 / 1024).toFixed(2)}MB -> ${(blob.size / 1024 / 1024).toFixed(2)}MB`);
+                            resolve(compressedFile);
+                        } else {
+                            console.log('[Client Compress] Compressed size larger than original, using original');
+                            resolve(file);
+                        }
+                    },
+                    'image/jpeg',
+                    quality
+                );
+            } catch (error) {
+                console.warn('[Client Compress] Canvas compression failed:', error);
+                resolve(file);
+            }
+        };
+
+        img.onerror = () => {
+            console.warn('[Client Compress] Failed to load image');
+            resolve(file);
+        };
+
+        // Load image from file
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+/**
  * Convert an image to AVIF using the server API
  * @param file - The image file to convert
  * @param quality - Quality 1-100 (default: 50)
@@ -449,11 +530,19 @@ export async function convertImageToAvif(
     maxWidth: number = 1920
 ): Promise<{ blob: Blob; size: number } | null> {
     try {
-        const fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
-        console.log(`[AVIF Convert] Starting conversion for ${file.name} (${fileSizeMB}MB)`);
+        const originalSizeMB = (file.size / 1024 / 1024).toFixed(2);
+        console.log(`[AVIF Convert] Starting conversion for ${file.name} (${originalSizeMB}MB)`);
+        
+        // Step 1: Compress large images on client-side first to avoid CloudFront 413 errors
+        let fileToUpload = file;
+        if (file.size > 4 * 1024 * 1024) { // If > 4MB, compress first
+            console.log('[AVIF Convert] Large file detected, compressing on client-side first...');
+            fileToUpload = await compressImageClientSide(file, maxWidth, 0.85);
+            console.log(`[AVIF Convert] After client compression: ${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB`);
+        }
         
         const formData = new FormData();
-        formData.append('image', file);
+        formData.append('image', fileToUpload);
 
         const response = await fetch(`/api/image/convert?quality=${quality}&maxWidth=${maxWidth}`, {
             method: 'POST',
@@ -471,7 +560,7 @@ export async function convertImageToAvif(
             
             // Log specific error for 413 (Payload Too Large)
             if (errorStatus === 413) {
-                console.warn(`[AVIF Convert] File too large for server conversion (${fileSizeMB}MB). Status: 413 Content Too Large`);
+                console.warn(`[AVIF Convert] File still too large after compression (${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB). Status: 413 Content Too Large`);
             } else {
                 console.error(`[AVIF Convert] Failed with status ${errorStatus}: ${errorMessage}`);
             }
@@ -481,7 +570,7 @@ export async function convertImageToAvif(
         const blob = await response.blob();
         const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
         
-        console.log(`[AVIF Convert] Success! Original: ${fileSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
+        console.log(`[AVIF Convert] Success! Original: ${originalSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
 
         return {
             blob,
