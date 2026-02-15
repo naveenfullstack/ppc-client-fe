@@ -430,7 +430,8 @@ export function isConvertibleImage(file: File): boolean {
         'image/png',
         'image/webp',
         'image/tiff',
-        'image/bmp'
+        'image/bmp',
+        'image/avif'
     ];
     return convertibleTypes.includes(file.type.toLowerCase());
 }

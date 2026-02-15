@@ -29,7 +29,9 @@ function MediaContent() {
     const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false);
     const [newFolderName, setNewFolderName] = useState("");
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string, private?: boolean } | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string, private?: boolean, hasContents?: boolean, isCurrentFolder?: boolean } | null>(null);
+    const [isDeleteAllAssetsModalOpen, setIsDeleteAllAssetsModalOpen] = useState(false);
+    const [isDeletingAllAssets, setIsDeletingAllAssets] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
@@ -269,8 +271,98 @@ function MediaContent() {
     };
 
     const handleDeleteFolder = async (folderId: string, folderName: string) => {
-        setDeleteTarget({ type: 'folder', id: folderId, name: folderName });
+        // Check if folder has any assets inside it (use allAssetsData for workspace-wide check)
+        const folderAssets = allAssetsData?.items.filter(asset => {
+            const assetFolderId = asset.folderId || asset.folderid;
+            return assetFolderId === folderId;
+        }) || [];
+
+        // Check if folder has any subfolders
+        const subFolders = foldersData?.folders.filter(folder => {
+            const parentId = folder.parentFolderId || folder.parentId;
+            return parentId === folderId;
+        }) || [];
+
+        const hasContents = folderAssets.length > 0 || subFolders.length > 0;
+
+        setDeleteTarget({ type: 'folder', id: folderId, name: folderName, hasContents });
         setIsDeleteModalOpen(true);
+    };
+
+    const handleDeleteCurrentFolder = async () => {
+        if (!currentFolder) return;
+
+        // Get current folder name from breadcrumb
+        const currentFolderName = breadcrumbPath.length > 0
+            ? breadcrumbPath[breadcrumbPath.length - 1].folderName
+            : 'Current Folder';
+
+        // Check if current folder is empty (no assets and no subfolders)
+        const hasAssets = filteredApiAssets.length > 0;
+        const hasSubfolders = apiFolders.length > 0;
+        const hasContents = hasAssets || hasSubfolders;
+
+        setDeleteTarget({
+            type: 'folder',
+            id: currentFolder,
+            name: currentFolderName,
+            hasContents,
+            isCurrentFolder: true
+        });
+        setIsDeleteModalOpen(true);
+    };
+
+    const handleDeleteAllAssets = () => {
+        if (!currentFolder || filteredApiAssets.length === 0) return;
+        setIsDeleteAllAssetsModalOpen(true);
+    };
+
+    const confirmDeleteAllAssets = async () => {
+        if (!currentFolder || filteredApiAssets.length === 0) return;
+
+        setIsDeletingAllAssets(true);
+        let successCount = 0;
+        let errorCount = 0;
+
+        try {
+            // Delete all assets in the current folder (not subfolders)
+            for (const asset of filteredApiAssets) {
+                try {
+                    const fileExtension = asset.name.split('.').pop() || '';
+                    const keyToDelete = asset.s3Key || `${workspaceId}/${asset.id}.${fileExtension}`;
+                    const isPrivateAsset = asset.private || false;
+
+                    const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
+                    
+                    if (result.success) {
+                        successCount++;
+                    } else {
+                        errorCount++;
+                    }
+                } catch (err) {
+                    errorCount++;
+                }
+            }
+
+            setIsDeleteAllAssetsModalOpen(false);
+            setIsDeletingAllAssets(false);
+
+            if (errorCount > 0) {
+                setError(`Deleted ${successCount} files. Failed to delete ${errorCount} files.`);
+            } else {
+                setError(null);
+            }
+
+            // Refresh after deletion
+            setTimeout(async () => {
+                await handleRefresh();
+            }, 1500);
+        } catch (error: any) {
+            console.error('Failed to delete all assets:', error);
+            setIsDeleteAllAssetsModalOpen(false);
+            setIsDeletingAllAssets(false);
+            setError(error.message || 'Failed to delete all assets');
+        }
     };
 
     const handleDeleteAsset = async (assetId: string, fileName: string, s3Key?: string, isPrivate?: boolean) => {
@@ -283,9 +375,16 @@ function MediaContent() {
 
         try {
             if (deleteTarget.type === 'folder') {
+                const wasCurrentFolder = deleteTarget.isCurrentFolder;
                 await deleteFolderMutation.mutateAsync(deleteTarget.id);
                 setIsDeleteModalOpen(false);
                 setDeleteTarget(null);
+
+                // If we deleted the current folder, navigate to root
+                if (wasCurrentFolder) {
+                    setCurrentFolder(null);
+                    router.push('/dashboard/media');
+                }
             } else if (deleteTarget.type === 'asset') {
                 // Close modal immediately for instant feedback
                 setIsDeleteModalOpen(false);
@@ -684,8 +783,34 @@ function MediaContent() {
                                 />
                             </div>
                         </div>
-                        {!(currentFolder !== null && filteredFiles.length === 0) && (
-                            <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                            {currentFolder !== null && (
+                                <>
+                                    {filteredApiAssets.length > 0 && (
+                                        <button
+                                            onClick={handleDeleteAllAssets}
+                                            className="px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200 rounded transition-colors flex items-center gap-1.5"
+                                            title="Delete all files in this folder"
+                                        >
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 13h6m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                            </svg>
+                                            Delete All Files
+                                        </button>
+                                    )}
+                                    <button
+                                        onClick={handleDeleteCurrentFolder}
+                                        className="px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200 rounded transition-colors flex items-center gap-1.5"
+                                        title="Delete this folder"
+                                    >
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                        Delete Folder
+                                    </button>
+                                </>
+                            )}
+                            {filteredFiles.length > 0 && (
                                 <div className="flex items-center bg-gray-100 rounded p-0.5">
                                     <button
                                         onClick={() => setViewMode("list")}
@@ -706,8 +831,8 @@ function MediaContent() {
                                         </svg>
                                     </button>
                                 </div>
-                            </div>
-                        )}
+                            )}
+                        </div>
                     </div>
 
                     {/* List View */}
@@ -832,15 +957,17 @@ function MediaContent() {
                                                         >
                                                             Edit
                                                         </button>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
-                                                            }}
-                                                            className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                        >
-                                                            Delete
-                                                        </button>
+                                                        {currentFolder !== null && (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
+                                                                }}
+                                                                className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -991,16 +1118,18 @@ function MediaContent() {
                                                                 >
                                                                     Edit
                                                                 </button>
-                                                                <button
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
-                                                                    }}
-                                                                    className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                                    title="Delete"
-                                                                >
-                                                                    Delete
-                                                                </button>
+                                                                {currentFolder !== null && (
+                                                                    <button
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
+                                                                        }}
+                                                                        className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                                        title="Delete"
+                                                                    >
+                                                                        Delete
+                                                                    </button>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1070,33 +1199,111 @@ function MediaContent() {
             {isDeleteModalOpen && deleteTarget && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-xl w-full max-w-sm">
+                        {deleteTarget.type === 'folder' && deleteTarget.hasContents ? (
+                            <>
+                                <div className="px-5 py-4 border-b border-gray-200">
+                                    <h3 className="text-base font-semibold text-gray-900">Cannot Delete Folder</h3>
+                                </div>
+                                <div className="px-5 py-6">
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center">
+                                            <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-900">"{deleteTarget.name}" is not empty</p>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-500">
+                                        This folder contains files or subfolders. Please delete or move all contents before deleting this folder.
+                                    </p>
+                                </div>
+                                <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end">
+                                    <button
+                                        onClick={() => {
+                                            setIsDeleteModalOpen(false);
+                                            setDeleteTarget(null);
+                                        }}
+                                        className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                    >
+                                        Close
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="px-5 py-4 border-b border-gray-200">
+                                    <h3 className="text-base font-semibold text-gray-900">Are you sure want to delete</h3>
+                                </div>
+                                <div className="px-5 py-6">
+                                    <p className="text-sm text-gray-700 mb-2">
+                                        "{deleteTarget.name}"
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                        This action cannot be undone. The {deleteTarget.type === 'folder' ? 'folder' : 'file'} will be permanently deleted.
+                                    </p>
+                                </div>
+                                <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end gap-2">
+                                    <button
+                                        onClick={() => {
+                                            setIsDeleteModalOpen(false);
+                                            setDeleteTarget(null);
+                                        }}
+                                        className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        onClick={confirmDelete}
+                                        disabled={deleteFolderMutation.isPending}
+                                        className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {deleteFolderMutation.isPending ? 'Deleting...' : 'Delete'}
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* Delete All Assets Confirmation Modal */}
+            {isDeleteAllAssetsModalOpen && (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-sm">
                         <div className="px-5 py-4 border-b border-gray-200">
-                            <h3 className="text-base font-semibold text-gray-900">Are you sure want to delete</h3>
+                            <h3 className="text-base font-semibold text-gray-900">Delete All Files</h3>
                         </div>
                         <div className="px-5 py-6">
-                            <p className="text-sm text-gray-700 mb-2">
-                                "{deleteTarget.name}"
-                            </p>
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+                                    <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium text-gray-900">{filteredApiAssets.length} file{filteredApiAssets.length !== 1 ? 's' : ''} will be deleted</p>
+                                </div>
+                            </div>
                             <p className="text-xs text-gray-500">
-                                This action cannot be undone. The {deleteTarget.type === 'folder' ? 'folder and all its contents' : 'file'} will be permanently deleted.
+                                This will permanently delete all files in this folder. Subfolders will not be affected. This action cannot be undone.
                             </p>
                         </div>
                         <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end gap-2">
                             <button
-                                onClick={() => {
-                                    setIsDeleteModalOpen(false);
-                                    setDeleteTarget(null);
-                                }}
-                                className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                                onClick={() => setIsDeleteAllAssetsModalOpen(false)}
+                                disabled={isDeletingAllAssets}
+                                className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50"
                             >
                                 Cancel
                             </button>
                             <button
-                                onClick={confirmDelete}
-                                disabled={deleteFolderMutation.isPending}
-                                className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                onClick={confirmDeleteAllAssets}
+                                disabled={isDeletingAllAssets}
+                                className="px-3 py-1.5 text-xs font-medium text-white bg-orange-600 rounded hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {deleteFolderMutation.isPending ? 'Deleting...' : 'Delete'}
+                                {isDeletingAllAssets ? 'Deleting...' : 'Delete All Files'}
                             </button>
                         </div>
                     </div>
