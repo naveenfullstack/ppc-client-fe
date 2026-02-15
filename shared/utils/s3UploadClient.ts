@@ -854,3 +854,135 @@ export async function uploadImageWithPreview(
         };
     }
 }
+
+/**
+ * Uploads an image file converted to AVIF format only (no original, reduced file size)
+ * This converts the image to AVIF and uploads it as the main file
+ * @param file - The image file to upload
+ * @param options - Upload options including callbacks
+ * @returns Promise with upload result
+ */
+export async function uploadImageAsAvifOnly(
+    file: File,
+    options?: S3UploadOptions & {
+        avifQuality?: number;
+        avifMaxWidth?: number;
+    }
+): Promise<S3UploadResult> {
+    try {
+        const user = getUser();
+        const userId = user?.userId || 'anonymous';
+
+        // Determine which bucket to use
+        let baseBucketName;
+        if (options?.usePrivateBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT_PRIVATE;
+        } else if (options?.useClientBucket) {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME_CLIENT;
+        } else {
+            baseBucketName = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        }
+
+        const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
+        const region = process.env.NEXT_PUBLIC_AWS_DEFAULT_REGION || 'us-east-1';
+
+        // Remove spaces and special characters from filename
+        const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
+        const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
+        
+        // Use .avif extension for the converted file
+        const workspaceFolder = options?.workspaceId || 'default-workspace';
+        const fileName = `${workspaceFolder}/${assetId}.avif`;
+
+        console.log('=== Uploading Image as AVIF Only (Reduced Size) ===');
+        console.log('Original file:', file.name, `(${(file.size / 1024 / 1024).toFixed(2)}MB)`);
+        console.log('Target file:', fileName);
+
+        // Step 1: Convert image to AVIF (0-50% progress)
+        options?.onProgress?.(5);
+        
+        console.log('Converting image to AVIF...');
+        const avifResult = await convertImageToAvif(
+            file,
+            options?.avifQuality || 50,
+            options?.avifMaxWidth || 1920
+        );
+
+        if (!avifResult) {
+            throw new Error('Failed to convert image to AVIF. Please try again or uncheck "Reduce file size".');
+        }
+
+        options?.onProgress?.(50);
+        console.log(`[AVIF Only] Converted: ${(file.size / 1024 / 1024).toFixed(2)}MB -> ${(avifResult.size / 1024 / 1024).toFixed(2)}MB`);
+
+        // Step 2: Upload the AVIF file (50-100% progress)
+        const s3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
+
+        const s3Client = new S3Client({
+            region: region,
+            credentials: {
+                accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_ACCESS_KEY || ''
+            },
+            forcePathStyle: false,
+        });
+
+        // Build metadata object
+        const metadata: Record<string, string> = {
+            'assetid': assetId,
+            's3url': s3Url,
+            'filename': `${sanitizedFileName.split('.')[0]}.avif`,
+            'originalfilename': sanitizedFileName,
+            'filesize': avifResult.size.toString(),
+            'originalsize': file.size.toString(),
+            'filetype': 'image/avif',
+            'originaltype': file.type,
+            'uploadedby': userId,
+            'uploadedat': new Date().toISOString(),
+            'convertedtoavif': 'true'
+        };
+
+        if (options?.workspaceId) {
+            metadata['workspaceid'] = options.workspaceId;
+        }
+        metadata['folderid'] = options?.folderId || '';
+
+        // Convert blob to array buffer
+        const arrayBuffer = await avifResult.blob.arrayBuffer();
+
+        options?.onProgress?.(60);
+
+        const command = new PutObjectCommand({
+            Bucket: bucketName,
+            Key: fileName,
+            Body: new Uint8Array(arrayBuffer),
+            ContentType: 'image/avif',
+            Metadata: metadata
+        });
+
+        await s3Client.send(command);
+
+        options?.onProgress?.(100);
+
+        console.log('Upload successful (AVIF only), assetId:', assetId);
+        console.log('S3 URL:', s3Url);
+        console.log(`Size reduction: ${(file.size / 1024 / 1024).toFixed(2)}MB -> ${(avifResult.size / 1024 / 1024).toFixed(2)}MB (${((1 - avifResult.size / file.size) * 100).toFixed(1)}% smaller)`);
+
+        options?.onSuccess?.(assetId, s3Url);
+
+        return {
+            success: true,
+            assetId: assetId,
+            s3Url: s3Url
+        };
+    } catch (error: any) {
+        console.error("Error uploading image as AVIF:", error);
+        
+        options?.onError?.(error);
+
+        return {
+            success: false,
+            error: error.message || "Failed to convert and upload image"
+        };
+    }
+}

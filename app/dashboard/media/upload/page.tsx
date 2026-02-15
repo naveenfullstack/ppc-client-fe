@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { uploadToS3, validateFile, uploadImageWithPreview, isConvertibleImage } from "@/shared/utils/s3UploadClient";
+import { uploadToS3, validateFile, uploadImageWithPreview, uploadImageAsAvifOnly, isConvertibleImage } from "@/shared/utils/s3UploadClient";
 import Cookies from "js-cookie";
 
 interface UploadFile {
@@ -34,6 +34,7 @@ function MediaUploadContent() {
     const [files, setFiles] = useState<UploadFile[]>([]);
     const [isDragging, setIsDragging] = useState(false);
     const [isPrivate, setIsPrivate] = useState(false);
+    const [reduceFileSize, setReduceFileSize] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
 
@@ -126,14 +127,28 @@ function MediaUploadContent() {
                 }
             };
 
-            // Use uploadImageWithPreview for images, regular uploadToS3 for other files
-            const result = isImage 
-                ? await uploadImageWithPreview(uploadFile.file, {
-                    ...uploadOptions,
-                    avifQuality: 50,
-                    avifMaxWidth: 1920
-                })
-                : await uploadToS3(uploadFile.file, uploadOptions);
+            // Use different upload methods based on file type and reduceFileSize setting
+            let result;
+            if (isImage) {
+                if (reduceFileSize) {
+                    // Convert to AVIF only (no original file)
+                    result = await uploadImageAsAvifOnly(uploadFile.file, {
+                        ...uploadOptions,
+                        avifQuality: 50,
+                        avifMaxWidth: 1920
+                    });
+                } else {
+                    // Upload original + AVIF preview
+                    result = await uploadImageWithPreview(uploadFile.file, {
+                        ...uploadOptions,
+                        avifQuality: 50,
+                        avifMaxWidth: 1920
+                    });
+                }
+            } else {
+                // Non-image files
+                result = await uploadToS3(uploadFile.file, uploadOptions);
+            }
 
             if (!result.success) {
                 setFiles(prev => prev.map(f =>
@@ -299,6 +314,30 @@ function MediaUploadContent() {
                             )}
                         </button>
                     </div>
+                </div>
+
+                {/* Image Optimization Option */}
+                <div className="mb-4">
+                    <label className="flex items-start gap-3 p-4 bg-white border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input
+                            type="checkbox"
+                            checked={reduceFileSize}
+                            onChange={(e) => setReduceFileSize(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2"
+                        />
+                        <div className="flex-1">
+                            <p className="text-sm font-semibold text-gray-900">
+                                Reduce file size (Images only)
+                            </p>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                Convert images to optimized AVIF format. Reduces file size by up to 90% with minimal quality loss. 
+                                <span className="text-amber-600 font-medium"> Original files will not be kept.</span>
+                            </p>
+                        </div>
+                        <svg className={`w-5 h-5 flex-shrink-0 ${reduceFileSize ? 'text-green-500' : 'text-gray-300'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </label>
                 </div>
 
                 {/* Drag and Drop Area */}
