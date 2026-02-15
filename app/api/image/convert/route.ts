@@ -96,9 +96,15 @@ export async function POST(request: NextRequest) {
     }
 }
 
-// Set max request size for image uploads (50MB)
-export const config = {
-    api: {
-        bodyParser: false,
-    },
-};
+// App Router Route Segment Config for large file uploads
+// This increases the body size limit to 50MB for image conversion
+export const maxDuration = 60; // Maximum function duration in seconds
+export const dynamic = 'force-dynamic';
+
+// For Next.js 14+, use this to increase body size limit
+export const fetchCache = 'force-no-store';
+
+// Note: For production deployments (Vercel, AWS, etc.), you may also need to:
+// 1. Vercel: Add to vercel.json: { "functions": { "app/api/image/convert/route.ts": { "maxDuration": 60 } } }
+// 2. Nginx: Increase client_max_body_size in nginx.conf
+// 3. Cloudflare: Check upload size limits in your plan

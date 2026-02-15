@@ -449,6 +449,9 @@ export async function convertImageToAvif(
     maxWidth: number = 1920
 ): Promise<{ blob: Blob; size: number } | null> {
     try {
+        const fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
+        console.log(`[AVIF Convert] Starting conversion for ${file.name} (${fileSizeMB}MB)`);
+        
         const formData = new FormData();
         formData.append('image', file);
 
@@ -458,21 +461,34 @@ export async function convertImageToAvif(
         });
 
         if (!response.ok) {
-            console.error('Failed to convert image:', await response.text());
+            const errorStatus = response.status;
+            let errorMessage = '';
+            try {
+                errorMessage = await response.text();
+            } catch {
+                errorMessage = response.statusText;
+            }
+            
+            // Log specific error for 413 (Payload Too Large)
+            if (errorStatus === 413) {
+                console.warn(`[AVIF Convert] File too large for server conversion (${fileSizeMB}MB). Status: 413 Content Too Large`);
+            } else {
+                console.error(`[AVIF Convert] Failed with status ${errorStatus}: ${errorMessage}`);
+            }
             return null;
         }
 
         const blob = await response.blob();
         const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
         
-        console.log(`[AVIF Convert] Original: ${(file.size / 1024 / 1024).toFixed(2)}MB, Compressed: ${(compressedSize / 1024 / 1024).toFixed(2)}MB`);
+        console.log(`[AVIF Convert] Success! Original: ${fileSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
 
         return {
             blob,
             size: compressedSize || blob.size
         };
-    } catch (error) {
-        console.error('Error converting image to AVIF:', error);
+    } catch (error: any) {
+        console.error('[AVIF Convert] Network or unexpected error:', error?.message || error);
         return null;
     }
 }
@@ -590,15 +606,27 @@ export async function uploadImageWithPreview(
         console.log('Original file:', originalFileName);
         console.log('Preview file:', previewFileName);
 
-        // Step 1: Convert image to AVIF (0-30% progress)
+        // Step 1: Try to convert image to AVIF (0-30% progress)
+        // If conversion fails (e.g., due to 413 error from CloudFront), continue with original upload
         options?.onProgress?.(5);
-        console.log('Converting image to AVIF...');
         
-        const avifResult = await convertImageToAvif(
-            file,
-            options?.avifQuality || 50,
-            options?.avifMaxWidth || 1920
-        );
+        let avifResult: { blob: Blob; size: number } | null = null;
+        
+        console.log('Converting image to AVIF...');
+        try {
+            avifResult = await convertImageToAvif(
+                file,
+                options?.avifQuality || 50,
+                options?.avifMaxWidth || 1920
+            );
+            
+            if (!avifResult) {
+                console.log('[AVIF] Conversion returned null, continuing without preview');
+            }
+        } catch (conversionError: any) {
+            console.warn(`[AVIF] Conversion failed: ${conversionError.message}. Continuing without preview.`);
+            avifResult = null;
+        }
 
         options?.onProgress?.(30);
 
