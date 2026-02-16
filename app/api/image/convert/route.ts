@@ -64,10 +64,13 @@ export async function POST(request: NextRequest) {
         }
 
         // Convert to AVIF
+        // Use effort: 2 for faster processing (balance between speed and compression)
+        // Higher effort values take exponentially longer
         const avifBuffer = await sharpInstance
             .avif({
                 quality,
-                effort: 4, // Balance between speed and compression (0-9)
+                effort: 2, // Lower effort for faster processing (0-9, default 4)
+                chromaSubsampling: '4:2:0', // Use chroma subsampling for faster encoding
             })
             .toBuffer();
 

@@ -573,18 +573,47 @@ export async function convertImageToAvif(
         console.log(`[AVIF Convert] Starting conversion for ${file.name} (${originalSizeMB}MB)`);
 
         // Step 1: Compress large images on client-side first to avoid CloudFront 413 errors
-        // CloudFront typically has a ~10MB limit, so we target 4MB to be safe
+        // and reduce server processing time to avoid 504 timeouts
+        // CloudFront typically has a ~10MB limit and 30s timeout
         let fileToUpload = file;
         const fileSizeMB = file.size / (1024 * 1024);
 
-        if (fileSizeMB > 4) {
-            console.log('[AVIF Convert] Large file detected, compressing on client-side first...');
+        // Be more aggressive with compression to avoid server timeouts
+        // Target smaller files to ensure faster server-side processing
+        if (fileSizeMB > 2) {
+            console.log('[AVIF Convert] Compressing on client-side to reduce server processing time...');
 
-            // For very large files (>10MB), be more aggressive with compression
-            // Target 3.5MB to ensure we stay well under CloudFront limits
-            const targetSizeMB = fileSizeMB > 10 ? 3.5 : (fileSizeMB > 6 ? 4 : undefined);
-            const compressionQuality = fileSizeMB > 15 ? 0.7 : (fileSizeMB > 10 ? 0.75 : 0.85);
-            const compressionMaxWidth = fileSizeMB > 15 ? 1600 : maxWidth;
+            // More aggressive compression to stay under 2MB for server processing
+            // This dramatically reduces server-side Sharp processing time
+            let targetSizeMB: number | undefined;
+            let compressionQuality: number;
+            let compressionMaxWidth: number;
+
+            if (fileSizeMB > 15) {
+                // Very large files: aggressive compression
+                targetSizeMB = 2;
+                compressionQuality = 0.6;
+                compressionMaxWidth = 1400;
+            } else if (fileSizeMB > 10) {
+                // Large files
+                targetSizeMB = 2.5;
+                compressionQuality = 0.65;
+                compressionMaxWidth = 1600;
+            } else if (fileSizeMB > 6) {
+                // Medium-large files
+                targetSizeMB = 3;
+                compressionQuality = 0.7;
+                compressionMaxWidth = 1800;
+            } else if (fileSizeMB > 4) {
+                // Medium files
+                targetSizeMB = 3.5;
+                compressionQuality = 0.75;
+                compressionMaxWidth = maxWidth;
+            } else {
+                // Small-medium files (2-4MB)
+                compressionQuality = 0.8;
+                compressionMaxWidth = maxWidth;
+            }
 
             console.log(`[AVIF Convert] Using compression: quality=${compressionQuality}, maxWidth=${compressionMaxWidth}, targetMB=${targetSizeMB || 'none'}`);
 
@@ -595,38 +624,57 @@ export async function convertImageToAvif(
         const formData = new FormData();
         formData.append('image', fileToUpload);
 
-        const response = await fetch(`/api/image/convert?quality=${quality}&maxWidth=${maxWidth}`, {
-            method: 'POST',
-            body: formData,
-        });
+        // Add timeout to prevent hanging on slow server responses
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 25000); // 25 second timeout
 
-        if (!response.ok) {
-            const errorStatus = response.status;
-            let errorMessage = '';
-            try {
-                errorMessage = await response.text();
-            } catch {
-                errorMessage = response.statusText;
+        try {
+            const response = await fetch(`/api/image/convert?quality=${quality}&maxWidth=${maxWidth}`, {
+                method: 'POST',
+                body: formData,
+                signal: controller.signal,
+            });
+
+            clearTimeout(timeoutId);
+
+            if (!response.ok) {
+                const errorStatus = response.status;
+                let errorMessage = '';
+                try {
+                    errorMessage = await response.text();
+                } catch {
+                    errorMessage = response.statusText;
+                }
+
+                // Log specific error for 413 (Payload Too Large)
+                if (errorStatus === 413) {
+                    console.warn(`[AVIF Convert] File still too large after compression (${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB). Status: 413 Content Too Large`);
+                } else if (errorStatus === 504) {
+                    console.warn(`[AVIF Convert] Server timeout (504). File may be too complex to process.`);
+                } else {
+                    console.error(`[AVIF Convert] Failed with status ${errorStatus}: ${errorMessage}`);
+                }
+                return null;
             }
 
-            // Log specific error for 413 (Payload Too Large)
-            if (errorStatus === 413) {
-                console.warn(`[AVIF Convert] File still too large after compression (${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB). Status: 413 Content Too Large`);
+            const blob = await response.blob();
+            const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
+
+            console.log(`[AVIF Convert] Success! Original: ${originalSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
+
+            return {
+                blob,
+                size: compressedSize || blob.size
+            };
+        } catch (fetchError: any) {
+            clearTimeout(timeoutId);
+            if (fetchError.name === 'AbortError') {
+                console.warn('[AVIF Convert] Request timed out after 25 seconds');
             } else {
-                console.error(`[AVIF Convert] Failed with status ${errorStatus}: ${errorMessage}`);
+                console.error('[AVIF Convert] Fetch error:', fetchError?.message || fetchError);
             }
             return null;
         }
-
-        const blob = await response.blob();
-        const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
-
-        console.log(`[AVIF Convert] Success! Original: ${originalSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
-
-        return {
-            blob,
-            size: compressedSize || blob.size
-        };
     } catch (error: any) {
         console.error('[AVIF Convert] Network or unexpected error:', error?.message || error);
         return null;
