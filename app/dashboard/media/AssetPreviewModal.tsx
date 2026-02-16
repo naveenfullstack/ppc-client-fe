@@ -31,6 +31,7 @@ interface AssetPreviewModalProps {
     onDownload: (asset: Asset) => Promise<void>;
     onCopySignedUrl: (asset: Asset) => Promise<void>;
     onCopyAssetId: (asset: Asset) => void;
+    onDelete?: (asset: Asset) => Promise<void>;
 }
 
 // Image cache to store loaded images
@@ -62,7 +63,7 @@ const LOAD_MORE_COUNT = 5; // Load 5 more images when threshold reached
 // Helper function to get the best preview URL for an image asset
 const getImagePreviewUrl = (asset: Asset): string | null => {
     if (asset.type !== 'Image') return asset.s3Url || null;
-    
+
     // Try to find an AVIF preview first (or any image preview)
     if (asset.preview && Array.isArray(asset.preview) && asset.preview.length > 0) {
         // Prefer AVIF, then any other image preview
@@ -76,7 +77,7 @@ const getImagePreviewUrl = (asset: Asset): string | null => {
             return firstPreview.s3Url;
         }
     }
-    
+
     // Fallback to original s3Url
     return asset.s3Url || null;
 };
@@ -86,7 +87,7 @@ const getOriginalUrl = (asset: Asset): string | null => {
     return asset.s3Url || null;
 };
 
-export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, onNavigate, onDownload, onCopySignedUrl, onCopyAssetId }: AssetPreviewModalProps) {
+export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, onNavigate, onDownload, onCopySignedUrl, onCopyAssetId, onDelete }: AssetPreviewModalProps) {
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [imageLoaded, setImageLoaded] = useState(false);
@@ -96,11 +97,21 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     const [videoError, setVideoError] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Track preloaded range
     const preloadedRef = useRef<Set<string>>(new Set());
     const preloadRangeRef = useRef<{ minIndex: number; maxIndex: number }>({ minIndex: -1, maxIndex: -1 });
     const initialLoadDoneRef = useRef(false);
+    const thumbnailContainerRef = useRef<HTMLDivElement>(null);
+    const modalContainerRef = useRef<HTMLDivElement>(null);
+
+    // Touch swipe handling
+    const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+    const touchEndRef = useRef<{ x: number; y: number } | null>(null);
+    const minSwipeDistance = 50; // Minimum swipe distance in pixels
 
     const currentIndex = allAssets.findIndex(a => a?.id === asset?.id);
     const hasPrevious = currentIndex > 0;
@@ -196,13 +207,50 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
         }
     }, [hasNext, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore]);
 
+    // Touch swipe handlers
+    const handleTouchStart = useCallback((e: React.TouchEvent) => {
+        touchEndRef.current = null;
+        touchStartRef.current = {
+            x: e.targetTouches[0].clientX,
+            y: e.targetTouches[0].clientY
+        };
+    }, []);
+
+    const handleTouchMove = useCallback((e: React.TouchEvent) => {
+        touchEndRef.current = {
+            x: e.targetTouches[0].clientX,
+            y: e.targetTouches[0].clientY
+        };
+    }, []);
+
+    const handleTouchEnd = useCallback(() => {
+        if (!touchStartRef.current || !touchEndRef.current) return;
+
+        const distanceX = touchStartRef.current.x - touchEndRef.current.x;
+        const distanceY = touchStartRef.current.y - touchEndRef.current.y;
+        const isHorizontalSwipe = Math.abs(distanceX) > Math.abs(distanceY);
+
+        if (isHorizontalSwipe && Math.abs(distanceX) > minSwipeDistance) {
+            if (distanceX > 0) {
+                // Swiped left -> go to next
+                handleNext();
+            } else {
+                // Swiped right -> go to previous
+                handlePrevious();
+            }
+        }
+
+        touchStartRef.current = null;
+        touchEndRef.current = null;
+    }, [handleNext, handlePrevious, minSwipeDistance]);
+
     useEffect(() => {
         if (isOpen && asset) {
             // For images, use preview URL if available, otherwise original
-            const displayUrl = asset.type === 'Image' 
-                ? getImagePreviewUrl(asset) 
+            const displayUrl = asset.type === 'Image'
+                ? getImagePreviewUrl(asset)
                 : (asset.s3Url || null);
-            
+
             setPreviewUrl(displayUrl);
             setLoading(false);
             setError(null);
@@ -245,16 +293,23 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (!isOpen) return;
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                if (isFullscreen) {
+                    setIsFullscreen(false);
+                } else {
+                    onClose();
+                }
+            }
             if (e.key === 'ArrowLeft' && hasPrevious) handlePrevious();
             if (e.key === 'ArrowRight' && hasNext) handleNext();
+            if (e.key === 'f' || e.key === 'F') setIsFullscreen(prev => !prev);
         };
 
         if (isOpen) {
             window.addEventListener('keydown', handleKeyDown);
             return () => window.removeEventListener('keydown', handleKeyDown);
         }
-    }, [isOpen, hasPrevious, hasNext, handlePrevious, handleNext, onClose]);
+    }, [isOpen, hasPrevious, hasNext, handlePrevious, handleNext, onClose, isFullscreen]);
 
     useEffect(() => {
         if (copiedType) {
@@ -292,6 +347,68 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             imageCache.set(previewUrl, img);
         }
     }, [previewUrl]);
+
+    // Scroll thumbnail into view when current asset changes
+    useEffect(() => {
+        if (thumbnailContainerRef.current && currentIndex >= 0) {
+            const container = thumbnailContainerRef.current;
+            const thumbnails = container.querySelectorAll('[data-thumbnail]');
+            const currentThumbnail = thumbnails[currentIndex] as HTMLElement;
+            if (currentThumbnail) {
+                currentThumbnail.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'nearest',
+                    inline: 'center'
+                });
+            }
+        }
+    }, [currentIndex]);
+
+    // Handle thumbnail click navigation
+    const handleThumbnailClick = useCallback((clickedAsset: Asset, index: number) => {
+        if (clickedAsset.id !== asset?.id) {
+            setIsNavigating(true);
+            setImageLoaded(false);
+            onNavigate(clickedAsset);
+            checkAndLoadMore(index);
+            setTimeout(() => setIsNavigating(false), 100);
+        }
+    }, [asset, onNavigate, checkAndLoadMore]);
+
+    // Toggle fullscreen mode
+    const toggleFullscreen = useCallback(() => {
+        setIsFullscreen(prev => !prev);
+    }, []);
+
+    // Handle delete with confirmation
+    const handleDeleteClick = useCallback(() => {
+        setIsDeleteConfirmOpen(true);
+    }, []);
+
+    const handleConfirmDelete = useCallback(async () => {
+        if (!asset || !onDelete || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            await onDelete(asset);
+            setIsDeleteConfirmOpen(false);
+            // Navigate to next/previous asset or close modal
+            if (hasNext) {
+                handleNext();
+            } else if (hasPrevious) {
+                handlePrevious();
+            } else {
+                onClose();
+            }
+        } catch (error) {
+            console.error('Delete failed:', error);
+        } finally {
+            setIsDeleting(false);
+        }
+    }, [asset, onDelete, isDeleting, hasNext, hasPrevious, handleNext, handlePrevious, onClose]);
+
+    const handleCancelDelete = useCallback(() => {
+        setIsDeleteConfirmOpen(false);
+    }, []);
 
     if (!isOpen || !asset) return null;
 
@@ -424,40 +541,45 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     };
 
     return (
-        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
-            {/* Navigation buttons */}
-            {hasPrevious && (
-                <button
-                    onClick={handlePrevious}
-                    disabled={isNavigating}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10 disabled:opacity-50"
-                    title="Previous (←)"
-                >
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                </button>
-            )}
-
-            {hasNext && (
-                <button
-                    onClick={handleNext}
-                    disabled={isNavigating}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10 disabled:opacity-50"
-                    title="Next (→)"
-                >
-                    <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                </button>
-            )}
-
+        <div className={`fixed inset-0 z-50 flex items-center justify-center ${isFullscreen ? 'bg-black' : 'bg-black/75 p-4'}`}>
             {/* Main content */}
-            <div className="bg-white rounded-lg shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col">
+            <div
+                ref={modalContainerRef}
+                className={`bg-white shadow-2xl flex flex-col relative ${isFullscreen
+                        ? 'w-full h-full rounded-none'
+                        : 'rounded-lg w-full max-w-5xl h-[85vh]'
+                    }`}
+            >
+                {/* Navigation buttons - inside the modal */}
+                {hasPrevious && (
+                    <button
+                        onClick={handlePrevious}
+                        disabled={isNavigating}
+                        className="absolute left-2 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors z-10 disabled:opacity-50"
+                        title="Previous (←)"
+                    >
+                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                )}
+
+                {hasNext && (
+                    <button
+                        onClick={handleNext}
+                        disabled={isNavigating}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 rounded-full transition-colors z-10 disabled:opacity-50"
+                        title="Next (→)"
+                    >
+                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                )}
                 {/* Header */}
-                <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-white">
                     <div className="flex-1 min-w-0">
-                        <h3 className="text-sm font-semibold text-gray-900 truncate">{asset.name}</h3>
+                        <h3 className="text-sm font-semibold truncate text-gray-900">{asset.name}</h3>
                         <div className="flex items-center gap-3 mt-1">
                             <span className="text-xs text-gray-500">{asset.type}</span>
                             <span className="text-xs text-gray-400">•</span>
@@ -477,7 +599,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                     <div className="flex items-center gap-2 ml-4">
                         <button
                             onClick={handleCopyUrl}
-                            className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5"
+                            className="px-2.5 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700"
                             title="Copy signed URL"
                         >
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -487,7 +609,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                         </button>
                         <button
                             onClick={handleCopyId}
-                            className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5"
+                            className="px-2.5 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700"
                             title="Copy asset ID"
                         >
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -499,7 +621,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                             <button
                                 onClick={handleDownload}
                                 disabled={isDownloading}
-                                className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="px-2.5 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed bg-gray-100 hover:bg-gray-200 text-gray-700"
                             >
                                 {isDownloading ? (
                                     <>
@@ -519,22 +641,117 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                                 )}
                             </button>
                         )}
+                        {/* Delete button */}
+                        {onDelete && (
+                            <button
+                                onClick={handleDeleteClick}
+                                className="px-2.5 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600"
+                                title="Delete asset"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                Delete
+                            </button>
+                        )}
+                        {/* Fullscreen toggle button */}
+                        <button
+                            onClick={toggleFullscreen}
+                            className="p-1.5 rounded transition-colors hover:bg-gray-100 text-gray-600"
+                            title={isFullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+                        >
+                            {isFullscreen ? (
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+                                </svg>
+                            ) : (
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                                </svg>
+                            )}
+                        </button>
                         <button
                             onClick={onClose}
-                            className="p-1.5 hover:bg-gray-100 rounded transition-colors"
+                            className="p-1.5 rounded transition-colors hover:bg-gray-100 text-gray-600"
                             title="Close (Esc)"
                         >
-                            <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                     </div>
                 </div>
 
-                {/* Preview area */}
-                <div className="flex-1 overflow-hidden">
+                {/* Preview area - with touch swipe support */}
+                <div
+                    className="flex-1 overflow-hidden"
+                    onTouchStart={handleTouchStart}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                >
                     {renderPreview()}
                 </div>
+
+                {/* Thumbnail strip at bottom */}
+                {allAssets.length > 1 && (
+                    <div className="border-t border-gray-200 bg-gray-50">
+                        <div
+                            ref={thumbnailContainerRef}
+                            className="flex gap-2 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
+                            style={{ scrollbarWidth: 'thin' }}
+                            onWheel={(e) => {
+                                // Convert vertical scroll to horizontal scroll
+                                if (thumbnailContainerRef.current) {
+                                    e.preventDefault();
+                                    thumbnailContainerRef.current.scrollLeft += e.deltaY;
+                                }
+                            }}
+                        >
+                            {allAssets.map((thumbAsset, index) => {
+                                const isCurrentAsset = thumbAsset.id === asset?.id;
+                                const thumbnailUrl = thumbAsset.type === 'Image' ? getImagePreviewUrl(thumbAsset) : null;
+
+                                return (
+                                    <button
+                                        key={thumbAsset.id || index}
+                                        data-thumbnail
+                                        onClick={() => handleThumbnailClick(thumbAsset, index)}
+                                        className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden transition-all duration-200 ${isCurrentAsset
+                                                ? 'ring-2 ring-primary ring-offset-2 scale-105'
+                                                : 'hover:ring-2 hover:ring-gray-300 ring-offset-white opacity-70 hover:opacity-100'
+                                            } ring-offset-white`}
+                                        title={thumbAsset.name}
+                                    >
+                                        {thumbnailUrl ? (
+                                            <img
+                                                src={thumbnailUrl}
+                                                alt={thumbAsset.name}
+                                                className="w-full h-full object-cover"
+                                                loading="lazy"
+                                            />
+                                        ) : (
+                                            <div className="w-full h-full flex items-center justify-center bg-gray-200">
+                                                {thumbAsset.type === 'Video' ? (
+                                                    <svg className="w-6 h-6 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                                                    </svg>
+                                                ) : thumbAsset.type === 'PDF' ? (
+                                                    <svg className="w-6 h-6 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                                                    </svg>
+                                                ) : (
+                                                    <svg className="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                                                    </svg>
+                                                )}
+                                            </div>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Preload hidden images for faster navigation - uses extended range */}
@@ -560,6 +777,61 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                     return null;
                 })}
             </div>
+
+            {/* Delete Confirmation Modal */}
+            {isDeleteConfirmOpen && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]" onClick={handleCancelDelete}>
+                    <div
+                        className="bg-white rounded-lg shadow-xl w-full max-w-sm mx-4"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-5 py-4 border-b border-gray-200">
+                            <h3 className="text-base font-semibold text-gray-900">Delete Asset</h3>
+                        </div>
+                        <div className="px-5 py-6">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                                    <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-medium text-gray-900 break-all">{asset?.name}</p>
+                                </div>
+                            </div>
+                            <p className="text-xs text-gray-500">
+                                Are you sure you want to delete this asset? This action cannot be undone.
+                            </p>
+                        </div>
+                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end gap-2">
+                            <button
+                                onClick={handleCancelDelete}
+                                disabled={isDeleting}
+                                className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleConfirmDelete}
+                                disabled={isDeleting}
+                                className="px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                            >
+                                {isDeleting ? (
+                                    <>
+                                        <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        Deleting...
+                                    </>
+                                ) : (
+                                    'Delete'
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

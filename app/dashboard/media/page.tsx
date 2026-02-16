@@ -13,6 +13,28 @@ import { useFolders, useFolderTree, useFolderPath, useUpdateFolder, useDeleteFol
 import { useAssets, useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
 import AssetPreviewModal from './AssetPreviewModal';
 
+// Helper function to get the best preview URL for an image asset
+const getAssetPreviewUrl = (asset: any): string | null => {
+    if (asset.type !== 'Image') return null;
+
+    // Try to find an AVIF preview first (or any image preview)
+    if (asset.preview && Array.isArray(asset.preview) && asset.preview.length > 0) {
+        // Prefer AVIF, then any other image preview
+        const avifPreview = asset.preview.find((p: any) => p.fileType === 'image/avif');
+        if (avifPreview?.s3Url) {
+            return avifPreview.s3Url;
+        }
+        // Fallback to first available preview
+        const firstPreview = asset.preview[0];
+        if (firstPreview?.s3Url) {
+            return firstPreview.s3Url;
+        }
+    }
+
+    // Fallback to original s3Url
+    return asset.s3Url || null;
+};
+
 function MediaContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -37,7 +59,10 @@ function MediaContent() {
     const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
     const [previewAsset, setPreviewAsset] = useState<any | null>(null);
     const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+    const [hoverPreviewAsset, setHoverPreviewAsset] = useState<any | null>(null);
+    const [hoverPosition, setHoverPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Prevent hydration mismatch by ensuring client-side only rendering
     useEffect(() => {
@@ -333,7 +358,7 @@ function MediaContent() {
                     const isPrivateAsset = asset.private || false;
 
                     const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
-                    
+
                     if (result.success) {
                         successCount++;
                     } else {
@@ -591,6 +616,38 @@ function MediaContent() {
         } catch (error: any) {
             console.error('Copy ID error:', error);
             setError('Failed to copy asset ID');
+        }
+    };
+
+    const handleDeleteAssetFromPreview = async (asset: any) => {
+        if (!asset.id) return;
+
+        try {
+            // Use s3Key if available, otherwise fall back to constructing it
+            const fileExtension = asset.name.split('.').pop() || '';
+            const keyToDelete = asset.s3Key || `${workspaceId}/${asset.id}.${fileExtension}`;
+
+            // Determine if it's a private asset
+            const isPrivateAsset = asset.private || false;
+
+            // Delete from S3 - use correct bucket based on private flag
+            const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
+
+            if (!result.success) {
+                setError(result.error || 'Failed to delete file');
+                throw new Error(result.error || 'Failed to delete file');
+            } else {
+                setError(null);
+            }
+
+            // Wait then auto-refresh
+            setTimeout(async () => {
+                await handleRefresh();
+            }, 1500);
+        } catch (error: any) {
+            console.error('Delete error:', error);
+            setError('Failed to delete file');
+            throw error;
         }
     };
 
@@ -983,7 +1040,30 @@ function MediaContent() {
                                             <tr
                                                 key={file.id}
                                                 onClick={() => handleAssetClick(file)}
-                                                className="hover:bg-gray-50 transition-colors cursor-pointer"
+                                                className="hover:bg-gray-50 transition-colors cursor-pointer relative"
+                                                onMouseEnter={(e) => {
+                                                    if (file.type === 'Image') {
+                                                        const rect = e.currentTarget.getBoundingClientRect();
+                                                        const position = { x: rect.left + 20, y: rect.top };
+                                                        // Clear any existing timeout
+                                                        if (hoverTimeoutRef.current) {
+                                                            clearTimeout(hoverTimeoutRef.current);
+                                                        }
+                                                        // Set a delay before showing the preview
+                                                        hoverTimeoutRef.current = setTimeout(() => {
+                                                            setHoverPosition(position);
+                                                            setHoverPreviewAsset(file);
+                                                        }, 500);
+                                                    }
+                                                }}
+                                                onMouseLeave={() => {
+                                                    // Clear the timeout if user leaves before delay completes
+                                                    if (hoverTimeoutRef.current) {
+                                                        clearTimeout(hoverTimeoutRef.current);
+                                                        hoverTimeoutRef.current = null;
+                                                    }
+                                                    setHoverPreviewAsset(null);
+                                                }}
                                             >
                                                 <td className="px-4 py-3">
                                                     <div className="flex items-center gap-2">
@@ -1379,6 +1459,35 @@ function MediaContent() {
                 </div>
             )}
 
+            {/* Hover Preview Popup for Images */}
+            {hoverPreviewAsset && hoverPreviewAsset.type === 'Image' && (
+                <div
+                    className="fixed z-50 bg-white rounded-lg shadow-xl border border-gray-200 p-2 pointer-events-none"
+                    style={{
+                        left: Math.max(10, Math.min(hoverPosition.x, window.innerWidth - 280)),
+                        top: Math.max(10, hoverPosition.y - 270),
+                        width: '260px',
+                    }}
+                >
+                    <div className="flex items-center justify-between mb-2 px-1">
+                        <span className="text-xs font-medium text-gray-900 truncate flex-1 mr-2">
+                            {hoverPreviewAsset.name}
+                        </span>
+                        <svg className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                        </svg>
+                    </div>
+                    <div className="relative bg-gray-100 rounded overflow-hidden" style={{ minHeight: '150px' }}>
+                        <img
+                            src={getAssetPreviewUrl(hoverPreviewAsset) || hoverPreviewAsset.s3Url}
+                            alt={hoverPreviewAsset.name}
+                            className="w-full h-auto max-h-[200px] object-contain rounded"
+                            loading="eager"
+                        />
+                    </div>
+                </div>
+            )}
+
             {/* Asset Preview Modal */}
             <AssetPreviewModal
                 isOpen={isPreviewModalOpen}
@@ -1389,6 +1498,7 @@ function MediaContent() {
                 onDownload={handleDownloadAsset}
                 onCopySignedUrl={handleCopySignedUrl}
                 onCopyAssetId={handleCopyAssetId}
+                onDelete={handleDeleteAssetFromPreview}
             />
 
         </DashboardLayout>
