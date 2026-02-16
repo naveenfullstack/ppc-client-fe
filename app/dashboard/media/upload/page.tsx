@@ -37,6 +37,8 @@ function MediaUploadContent() {
     const [reduceFileSize, setReduceFileSize] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [uploadStartTime, setUploadStartTime] = useState<number | null>(null);
+    const [elapsedTime, setElapsedTime] = useState(0);
 
     const handleDragOver = useCallback((e: React.DragEvent) => {
         e.preventDefault();
@@ -96,7 +98,7 @@ function MediaUploadContent() {
         try {
             // Check if file is a convertible image - use image upload with AVIF preview
             const isImage = isConvertibleImage(uploadFile.file);
-            
+
             const uploadOptions = {
                 useClientBucket: true,
                 usePrivateBucket: isPrivate,
@@ -172,6 +174,8 @@ function MediaUploadContent() {
 
     const handleUploadAll = async () => {
         setIsUploading(true);
+        setUploadStartTime(Date.now());
+        setElapsedTime(0);
         const pendingFiles = files.filter(f => f.status === 'pending' || f.status === 'error');
 
         for (const file of pendingFiles) {
@@ -179,6 +183,7 @@ function MediaUploadContent() {
         }
 
         setIsUploading(false);
+        setUploadStartTime(null);
     };
 
     const handleBack = (uploadComplete = false) => {
@@ -196,6 +201,46 @@ function MediaUploadContent() {
         const i = Math.floor(Math.log(bytes) / Math.log(k));
         return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
     };
+
+    const formatElapsedTime = (ms: number) => {
+        const seconds = Math.floor(ms / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        if (minutes > 0) {
+            return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+        }
+        return `0:${remainingSeconds.toString().padStart(2, '0')}`;
+    };
+
+    // Estimate AVIF compression savings (typically 70-90% for images)
+    const estimateAvifSize = (originalSize: number) => {
+        // AVIF typically achieves 70-90% reduction, use conservative 75%
+        return Math.round(originalSize * 0.15);
+    };
+
+    // Calculate total sizes for all pending images
+    const calculateTotalSizes = () => {
+        const pendingImages = files.filter(f =>
+            f.status === 'pending' && isConvertibleImage(f.file)
+        );
+        const pendingOther = files.filter(f =>
+            f.status === 'pending' && !isConvertibleImage(f.file)
+        );
+
+        const totalImageSize = pendingImages.reduce((sum, f) => sum + f.file.size, 0);
+        const totalOtherSize = pendingOther.reduce((sum, f) => sum + f.file.size, 0);
+        const estimatedImageSize = pendingImages.reduce((sum, f) => sum + estimateAvifSize(f.file.size), 0);
+
+        return {
+            totalOriginal: totalImageSize + totalOtherSize,
+            totalAfterReduce: estimatedImageSize + totalOtherSize,
+            savings: totalImageSize - estimatedImageSize,
+            imageCount: pendingImages.length,
+            otherCount: pendingOther.length
+        };
+    };
+
+    const totals = calculateTotalSizes();
 
     const getStatusIcon = (status: UploadFile['status']) => {
         switch (status) {
@@ -230,6 +275,21 @@ function MediaUploadContent() {
     const allCompleted = files.length > 0 && files.every(f => f.status === 'success');
     const hasFiles = files.length > 0;
     const pendingCount = files.filter(f => f.status === 'pending' || f.status === 'error').length;
+    const uploadedCount = files.filter(f => f.status === 'success').length;
+    const totalCount = files.length;
+
+    // Stopwatch timer during upload
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (uploadStartTime) {
+            interval = setInterval(() => {
+                setElapsedTime(Date.now() - uploadStartTime);
+            }, 1000);
+        }
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [uploadStartTime]);
 
     // Auto-navigate when all files are uploaded
     useEffect(() => {
@@ -268,8 +328,8 @@ function MediaUploadContent() {
                         <button
                             onClick={() => setIsPrivate(false)}
                             className={`flex items-start gap-3 p-4 border-2 rounded-lg transition-all ${!isPrivate
-                                    ? 'border-primary bg-blue-50'
-                                    : 'border-gray-200 bg-white hover:border-gray-300'
+                                ? 'border-primary bg-blue-50'
+                                : 'border-gray-200 bg-white hover:border-gray-300'
                                 }`}
                         >
                             <svg className={`w-5 h-5 flex-shrink-0 mt-0.5 ${!isPrivate ? 'text-primary' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -292,8 +352,8 @@ function MediaUploadContent() {
                         <button
                             onClick={() => setIsPrivate(true)}
                             className={`flex items-start gap-3 p-4 border-2 rounded-lg transition-all ${isPrivate
-                                    ? 'border-primary bg-blue-50'
-                                    : 'border-gray-200 bg-white hover:border-gray-300'
+                                ? 'border-primary bg-blue-50'
+                                : 'border-gray-200 bg-white hover:border-gray-300'
                                 }`}
                         >
                             <svg className={`w-5 h-5 flex-shrink-0 mt-0.5 ${isPrivate ? 'text-primary' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -326,11 +386,23 @@ function MediaUploadContent() {
                             className="mt-0.5 w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2"
                         />
                         <div className="flex-1">
-                            <p className="text-sm font-semibold text-gray-900">
-                                Reduce file size (Images only)
-                            </p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <p className="text-sm font-semibold text-gray-900">
+                                    Reduce file size (Images only)
+                                </p>
+                                {!reduceFileSize && totals.imageCount > 0 && totals.savings > 0 && (
+                                    <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">
+                                        💡 Could save ~{formatFileSize(totals.savings)}
+                                    </span>
+                                )}
+                                {reduceFileSize && totals.imageCount > 0 && totals.savings > 0 && (
+                                    <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">
+                                        💾 Saving ~{formatFileSize(totals.savings)}
+                                    </span>
+                                )}
+                            </div>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                Convert images to optimized AVIF format. Reduces file size by up to 90% with minimal quality loss. 
+                                Convert images to optimized AVIF format. Reduces file size by up to 90% with minimal quality loss.
                                 <span className="text-amber-600 font-medium"> Original files will not be kept.</span>
                             </p>
                         </div>
@@ -346,8 +418,8 @@ function MediaUploadContent() {
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
                     className={`border-2 border-dashed rounded-lg p-8 sm:p-12 mb-4 transition-colors ${isDragging
-                            ? 'border-primary bg-blue-50'
-                            : 'border-gray-300 bg-white'
+                        ? 'border-primary bg-blue-50'
+                        : 'border-gray-300 bg-white'
                         }`}
                 >
                     <div className="flex flex-col items-center justify-center text-center">
@@ -383,56 +455,71 @@ function MediaUploadContent() {
                 {/* Upload Queue */}
                 {hasFiles && (
                     <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-                        <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-sm font-semibold text-gray-900">
-                                    Upload Queue
-                                </h2>
-                                <span className="text-xs text-gray-500">
-                                    ({files.length} {files.length === 1 ? 'file' : 'files'})
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                {allCompleted ? (
-                                    <button
-                                        onClick={() => handleBack(true)}
-                                        className="px-3 py-1.5 bg-primary text-white rounded text-xs font-medium hover:opacity-90 transition-opacity"
-                                    >
-                                        Done
-                                    </button>
-                                ) : (
-                                    <>
+                        <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-sm font-semibold text-gray-900">
+                                        Upload Queue
+                                    </h2>
+                                    <span className="text-xs text-gray-500">
+                                        ({files.length} {files.length === 1 ? 'file' : 'files'})
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {allCompleted ? (
                                         <button
-                                            onClick={() => setFiles([])}
-                                            disabled={isUploading}
-                                            className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                            onClick={() => handleBack(true)}
+                                            className="px-3 py-1.5 bg-primary text-white rounded text-xs font-medium hover:opacity-90 transition-opacity"
                                         >
-                                            Clear All
+                                            Done
                                         </button>
-                                        <button
-                                            onClick={handleUploadAll}
-                                            disabled={isUploading || pendingCount === 0}
-                                            className="px-3 py-1.5 bg-primary text-white rounded text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-                                        >
-                                            {isUploading ? (
-                                                <>
-                                                    <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
-                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                    </svg>
-                                                    Uploading...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                                    </svg>
-                                                    Upload All ({pendingCount})
-                                                </>
+                                    ) : (
+                                        <>
+                                            {isUploading && (
+                                                <div className="flex items-center gap-3 mr-2">
+                                                    <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                                                        {uploadedCount}/{totalCount} uploaded
+                                                    </span>
+                                                    <span className="text-xs font-mono text-gray-600 bg-gray-100 px-2 py-1 rounded flex items-center gap-1">
+                                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        {formatElapsedTime(elapsedTime)}
+                                                    </span>
+                                                </div>
                                             )}
-                                        </button>
-                                    </>
-                                )}
+                                            <button
+                                                onClick={() => setFiles([])}
+                                                disabled={isUploading}
+                                                className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                Clear All
+                                            </button>
+                                            <button
+                                                onClick={handleUploadAll}
+                                                disabled={isUploading || pendingCount === 0}
+                                                className="px-3 py-1.5 bg-primary text-white rounded text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                                            >
+                                                {isUploading ? (
+                                                    <>
+                                                        <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                        </svg>
+                                                        Uploading...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                                        </svg>
+                                                        Upload All ({pendingCount})
+                                                    </>
+                                                )}
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
@@ -446,9 +533,9 @@ function MediaUploadContent() {
                                                 <p className="text-sm font-medium text-gray-900 truncate">
                                                     {uploadFile.file.name}
                                                 </p>
-                                                <p className="text-xs text-gray-500">
+                                                <span className="text-xs text-gray-500">
                                                     {formatFileSize(uploadFile.file.size)}
-                                                </p>
+                                                </span>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2">

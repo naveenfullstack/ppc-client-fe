@@ -50,7 +50,7 @@ export async function uploadToS3(
         const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
         const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
         const fileExtension = sanitizedFileName.split('.').pop();
-        
+
         // Organize by workspace: {workspaceId}/{assetId}.{extension}
         const workspaceFolder = options?.workspaceId || 'default-workspace';
         const fileName = `${workspaceFolder}/${assetId}.${fileExtension}`;
@@ -362,8 +362,8 @@ export async function deleteFromS3(
         const bucketName = `${baseBucketName}-${ACTIVE_ENV}-${process.env.NEXT_PUBLIC_AWS_ID}`;
 
         // Use s3Key directly if it contains '/', otherwise construct it
-        const key = s3KeyOrAssetId.includes('/') 
-            ? s3KeyOrAssetId 
+        const key = s3KeyOrAssetId.includes('/')
+            ? s3KeyOrAssetId
             : `${workspaceId}/${s3KeyOrAssetId}.${fileExtension}`;
 
         console.log('Deleting from bucket:', bucketName);
@@ -442,12 +442,14 @@ export function isConvertibleImage(file: File): boolean {
  * @param file - The image file to compress
  * @param maxWidth - Maximum width (default: 1920)
  * @param quality - JPEG quality 0-1 (default: 0.8)
+ * @param targetSizeMB - Target size in MB (optional, will reduce quality until reached)
  * @returns Promise with compressed blob or original file if compression fails
  */
 export async function compressImageClientSide(
     file: File,
     maxWidth: number = 1920,
-    quality: number = 0.8
+    quality: number = 0.8,
+    targetSizeMB?: number
 ): Promise<File> {
     // Skip compression for small files (< 1MB) or non-images
     if (file.size < 1024 * 1024 || !file.type.startsWith('image/')) {
@@ -460,49 +462,86 @@ export async function compressImageClientSide(
         return file;
     }
 
+    const compressWithQuality = (img: HTMLImageElement, q: number, mw: number): Promise<Blob | null> => {
+        return new Promise((resolve) => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Calculate new dimensions
+            let width = img.width;
+            let height = img.height;
+
+            if (width > mw) {
+                height = Math.round((height * mw) / width);
+                width = mw;
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+
+            // Draw image on canvas
+            ctx?.drawImage(img, 0, 0, width, height);
+
+            // Convert to blob
+            canvas.toBlob(
+                (blob) => resolve(blob),
+                'image/jpeg',
+                q
+            );
+        });
+    };
+
     return new Promise((resolve) => {
         const img = new Image();
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
 
-        img.onload = () => {
+        img.onload = async () => {
             try {
-                // Calculate new dimensions
-                let width = img.width;
-                let height = img.height;
+                const targetBytes = targetSizeMB ? targetSizeMB * 1024 * 1024 : undefined;
+                let currentQuality = quality;
+                let currentMaxWidth = maxWidth;
+                let blob: Blob | null = null;
+                let attempts = 0;
+                const maxAttempts = 5;
 
-                if (width > maxWidth) {
-                    height = Math.round((height * maxWidth) / width);
-                    width = maxWidth;
+                // Try compression with decreasing quality until target size is reached
+                while (attempts < maxAttempts) {
+                    blob = await compressWithQuality(img, currentQuality, currentMaxWidth);
+
+                    if (!blob) {
+                        console.warn('[Client Compress] Failed to create blob');
+                        break;
+                    }
+
+                    console.log(`[Client Compress] Attempt ${attempts + 1}: quality=${currentQuality.toFixed(2)}, maxWidth=${currentMaxWidth}, size=${(blob.size / 1024 / 1024).toFixed(2)}MB`);
+
+                    // If we have a target size and haven't reached it, try again
+                    if (targetBytes && blob.size > targetBytes && currentQuality > 0.3) {
+                        currentQuality -= 0.15;
+                        currentMaxWidth = Math.min(currentMaxWidth, 1600 - (attempts * 200)); // Also reduce width
+                        attempts++;
+                    } else {
+                        break;
+                    }
                 }
 
-                canvas.width = width;
-                canvas.height = height;
+                if (blob && blob.size < file.size) {
+                    const compressedFile = new File([blob], file.name, {
+                        type: 'image/jpeg',
+                        lastModified: Date.now(),
+                    });
+                    console.log(`[Client Compress] Final: ${(file.size / 1024 / 1024).toFixed(2)}MB -> ${(blob.size / 1024 / 1024).toFixed(2)}MB (${((1 - blob.size / file.size) * 100).toFixed(0)}% reduction)`);
 
-                // Draw image on canvas
-                ctx?.drawImage(img, 0, 0, width, height);
-
-                // Convert to blob
-                canvas.toBlob(
-                    (blob) => {
-                        if (blob && blob.size < file.size) {
-                            // Only use compressed version if it's smaller
-                            const compressedFile = new File([blob], file.name, {
-                                type: 'image/jpeg',
-                                lastModified: Date.now(),
-                            });
-                            console.log(`[Client Compress] ${(file.size / 1024 / 1024).toFixed(2)}MB -> ${(blob.size / 1024 / 1024).toFixed(2)}MB`);
-                            resolve(compressedFile);
-                        } else {
-                            console.log('[Client Compress] Compressed size larger than original, using original');
-                            resolve(file);
-                        }
-                    },
-                    'image/jpeg',
-                    quality
-                );
+                    // Revoke the object URL to free memory
+                    URL.revokeObjectURL(img.src);
+                    resolve(compressedFile);
+                } else {
+                    console.log('[Client Compress] Compressed size larger than original, using original');
+                    URL.revokeObjectURL(img.src);
+                    resolve(file);
+                }
             } catch (error) {
                 console.warn('[Client Compress] Canvas compression failed:', error);
+                URL.revokeObjectURL(img.src);
                 resolve(file);
             }
         };
@@ -532,15 +571,27 @@ export async function convertImageToAvif(
     try {
         const originalSizeMB = (file.size / 1024 / 1024).toFixed(2);
         console.log(`[AVIF Convert] Starting conversion for ${file.name} (${originalSizeMB}MB)`);
-        
+
         // Step 1: Compress large images on client-side first to avoid CloudFront 413 errors
+        // CloudFront typically has a ~10MB limit, so we target 4MB to be safe
         let fileToUpload = file;
-        if (file.size > 4 * 1024 * 1024) { // If > 4MB, compress first
+        const fileSizeMB = file.size / (1024 * 1024);
+
+        if (fileSizeMB > 4) {
             console.log('[AVIF Convert] Large file detected, compressing on client-side first...');
-            fileToUpload = await compressImageClientSide(file, maxWidth, 0.85);
+
+            // For very large files (>10MB), be more aggressive with compression
+            // Target 3.5MB to ensure we stay well under CloudFront limits
+            const targetSizeMB = fileSizeMB > 10 ? 3.5 : (fileSizeMB > 6 ? 4 : undefined);
+            const compressionQuality = fileSizeMB > 15 ? 0.7 : (fileSizeMB > 10 ? 0.75 : 0.85);
+            const compressionMaxWidth = fileSizeMB > 15 ? 1600 : maxWidth;
+
+            console.log(`[AVIF Convert] Using compression: quality=${compressionQuality}, maxWidth=${compressionMaxWidth}, targetMB=${targetSizeMB || 'none'}`);
+
+            fileToUpload = await compressImageClientSide(file, compressionMaxWidth, compressionQuality, targetSizeMB);
             console.log(`[AVIF Convert] After client compression: ${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB`);
         }
-        
+
         const formData = new FormData();
         formData.append('image', fileToUpload);
 
@@ -557,7 +608,7 @@ export async function convertImageToAvif(
             } catch {
                 errorMessage = response.statusText;
             }
-            
+
             // Log specific error for 413 (Payload Too Large)
             if (errorStatus === 413) {
                 console.warn(`[AVIF Convert] File still too large after compression (${(fileToUpload.size / 1024 / 1024).toFixed(2)}MB). Status: 413 Content Too Large`);
@@ -569,7 +620,7 @@ export async function convertImageToAvif(
 
         const blob = await response.blob();
         const compressedSize = parseInt(response.headers.get('X-Compressed-Size') || '0', 10);
-        
+
         console.log(`[AVIF Convert] Success! Original: ${originalSizeMB}MB, Compressed: ${((compressedSize || blob.size) / 1024 / 1024).toFixed(2)}MB`);
 
         return {
@@ -685,7 +736,7 @@ export async function uploadImageWithPreview(
         const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
         const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
         const fileExtension = sanitizedFileName.split('.').pop();
-        
+
         // Organize by workspace: {workspaceId}/{assetId}.{extension}
         const workspaceFolder = options?.workspaceId || 'default-workspace';
         const originalFileName = `${workspaceFolder}/${assetId}.${fileExtension}`;
@@ -698,9 +749,9 @@ export async function uploadImageWithPreview(
         // Step 1: Try to convert image to AVIF (0-30% progress)
         // If conversion fails (e.g., due to 413 error from CloudFront), continue with original upload
         options?.onProgress?.(5);
-        
+
         let avifResult: { blob: Blob; size: number } | null = null;
-        
+
         console.log('Converting image to AVIF...');
         try {
             avifResult = await convertImageToAvif(
@@ -708,7 +759,7 @@ export async function uploadImageWithPreview(
                 options?.avifQuality || 50,
                 options?.avifMaxWidth || 1920
             );
-            
+
             if (!avifResult) {
                 console.log('[AVIF] Conversion returned null, continuing without preview');
             }
@@ -721,12 +772,12 @@ export async function uploadImageWithPreview(
 
         // Step 2: Upload AVIF preview first (30-50% progress)
         let previewAsset: PreviewAsset | null = null;
-        
+
         if (avifResult) {
             console.log('Uploading AVIF preview...');
-            
+
             const previewS3Url = `https://${bucketName}.s3.${region}.amazonaws.com/${previewFileName}`;
-            
+
             const previewUploadResult = await uploadBufferToS3(
                 avifResult.blob,
                 previewFileName,
@@ -845,7 +896,7 @@ export async function uploadImageWithPreview(
         };
     } catch (error: any) {
         console.error("Error uploading image with preview:", error);
-        
+
         options?.onError?.(error);
 
         return {
@@ -889,7 +940,7 @@ export async function uploadImageAsAvifOnly(
         // Remove spaces and special characters from filename
         const sanitizedFileName = file.name.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9.-]/g, '');
         const assetId = `${Date.now()}-${sanitizedFileName.split('.')[0]}`;
-        
+
         // Use .avif extension for the converted file
         const workspaceFolder = options?.workspaceId || 'default-workspace';
         const fileName = `${workspaceFolder}/${assetId}.avif`;
@@ -900,7 +951,7 @@ export async function uploadImageAsAvifOnly(
 
         // Step 1: Convert image to AVIF (0-50% progress)
         options?.onProgress?.(5);
-        
+
         console.log('Converting image to AVIF...');
         const avifResult = await convertImageToAvif(
             file,
@@ -977,7 +1028,7 @@ export async function uploadImageAsAvifOnly(
         };
     } catch (error: any) {
         console.error("Error uploading image as AVIF:", error);
-        
+
         options?.onError?.(error);
 
         return {
