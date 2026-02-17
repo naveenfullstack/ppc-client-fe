@@ -856,7 +856,7 @@ function MediaContent() {
         if (folder?.sharedUrls && folder.sharedUrls.length > 0) {
             const jwtSecret = process.env.NEXT_PUBLIC_JWT_SECRET || 'default-secret';
             const secretKey = new TextEncoder().encode(jwtSecret);
-            const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+            const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || '';
 
             // Decode each token to get link details
             const decodedLinks = await Promise.all(
@@ -911,7 +911,7 @@ function MediaContent() {
 
         setIsGeneratingShareLink(true);
         try {
-            const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+            const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || '';
 
             // Calculate expiry date if enabled
             let expiryDate: string | null = null;
