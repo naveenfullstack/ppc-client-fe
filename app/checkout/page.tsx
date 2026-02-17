@@ -317,6 +317,27 @@ function CheckoutPageContent() {
                         secondary: !setAsDefault
                     };
                 }
+            } else if (useNewPayment && cardHolderName && cardNumber && expiryDate && cvv) {
+                // Free plan or pay-as-you-go, but user added a new payment method - include it
+                const [expMonth, expYear] = expiryDate.split('/');
+                const cleanCardNumber = cardNumber.replace(/\s/g, '');
+
+                // Detect card type
+                let cardType = 'unknown';
+                if (cleanCardNumber.startsWith('4')) cardType = 'visa';
+                else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
+                else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
+
+                payload.paymentMethod = {
+                    cardHolderName,
+                    cardNumbers: cleanCardNumber,
+                    expireMonth: expMonth,
+                    expireYear: `20${expYear}`,
+                    cvv,
+                    type: cardType,
+                    default: setAsDefault,
+                    secondary: !setAsDefault
+                };
             }
 
             const response = await apiClient.post(API_ENDPOINTS.INSTALL_APP, payload);
@@ -425,6 +446,27 @@ function CheckoutPageContent() {
                         secondary: !setAsDefault
                     };
                 }
+            } else if (useNewPayment && cardHolderName && cardNumber && expiryDate && cvv) {
+                // Free plan or pay-as-you-go, but user added a new payment method - include it
+                const [expMonth, expYear] = expiryDate.split('/');
+                const cleanCardNumber = cardNumber.replace(/\s/g, '');
+
+                // Detect card type
+                let cardType = 'unknown';
+                if (cleanCardNumber.startsWith('4')) cardType = 'visa';
+                else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
+                else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
+
+                payload.paymentMethod = {
+                    cardHolderName,
+                    cardNumbers: cleanCardNumber,
+                    expireMonth: expMonth,
+                    expireYear: `20${expYear}`,
+                    cvv,
+                    type: cardType,
+                    default: setAsDefault,
+                    secondary: !setAsDefault
+                };
             }
 
             const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, payload);
@@ -1122,9 +1164,9 @@ function CheckoutPageContent() {
                                 </div>
                             </div>
 
-                            <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
+                            {/* <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
                                 <div className="flex justify-between">
-                                    <span className="text-white/90">Processing Fee</span>
+                                    <span className="text-white/90">Processing Fee ( 3% )</span>
                                     <span className="font-medium">$0.89</span>
                                 </div>
                                 <div className="flex justify-between">
@@ -1135,7 +1177,7 @@ function CheckoutPageContent() {
                                     <span className="text-white/90">Vat</span>
                                     <span className="font-medium">$16.32</span>
                                 </div>
-                            </div>
+                            </div> */}
 
                             <div className="pt-4 border-t border-white/10">
                                 <div className="flex justify-between items-center mb-1">

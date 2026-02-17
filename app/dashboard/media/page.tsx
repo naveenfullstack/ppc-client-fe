@@ -5,12 +5,14 @@ export const dynamic = 'force-dynamic';
 import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { SignJWT, jwtVerify } from 'jose';
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { uploadToS3, validateFile, deleteFromS3, generateSignedUrl } from "@/shared/utils/s3UploadClient";
-import { getUser } from "@/shared/utils/auth";
+import { getUser, getAuthToken, validateToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { useFolders, useFolderTree, useFolderPath, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
 import { useAssets, useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import AssetPreviewModal from './AssetPreviewModal';
 
 // Helper function to get the best preview URL for an image asset
@@ -54,6 +56,7 @@ function MediaContent() {
     const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'asset', id: string, name: string, s3Key?: string, private?: boolean, hasContents?: boolean, isCurrentFolder?: boolean } | null>(null);
     const [isDeleteAllAssetsModalOpen, setIsDeleteAllAssetsModalOpen] = useState(false);
     const [isDeletingAllAssets, setIsDeletingAllAssets] = useState(false);
+    const [deleteAllProgress, setDeleteAllProgress] = useState({ deleted: 0, total: 0 });
     const [error, setError] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
@@ -64,17 +67,62 @@ function MediaContent() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+    // Share modal states
+    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const [shareFolder, setShareFolder] = useState<{ id: string; name: string } | null>(null);
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage] = useState(50);
+    
+    // Preview modal pagination state - stores all loaded assets across pages
+    const [previewAllAssets, setPreviewAllAssets] = useState<any[]>([]);
+    const [previewLoadedPages, setPreviewLoadedPages] = useState<Set<number>>(new Set());
+    
+    const [sharePassword, setSharePassword] = useState("");
+    const [sharePasswordEnabled, setSharePasswordEnabled] = useState(false);
+    const [shareExpiryEnabled, setShareExpiryEnabled] = useState(false);
+    const [shareExpiryDays, setShareExpiryDays] = useState(7);
+    const [shareAllowDownload, setShareAllowDownload] = useState(true);
+    const [shareIncludeSubfolders, setShareIncludeSubfolders] = useState(false);
+    const [shareLinkCopied, setShareLinkCopied] = useState<string | null>(null);
+    const [isGeneratingShareLink, setIsGeneratingShareLink] = useState(false);
+    const [shareLinks, setShareLinks] = useState<Array<{
+        id: string;
+        url: string;
+        token: string;
+        password: boolean;
+        passwordHash?: string;
+        expiryDate: string | null;
+        allowDownload: boolean;
+        includeSubfolders: boolean;
+        folderId: string;
+        folderName: string;
+        createdAt: Date;
+    }>>([]);
+    const [shareModalTab, setShareModalTab] = useState<'create' | 'manage'>('manage');
+    const [isDeletingShareLink, setIsDeletingShareLink] = useState<string | null>(null);
+
     // Prevent hydration mismatch by ensuring client-side only rendering
     useEffect(() => {
         setMounted(true);
     }, []);
 
-    // Read folder ID from URL on mount
+    // Read folder ID and page from URL on mount
     useEffect(() => {
         if (mounted) {
             const folderIdFromUrl = searchParams.get('folder');
             if (folderIdFromUrl) {
                 setCurrentFolder(folderIdFromUrl);
+            }
+
+            // Read page from URL
+            const pageFromUrl = searchParams.get('page');
+            if (pageFromUrl) {
+                const pageNum = parseInt(pageFromUrl, 10);
+                if (!isNaN(pageNum) && pageNum > 0) {
+                    setCurrentPage(pageNum);
+                }
             }
 
             // Check if we should refresh after upload
@@ -105,7 +153,7 @@ function MediaContent() {
     const createFolderMutation = useCreateFolder(workspaceId);
 
     // Fetch assets from API (uses FOLDER_MEDIA when currentFolder is set)
-    const { data: assetsData, isLoading: assetsLoading, refetch: refetchAssets } = useFolderAssets(workspaceId, currentFolder);
+    const { data: assetsData, isLoading: assetsLoading, refetch: refetchAssets } = useFolderAssets(workspaceId, currentFolder, itemsPerPage, currentPage);
 
     // Fetch all assets for workspace-wide storage stats (uses different query key)
     const { data: allAssetsData, refetch: refetchAllAssets } = useAssets(workspaceId);
@@ -229,18 +277,35 @@ function MediaContent() {
         );
     }
 
+    // Helper function to build URL with current folder and page
+    const buildMediaUrl = (folderId: string | null, page: number) => {
+        const params = new URLSearchParams();
+        if (folderId) {
+            params.set('folder', folderId);
+        }
+        if (page > 1) {
+            params.set('page', page.toString());
+        }
+        const queryString = params.toString();
+        return queryString ? `/dashboard/media?${queryString}` : '/dashboard/media';
+    };
+
+    // Handle page change with URL update
+    const handlePageChange = (newPage: number) => {
+        setCurrentPage(newPage);
+        router.push(buildMediaUrl(currentFolder, newPage));
+    };
+
     const handleFolderClick = (folderId: string) => {
         setCurrentFolder(folderId);
-        router.push(`/dashboard/media?folder=${folderId}`);
+        setCurrentPage(1); // Reset to first page when navigating
+        router.push(buildMediaUrl(folderId, 1));
     };
 
     const handleBreadcrumbClick = (folderId: string | null) => {
         setCurrentFolder(folderId);
-        if (folderId === null) {
-            router.push('/dashboard/media');
-        } else {
-            router.push(`/dashboard/media?folder=${folderId}`);
-        }
+        setCurrentPage(1); // Reset to first page when navigating
+        router.push(buildMediaUrl(folderId, 1));
     };
 
     const handleUploadClick = () => {
@@ -338,39 +403,75 @@ function MediaContent() {
     };
 
     const handleDeleteAllAssets = () => {
-        if (!currentFolder || filteredApiAssets.length === 0) return;
+        if (!currentFolder) return;
+        // Use totalItems from API for accurate count (not just current page)
+        const totalAssets = assetsData?.totalItems || filteredApiAssets.length;
+        if (totalAssets === 0) return;
+        setDeleteAllProgress({ deleted: 0, total: totalAssets });
         setIsDeleteAllAssetsModalOpen(true);
     };
 
     const confirmDeleteAllAssets = async () => {
-        if (!currentFolder || filteredApiAssets.length === 0) return;
+        if (!currentFolder) return;
 
         setIsDeletingAllAssets(true);
         let successCount = 0;
         let errorCount = 0;
+        let currentDeletePage = 1;
+        const deletePageSize = 50;
+        let hasMoreToDelete = true;
 
         try {
-            // Delete all assets in the current folder (not subfolders)
-            for (const asset of filteredApiAssets) {
-                try {
-                    const fileExtension = asset.name.split('.').pop() || '';
-                    const keyToDelete = asset.s3Key || `${workspaceId}/${asset.id}.${fileExtension}`;
-                    const isPrivateAsset = asset.private || false;
+            // Paginate through all pages and delete all assets
+            while (hasMoreToDelete) {
+                // Fetch assets for current page (always page 1 since we're deleting)
+                const response = await apiClient.get(
+                    API_ENDPOINTS.FOLDER_MEDIA(workspaceId, currentFolder, deletePageSize, 1)
+                );
+                const pageAssets = response.data.items || [];
 
-                    const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
+                if (pageAssets.length === 0) {
+                    hasMoreToDelete = false;
+                    break;
+                }
 
-                    if (result.success) {
-                        successCount++;
-                    } else {
+                // Delete all assets on this page
+                for (const asset of pageAssets) {
+                    try {
+                        const fileName = asset.filename || asset.fileName || '';
+                        const fileExtension = fileName.split('.').pop() || '';
+                        const keyToDelete = asset.s3Key || `${workspaceId}/${asset.fileId || asset.assetId}.${fileExtension}`;
+                        const isPrivateAsset = asset.private || false;
+
+                        const result = await deleteFromS3(keyToDelete, workspaceId, fileExtension, true, isPrivateAsset);
+
+                        if (result.success) {
+                            successCount++;
+                        } else {
+                            errorCount++;
+                        }
+
+                        // Update progress
+                        setDeleteAllProgress(prev => ({ ...prev, deleted: successCount + errorCount }));
+                    } catch (err) {
                         errorCount++;
+                        setDeleteAllProgress(prev => ({ ...prev, deleted: successCount + errorCount }));
                     }
-                } catch (err) {
-                    errorCount++;
+                }
+
+                // Check if there are more pages
+                hasMoreToDelete = response.data.hasMore || false;
+                currentDeletePage++;
+
+                // Safety limit to prevent infinite loops (max 100 iterations = 5000 files)
+                if (currentDeletePage > 100) {
+                    hasMoreToDelete = false;
                 }
             }
 
             setIsDeleteAllAssetsModalOpen(false);
             setIsDeletingAllAssets(false);
+            setDeleteAllProgress({ deleted: 0, total: 0 });
 
             if (errorCount > 0) {
                 setError(`Deleted ${successCount} files. Failed to delete ${errorCount} files.`);
@@ -386,6 +487,7 @@ function MediaContent() {
             console.error('Failed to delete all assets:', error);
             setIsDeleteAllAssetsModalOpen(false);
             setIsDeletingAllAssets(false);
+            setDeleteAllProgress({ deleted: 0, total: 0 });
             setError(error.message || 'Failed to delete all assets');
         }
     };
@@ -543,6 +645,19 @@ function MediaContent() {
     };
 
     const handleAssetClick = async (file: any) => {
+        // Initialize preview with current page assets at the correct position
+        // If on page 2, assets should be at indices 50-99, not 0-49
+        const startIndex = (currentPage - 1) * itemsPerPage;
+        const totalItems = assetsData?.totalItems || filteredApiAssets.length;
+        
+        // Create array with correct size, filled with nulls, then place assets at correct position
+        const initialAssets: any[] = new Array(totalItems).fill(null);
+        filteredApiAssets.forEach((asset, i) => {
+            initialAssets[startIndex + i] = asset;
+        });
+        
+        setPreviewAllAssets(initialAssets);
+        setPreviewLoadedPages(new Set([currentPage]));
         setPreviewAsset(file);
         setIsPreviewModalOpen(true);
     };
@@ -550,6 +665,78 @@ function MediaContent() {
     const handleClosePreview = () => {
         setIsPreviewModalOpen(false);
         setPreviewAsset(null);
+        // Clear loaded assets to free memory
+        setPreviewAllAssets([]);
+        setPreviewLoadedPages(new Set());
+    };
+
+    // Load a specific page for the preview modal
+    const handleLoadPreviewPage = async (page: number): Promise<any[]> => {
+        if (previewLoadedPages.has(page)) {
+            return [];
+        }
+        
+        try {
+            const response = await apiClient.get(
+                currentFolder 
+                    ? API_ENDPOINTS.FOLDER_MEDIA(workspaceId, currentFolder, itemsPerPage, page)
+                    : API_ENDPOINTS.GET_MEDIA(workspaceId, itemsPerPage, page)
+            );
+            
+            const newAssets = response.data.items.map((asset: any) => {
+                let parentFolderId = null;
+                const folderIdValue = asset.folderId || asset.folderid;
+                if (folderIdValue && typeof folderIdValue === 'string' && folderIdValue.trim() !== '') {
+                    parentFolderId = folderIdValue;
+                }
+                
+                return {
+                    id: asset.fileId || asset.assetId,
+                    type: getFileTypeCategory(asset.filetype || asset.type || ''),
+                    name: asset.filename || asset.fileName || 'Unnamed File',
+                    created: new Date(asset.createdAt || asset.uploadedat || '').toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                    }),
+                    size: formatFileSize(asset.size || parseInt(asset.filesize || '0')),
+                    parentId: parentFolderId,
+                    s3Url: asset.s3Url,
+                    s3Key: asset.s3Key,
+                    private: asset.private || false,
+                    preview: asset.preview || undefined,
+                };
+            }).filter((asset: any) => {
+                const assetParentId = asset.parentId || null;
+                const currentFolderId = currentFolder || null;
+                return assetParentId === currentFolderId;
+            });
+            
+            // Merge new assets into the correct position
+            setPreviewAllAssets(prev => {
+                const newAll = [...prev];
+                const startIndex = (page - 1) * itemsPerPage;
+                
+                // Ensure array is large enough
+                while (newAll.length < startIndex + newAssets.length) {
+                    newAll.push(null);
+                }
+                
+                // Insert new assets at the correct position
+                newAssets.forEach((asset: any, i: number) => {
+                    newAll[startIndex + i] = asset;
+                });
+                
+                return newAll;
+            });
+            
+            setPreviewLoadedPages(prev => new Set([...prev, page]));
+            
+            return newAssets;
+        } catch (error) {
+            console.error('Failed to load page for preview:', error);
+            return [];
+        }
     };
 
     const handleNavigateAsset = (asset: any) => {
@@ -649,6 +836,232 @@ function MediaContent() {
             setError('Failed to delete file');
             throw error;
         }
+    };
+
+    // Share folder handlers
+    const handleOpenShareModal = async (folderId: string, folderName: string) => {
+        setShareFolder({ id: folderId, name: folderName });
+        setSharePassword("");
+        setSharePasswordEnabled(false);
+        setShareExpiryEnabled(false);
+        setShareExpiryDays(7);
+        setShareAllowDownload(true);
+        setShareIncludeSubfolders(false);
+        setShareLinkCopied(null);
+        setShareModalTab('manage');
+        setIsShareModalOpen(true);
+
+        // Load existing share links from folder data
+        const folder = foldersData?.folders.find(f => f.folderId === folderId);
+        if (folder?.sharedUrls && folder.sharedUrls.length > 0) {
+            const jwtSecret = process.env.NEXT_PUBLIC_JWT_SECRET || 'default-secret';
+            const secretKey = new TextEncoder().encode(jwtSecret);
+            const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+            // Decode each token to get link details
+            const decodedLinks = await Promise.all(
+                folder.sharedUrls.map(async (token, index) => {
+                    try {
+                        const { payload } = await jwtVerify(token, secretKey);
+                        return {
+                            id: `link-${index}-${Date.now()}`,
+                            url: `${baseUrl}/media/shared?token=${token}`,
+                            token: token,
+                            password: payload.passwordProtection as boolean || false,
+                            passwordHash: payload.password as string || undefined,
+                            expiryDate: payload.linkExpireDate as string || null,
+                            allowDownload: payload.allowDownload as boolean ?? true,
+                            includeSubfolders: payload.includeSubfolders as boolean ?? false,
+                            folderId: payload.folderId as string || folderId,
+                            folderName: payload.folderName as string || folderName,
+                            createdAt: new Date(payload.createdAt as string || Date.now())
+                        };
+                    } catch (e) {
+                        // Token might be expired or invalid, still show it
+                        return {
+                            id: `link-${index}-${Date.now()}`,
+                            url: `${baseUrl}/media/shared?token=${token}`,
+                            token: token,
+                            password: false,
+                            expiryDate: null,
+                            allowDownload: true,
+                            includeSubfolders: false,
+                            folderId: folderId,
+                            folderName: folderName,
+                            createdAt: new Date()
+                        };
+                    }
+                })
+            );
+            setShareLinks(decodedLinks);
+        } else {
+            setShareLinks([]);
+        }
+    };
+
+    const handleCloseShareModal = () => {
+        setIsShareModalOpen(false);
+        setShareFolder(null);
+        setSharePassword("");
+        setShareLinks([]);
+    };
+
+    const handleGenerateShareLink = async () => {
+        if (!shareFolder) return;
+
+        setIsGeneratingShareLink(true);
+        try {
+            const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+            // Calculate expiry date if enabled
+            let expiryDate: string | null = null;
+            if (shareExpiryEnabled) {
+                const expiry = new Date();
+                expiry.setDate(expiry.getDate() + shareExpiryDays);
+                expiryDate = expiry.toISOString();
+            }
+
+            // Hash password using SHA-256 (bcrypt-like for client-side)
+            let passwordHash: string | undefined;
+            if (sharePasswordEnabled && sharePassword) {
+                const encoder = new TextEncoder();
+                const data = encoder.encode(sharePassword);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                passwordHash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            // Get JWT secret from environment
+            const jwtSecret = process.env.NEXT_PUBLIC_JWT_SECRET || 'default-secret';
+            const secretKey = new TextEncoder().encode(jwtSecret);
+
+            // Get current user ID from auth token and email from user cookie
+            const authToken = getAuthToken();
+            const decodedToken = authToken ? validateToken(authToken) : null;
+            const userId = decodedToken?.userId || null;
+            const user = getUser();
+            const userEmail = user?.email || null;
+
+            // Create JWT payload
+            const payload = {
+                folder: true,
+                folderId: shareFolder.id,
+                folderName: shareFolder.name,
+                workspaceId: workspaceId,
+                passwordProtection: sharePasswordEnabled,
+                password: passwordHash || null,
+                linkExpireDate: expiryDate,
+                allowDownload: shareAllowDownload,
+                includeSubfolders: shareIncludeSubfolders,
+                createdAt: new Date().toISOString(),
+                createdBy: userId,
+                createdByEmail: userEmail,
+            };
+
+            // Generate JWT token
+            const token = await new SignJWT(payload)
+                .setProtectedHeader({ alg: 'HS256' })
+                .setIssuedAt()
+                .setExpirationTime(expiryDate ? new Date(expiryDate).getTime() / 1000 : '365d')
+                .sign(secretKey);
+
+            // Get existing tokens from current links
+            const existingTokens = shareLinks.map(link => link.token);
+            const updatedTokens = [...existingTokens, token];
+
+            // Save tokens to folder via API
+            await apiClient.put(API_ENDPOINTS.UPDATE_FOLDER(shareFolder.id), {
+                sharedUrls: updatedTokens
+            });
+
+            // Refresh folders data
+            await refetchFolders();
+
+            // Generate share URL with token
+            const generatedLink = `${baseUrl}/media/shared?token=${token}`;
+
+            // Add new link to the list
+            const newLink = {
+                id: `link-${Date.now()}`,
+                url: generatedLink,
+                token: token,
+                password: sharePasswordEnabled,
+                passwordHash: passwordHash,
+                expiryDate: expiryDate,
+                allowDownload: shareAllowDownload,
+                includeSubfolders: shareIncludeSubfolders,
+                folderId: shareFolder.id,
+                folderName: shareFolder.name,
+                createdAt: new Date()
+            };
+            setShareLinks(prev => [newLink, ...prev]);
+
+            // Reset form for next link
+            setSharePassword("");
+            setSharePasswordEnabled(false);
+            setShareExpiryEnabled(false);
+            setShareExpiryDays(7);
+            setShareAllowDownload(true);
+            setShareIncludeSubfolders(false);
+            setShareModalTab('manage');
+        } catch (error) {
+            console.error('Failed to generate share link:', error);
+            setError('Failed to generate share link');
+        } finally {
+            setIsGeneratingShareLink(false);
+        }
+    };
+
+    const handleCopyShareLink = async (linkUrl: string, linkId: string) => {
+        try {
+            await navigator.clipboard.writeText(linkUrl);
+            setShareLinkCopied(linkId);
+            setTimeout(() => setShareLinkCopied(null), 2000);
+        } catch (error) {
+            console.error('Failed to copy link:', error);
+        }
+    };
+
+    const handleDeleteShareLink = async (linkId: string) => {
+        if (!shareFolder) return;
+
+        setIsDeletingShareLink(linkId);
+        try {
+            // Find the link to delete and get its token
+            const linkToDelete = shareLinks.find(link => link.id === linkId);
+            if (!linkToDelete) return;
+
+            // Get remaining tokens (exclude the one being deleted)
+            const remainingTokens = shareLinks
+                .filter(link => link.id !== linkId)
+                .map(link => link.token);
+
+            // Update folder via API with remaining tokens
+            await apiClient.put(API_ENDPOINTS.UPDATE_FOLDER(shareFolder.id), {
+                sharedUrls: remainingTokens
+            });
+
+            // Refresh folders data
+            await refetchFolders();
+
+            // Update local state
+            setShareLinks(prev => prev.filter(link => link.id !== linkId));
+        } catch (error) {
+            console.error('Failed to delete share link:', error);
+            setError('Failed to delete share link');
+        } finally {
+            setIsDeletingShareLink(null);
+        }
+    };
+
+    const formatShareLinkExpiry = (expiryDate: string | null) => {
+        if (!expiryDate) return 'Never expires';
+        const expiry = new Date(expiryDate);
+        const now = new Date();
+        const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysLeft <= 0) return 'Expired';
+        if (daysLeft === 1) return '1 day left';
+        return `${daysLeft} days left`;
     };
 
     return (
@@ -1014,6 +1427,19 @@ function MediaContent() {
                                                         >
                                                             Edit
                                                         </button>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleOpenShareModal(file.id ?? '', file.name || 'Unnamed Folder');
+                                                            }}
+                                                            className="px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 rounded transition-colors flex items-center gap-1"
+                                                            title="Share folder"
+                                                        >
+                                                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                                            </svg>
+                                                            Share
+                                                        </button>
                                                         {currentFolder !== null && (
                                                             <button
                                                                 onClick={(e) => {
@@ -1198,6 +1624,18 @@ function MediaContent() {
                                                                 >
                                                                     Edit
                                                                 </button>
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleOpenShareModal(file.id ?? '', file.name || 'Unnamed Folder');
+                                                                    }}
+                                                                    className="p-1.5 text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                                                                    title="Share folder"
+                                                                >
+                                                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                                                    </svg>
+                                                                </button>
                                                                 {currentFolder !== null && (
                                                                     <button
                                                                         onClick={(e) => {
@@ -1270,6 +1708,93 @@ function MediaContent() {
                                     )}
                                 </>
                             )}
+                        </div>
+                    )}
+
+                    {/* Pagination */}
+                    {assetsData && assetsData.totalPages > 1 && (
+                        <div className="my-4 flex items-center justify-center gap-2">
+                            <button
+                                onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+                                disabled={currentPage === 1}
+                                className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                                </svg>
+                                Previous
+                            </button>
+
+                            <div className="flex items-center gap-1">
+                                {/* First page */}
+                                {currentPage > 2 && (
+                                    <>
+                                        <button
+                                            onClick={() => handlePageChange(1)}
+                                            className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            1
+                                        </button>
+                                        {currentPage > 3 && <span className="px-2 text-gray-500">...</span>}
+                                    </>
+                                )}
+
+                                {/* Previous page */}
+                                {currentPage > 1 && (
+                                    <button
+                                        onClick={() => handlePageChange(currentPage - 1)}
+                                        className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                    >
+                                        {currentPage - 1}
+                                    </button>
+                                )}
+
+                                {/* Current page */}
+                                <button
+                                    disabled
+                                    className="px-3 py-1.5 text-sm font-medium text-white bg-primary border border-primary rounded-lg cursor-default"
+                                >
+                                    {currentPage}
+                                </button>
+
+                                {/* Next page */}
+                                {currentPage < assetsData.totalPages && (
+                                    <button
+                                        onClick={() => handlePageChange(currentPage + 1)}
+                                        className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                    >
+                                        {currentPage + 1}
+                                    </button>
+                                )}
+
+                                {/* Last page */}
+                                {currentPage < assetsData.totalPages - 1 && (
+                                    <>
+                                        {currentPage < assetsData.totalPages - 2 && <span className="px-2 text-gray-500">...</span>}
+                                        <button
+                                            onClick={() => handlePageChange(assetsData.totalPages)}
+                                            className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                                        >
+                                            {assetsData.totalPages}
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+
+                            <button
+                                onClick={() => handlePageChange(Math.min(assetsData.totalPages, currentPage + 1))}
+                                disabled={currentPage === assetsData.totalPages}
+                                className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
+                            >
+                                Next
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+
+                            <span className="ml-4 text-sm text-gray-600">
+                                Page {currentPage} of {assetsData.totalPages} ({assetsData.totalItems} items)
+                            </span>
                         </div>
                     )}
                 </div>
@@ -1363,16 +1888,40 @@ function MediaContent() {
                                     </svg>
                                 </div>
                                 <div>
-                                    <p className="text-sm font-medium text-gray-900">{filteredApiAssets.length} file{filteredApiAssets.length !== 1 ? 's' : ''} will be deleted</p>
+                                    {isDeletingAllAssets ? (
+                                        <p className="text-sm font-medium text-gray-900">
+                                            Deleting {deleteAllProgress.deleted} of {deleteAllProgress.total} files...
+                                        </p>
+                                    ) : (
+                                        <p className="text-sm font-medium text-gray-900">
+                                            {deleteAllProgress.total} file{deleteAllProgress.total !== 1 ? 's' : ''} will be deleted
+                                        </p>
+                                    )}
                                 </div>
                             </div>
+                            {isDeletingAllAssets && deleteAllProgress.total > 0 && (
+                                <div className="mb-3">
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
+                                        <div
+                                            className="bg-orange-500 h-2 rounded-full transition-all duration-300"
+                                            style={{ width: `${(deleteAllProgress.deleted / deleteAllProgress.total) * 100}%` }}
+                                        ></div>
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-1 text-center">
+                                        {Math.round((deleteAllProgress.deleted / deleteAllProgress.total) * 100)}% complete
+                                    </p>
+                                </div>
+                            )}
                             <p className="text-xs text-gray-500">
                                 This will permanently delete all files in this folder. Subfolders will not be affected. This action cannot be undone.
                             </p>
                         </div>
                         <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end gap-2">
                             <button
-                                onClick={() => setIsDeleteAllAssetsModalOpen(false)}
+                                onClick={() => {
+                                    setIsDeleteAllAssetsModalOpen(false);
+                                    setDeleteAllProgress({ deleted: 0, total: 0 });
+                                }}
                                 disabled={isDeletingAllAssets}
                                 className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50"
                             >
@@ -1459,6 +2008,315 @@ function MediaContent() {
                 </div>
             )}
 
+            {/* Share Folder Modal */}
+            {isShareModalOpen && shareFolder && (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
+                        {/* Header */}
+                        <div className="px-5 py-4 border-b border-gray-200">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-gray-900">Share Folder</h3>
+                                        <p className="text-xs text-gray-500 truncate max-w-[200px]">{shareFolder.name}</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={handleCloseShareModal}
+                                    className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Tabs */}
+                        <div className="px-5 pt-3 border-b border-gray-200">
+                            <div className="flex gap-4">
+                                <button
+                                    onClick={() => setShareModalTab('manage')}
+                                    className={`pb-2.5 text-xs font-medium border-b-2 transition-colors ${shareModalTab === 'manage'
+                                        ? 'border-primary text-primary'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                        }`}
+                                >
+                                    Manage Links ({shareLinks.length})
+                                </button>
+                                <button
+                                    onClick={() => setShareModalTab('create')}
+                                    className={`pb-2.5 text-xs font-medium border-b-2 transition-colors ${shareModalTab === 'create'
+                                        ? 'border-primary text-primary'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                                        }`}
+                                >
+                                    + Create New Link
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="px-5 py-4">
+                            {shareModalTab === 'manage' ? (
+                                /* Manage Links Tab */
+                                <div className="space-y-3" style={{ maxHeight: '280px', overflowY: 'auto' }}>
+                                    {shareLinks.length === 0 ? (
+                                        <div className="text-center py-8">
+                                            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                                                <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                </svg>
+                                            </div>
+                                            <p className="text-sm text-gray-600 mb-1">No share links yet</p>
+                                            <p className="text-xs text-gray-400 mb-4">Create a link to share this folder</p>
+                                            <button
+                                                onClick={() => setShareModalTab('create')}
+                                                className="px-3 py-1.5 text-xs font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity"
+                                            >
+                                                Create First Link
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        shareLinks.map((link) => (
+                                            <div key={link.id} className="bg-gray-50 rounded-lg p-3 border border-gray-100">
+                                                {/* Link URL Row */}
+                                                <div className="flex items-center gap-2 mb-2">
+                                                    <input
+                                                        type="text"
+                                                        value={link.url}
+                                                        readOnly
+                                                        className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-gray-200 rounded text-gray-600 truncate focus:outline-none"
+                                                    />
+                                                    <button
+                                                        onClick={() => handleCopyShareLink(link.url, link.id)}
+                                                        className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors flex items-center gap-1 ${shareLinkCopied === link.id
+                                                            ? 'bg-green-50 text-green-600 border border-green-200'
+                                                            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                            }`}
+                                                    >
+                                                        {shareLinkCopied === link.id ? (
+                                                            <>
+                                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                </svg>
+                                                                Copied
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                                </svg>
+                                                                Copy
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteShareLink(link.id)}
+                                                        disabled={isDeletingShareLink === link.id}
+                                                        className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors disabled:opacity-50"
+                                                        title="Delete link"
+                                                    >
+                                                        {isDeletingShareLink === link.id ? (
+                                                            <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                            </svg>
+                                                        ) : (
+                                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                            </svg>
+                                                        )}
+                                                    </button>
+                                                </div>
+                                                {/* Link Info Row */}
+                                                <div className="flex items-center gap-3 text-xs text-gray-500">
+                                                    {link.password && (
+                                                        <span className="flex items-center gap-1">
+                                                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                            </svg>
+                                                            Password
+                                                        </span>
+                                                    )}
+                                                    <span className="flex items-center gap-1">
+                                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                        </svg>
+                                                        {formatShareLinkExpiry(link.expiryDate)}
+                                                    </span>
+                                                    {link.allowDownload && (
+                                                        <span className="flex items-center gap-1">
+                                                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                                            </svg>
+                                                            Downloads
+                                                        </span>
+                                                    )}
+                                                    <span className="flex items-center gap-1">
+                                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                                        </svg>
+                                                        {link.includeSubfolders ? 'All folders' : 'Root only'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            ) : (
+                                /* Create New Link Tab */
+                                <div className="space-y-4">
+                                    {/* Password Protection */}
+                                    <div className="space-y-2">
+                                        <label className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                </svg>
+                                                <span className="text-xs font-medium text-gray-700">Password protection</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setSharePasswordEnabled(!sharePasswordEnabled)}
+                                                className={`relative w-9 h-5 rounded-full transition-colors ${sharePasswordEnabled ? 'bg-primary' : 'bg-gray-200'}`}
+                                            >
+                                                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${sharePasswordEnabled ? 'translate-x-4' : ''}`} />
+                                            </button>
+                                        </label>
+                                        {sharePasswordEnabled && (
+                                            <input
+                                                type="password"
+                                                placeholder="Enter password"
+                                                value={sharePassword}
+                                                onChange={(e) => setSharePassword(e.target.value)}
+                                                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                        )}
+                                    </div>
+
+                                    {/* Expiry Time */}
+                                    <div className="space-y-2">
+                                        <label className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span className="text-xs font-medium text-gray-700">Link expiration</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setShareExpiryEnabled(!shareExpiryEnabled)}
+                                                className={`relative w-9 h-5 rounded-full transition-colors ${shareExpiryEnabled ? 'bg-primary' : 'bg-gray-200'}`}
+                                            >
+                                                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${shareExpiryEnabled ? 'translate-x-4' : ''}`} />
+                                            </button>
+                                        </label>
+                                        {shareExpiryEnabled && (
+                                            <select
+                                                value={shareExpiryDays}
+                                                onChange={(e) => setShareExpiryDays(Number(e.target.value))}
+                                                className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                                            >
+                                                <option value={1}>1 day</option>
+                                                <option value={3}>3 days</option>
+                                                <option value={7}>7 days</option>
+                                                <option value={14}>14 days</option>
+                                                <option value={30}>30 days</option>
+                                                <option value={90}>90 days</option>
+                                            </select>
+                                        )}
+                                    </div>
+
+                                    {/* Allow Downloads */}
+                                    <div className="space-y-2">
+                                        <label className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                                </svg>
+                                                <span className="text-xs font-medium text-gray-700">Allow downloads</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setShareAllowDownload(!shareAllowDownload)}
+                                                className={`relative w-9 h-5 rounded-full transition-colors ${shareAllowDownload ? 'bg-primary' : 'bg-gray-200'}`}
+                                            >
+                                                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${shareAllowDownload ? 'translate-x-4' : ''}`} />
+                                            </button>
+                                        </label>
+                                    </div>
+
+                                    {/* Include Subfolders */}
+                                    <div className="space-y-2">
+                                        <label className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                                </svg>
+                                                <div>
+                                                    <span className="text-xs font-medium text-gray-700">Access to folders inside</span>
+                                                    <p className="text-[10px] text-gray-400 leading-tight">
+                                                        {shareIncludeSubfolders
+                                                            ? 'Full access to all nested folders'
+                                                            : 'Only root assets in this folder'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                onClick={() => setShareIncludeSubfolders(!shareIncludeSubfolders)}
+                                                className={`relative w-9 h-5 rounded-full transition-colors ${shareIncludeSubfolders ? 'bg-primary' : 'bg-gray-200'}`}
+                                            >
+                                                <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${shareIncludeSubfolders ? 'translate-x-4' : ''}`} />
+                                            </button>
+                                        </label>
+                                    </div>
+
+                                    {/* Create Button */}
+                                    <button
+                                        onClick={handleGenerateShareLink}
+                                        disabled={isGeneratingShareLink || (sharePasswordEnabled && !sharePassword)}
+                                        className="w-full px-4 py-2.5 text-xs font-medium text-white bg-primary rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                    >
+                                        {isGeneratingShareLink ? (
+                                            <>
+                                                <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                </svg>
+                                                Creating...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                </svg>
+                                                Create Share Link
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-5 py-3 bg-gray-50 flex items-center justify-between">
+                            <p className="text-xs text-gray-500">
+                                {shareLinks.length} active {shareLinks.length === 1 ? 'link' : 'links'}
+                            </p>
+                            <button
+                                onClick={handleCloseShareModal}
+                                className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Hover Preview Popup for Images */}
             {hoverPreviewAsset && hoverPreviewAsset.type === 'Image' && (
                 <div
@@ -1493,12 +2351,21 @@ function MediaContent() {
                 isOpen={isPreviewModalOpen}
                 onClose={handleClosePreview}
                 asset={previewAsset}
-                allAssets={filteredApiAssets.filter(asset => asset.id !== undefined) as any[]}
+                allAssets={previewAllAssets.length > 0 ? previewAllAssets : filteredApiAssets.filter(asset => asset.id !== undefined) as any[]}
                 onNavigate={handleNavigateAsset}
                 onDownload={handleDownloadAsset}
                 onCopySignedUrl={handleCopySignedUrl}
                 onCopyAssetId={handleCopyAssetId}
                 onDelete={handleDeleteAssetFromPreview}
+                pagination={assetsData ? {
+                    currentPage: currentPage,
+                    totalPages: assetsData.totalPages,
+                    totalItems: assetsData.totalItems,
+                    itemsPerPage: itemsPerPage,
+                    hasMore: assetsData.hasMore
+                } : undefined}
+                onLoadPage={handleLoadPreviewPage}
+                loadedPages={previewLoadedPages}
             />
 
         </DashboardLayout>

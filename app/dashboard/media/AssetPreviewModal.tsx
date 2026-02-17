@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 
 interface PreviewVariant {
     s3Url: string;
@@ -22,6 +22,14 @@ interface Asset {
     preview?: PreviewVariant[];
 }
 
+interface PaginationInfo {
+    currentPage: number;
+    totalPages: number;
+    totalItems: number;
+    itemsPerPage: number;
+    hasMore: boolean;
+}
+
 interface AssetPreviewModalProps {
     isOpen: boolean;
     onClose: () => void;
@@ -32,6 +40,10 @@ interface AssetPreviewModalProps {
     onCopySignedUrl: (asset: Asset) => Promise<void>;
     onCopyAssetId: (asset: Asset) => void;
     onDelete?: (asset: Asset) => Promise<void>;
+    // Pagination support
+    pagination?: PaginationInfo;
+    onLoadPage?: (page: number) => Promise<Asset[]>;
+    loadedPages?: Set<number>;
 }
 
 // Image cache to store loaded images
@@ -87,7 +99,13 @@ const getOriginalUrl = (asset: Asset): string | null => {
     return asset.s3Url || null;
 };
 
-export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, onNavigate, onDownload, onCopySignedUrl, onCopyAssetId, onDelete }: AssetPreviewModalProps) {
+// Thumbnail dimensions for virtual scrolling
+const THUMBNAIL_WIDTH = 64; // w-16 = 64px
+const THUMBNAIL_GAP = 8; // gap-2 = 8px
+const THUMBNAIL_TOTAL_WIDTH = THUMBNAIL_WIDTH + THUMBNAIL_GAP;
+const VISIBLE_BUFFER = 10; // Extra thumbnails to render on each side
+
+export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, onNavigate, onDownload, onCopySignedUrl, onCopyAssetId, onDelete, pagination, onLoadPage, loadedPages }: AssetPreviewModalProps) {
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [imageLoaded, setImageLoaded] = useState(false);
@@ -101,6 +119,18 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
+    // Virtual scrolling state
+    const [scrollLeft, setScrollLeft] = useState(0);
+    const [containerWidth, setContainerWidth] = useState(0);
+
+    // Track loading pages with ref to avoid re-render cycles
+    const loadingPagesRef = useRef<Set<number>>(new Set());
+    const [, forceUpdate] = useState(0);
+
+    // Ref to track latest allAssets for use in callbacks (avoids stale closures)
+    const allAssetsRef = useRef<Asset[]>(allAssets);
+    allAssetsRef.current = allAssets;
+
     // Track preloaded range
     const preloadedRef = useRef<Set<string>>(new Set());
     const preloadRangeRef = useRef<{ minIndex: number; maxIndex: number }>({ minIndex: -1, maxIndex: -1 });
@@ -113,9 +143,62 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     const touchEndRef = useRef<{ x: number; y: number } | null>(null);
     const minSwipeDistance = 50; // Minimum swipe distance in pixels
 
+    // Total items count (from pagination or allAssets length)
+    const totalItems = pagination?.totalItems || allAssets.length;
+    const itemsPerPage = pagination?.itemsPerPage || 50;
+
     const currentIndex = allAssets.findIndex(a => a?.id === asset?.id);
-    const hasPrevious = currentIndex > 0;
-    const hasNext = currentIndex < allAssets.length - 1;
+    const hasPrevious = pagination ? currentIndex > 0 || pagination.currentPage > 1 : currentIndex > 0;
+    const hasNext = pagination ? currentIndex < allAssets.length - 1 || pagination.hasMore : currentIndex < allAssets.length - 1;
+
+    // Calculate visible range for virtual scrolling
+    const visibleRange = useMemo(() => {
+        const startIndex = Math.max(0, Math.floor(scrollLeft / THUMBNAIL_TOTAL_WIDTH) - VISIBLE_BUFFER);
+        const visibleCount = Math.ceil(containerWidth / THUMBNAIL_TOTAL_WIDTH) + (VISIBLE_BUFFER * 2);
+        const endIndex = Math.min(totalItems - 1, startIndex + visibleCount);
+        return { startIndex, endIndex };
+    }, [scrollLeft, containerWidth, totalItems]);
+
+    // Load pages as needed when scrolling through thumbnails
+    const loadPageForIndex = useCallback(async (index: number) => {
+        if (!pagination || !onLoadPage) return;
+
+        const pageForIndex = Math.floor(index / itemsPerPage) + 1;
+
+        // Check if currently loading - but don't skip if loadedPages says it's loaded
+        // because the asset might not be in the array yet
+        if (loadingPagesRef.current.has(pageForIndex)) return;
+
+        // Check if asset is actually available at this index
+        const assetAtIndex = allAssetsRef.current[index];
+        if (assetAtIndex) return; // Asset already loaded, no need to fetch
+
+        // Mark as loading
+        loadingPagesRef.current.add(pageForIndex);
+        forceUpdate(n => n + 1); // Trigger re-render to show loading state
+
+        try {
+            await onLoadPage(pageForIndex);
+        } finally {
+            loadingPagesRef.current.delete(pageForIndex);
+            forceUpdate(n => n + 1); // Trigger re-render to update thumbnails
+        }
+    }, [pagination, onLoadPage, itemsPerPage]);
+
+    // Preload pages for visible range
+    useEffect(() => {
+        if (!pagination || !onLoadPage) return;
+
+        const { startIndex, endIndex } = visibleRange;
+        const startPage = Math.floor(startIndex / itemsPerPage) + 1;
+        const endPage = Math.floor(endIndex / itemsPerPage) + 1;
+
+        for (let page = startPage; page <= endPage; page++) {
+            if (!loadedPages?.has(page) && !loadingPagesRef.current.has(page)) {
+                loadPageForIndex((page - 1) * itemsPerPage);
+            }
+        }
+    }, [visibleRange, pagination, onLoadPage, itemsPerPage, loadedPages, loadPageForIndex]);
 
     // Preload images in a specific range
     const preloadImagesInRange = useCallback((startIndex: number, endIndex: number) => {
@@ -183,29 +266,131 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
         }
     }, [allAssets.length, preloadImagesInRange]);
 
-    const handlePrevious = useCallback(() => {
+    const handlePrevious = useCallback(async () => {
         if (hasPrevious && !isNavigating) {
             setIsNavigating(true);
             setImageLoaded(false);
-            const nextIndex = currentIndex - 1;
-            onNavigate(allAssets[nextIndex]);
-            // Check if we need to preload more images backward
-            checkAndLoadMore(nextIndex);
-            setTimeout(() => setIsNavigating(false), 100);
-        }
-    }, [hasPrevious, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore]);
+            const prevIndex = currentIndex - 1;
 
-    const handleNext = useCallback(() => {
+            // Check bounds
+            if (prevIndex < 0) {
+                setTimeout(() => setIsNavigating(false), 100);
+                return;
+            }
+
+            // Check if we have the previous asset already loaded
+            if (prevIndex < allAssets.length && allAssets[prevIndex]) {
+                onNavigate(allAssets[prevIndex]);
+                checkAndLoadMore(prevIndex);
+                setTimeout(() => setIsNavigating(false), 100);
+            } else if (pagination && onLoadPage) {
+                // Need to load the page containing the previous asset
+                const prevPage = Math.floor(prevIndex / itemsPerPage) + 1;
+
+                // Always try to load the page if asset isn't available
+                // Even if loadedPages says it's loaded, the asset might not be at this index
+                if (!loadingPagesRef.current.has(prevPage)) {
+                    loadingPagesRef.current.add(prevPage);
+                    forceUpdate(n => n + 1);
+                    try {
+                        const newAssets = await onLoadPage(prevPage);
+                        // After loading, navigate to the correct asset
+                        const targetIndexInPage = prevIndex % itemsPerPage;
+                        if (newAssets && newAssets[targetIndexInPage]) {
+                            onNavigate(newAssets[targetIndexInPage]);
+                        } else if (newAssets && newAssets.length > 0) {
+                            // Fallback to last asset of the page
+                            onNavigate(newAssets[newAssets.length - 1]);
+                        } else {
+                            // If onLoadPage returns empty, check the ref for latest state
+                            const latestAssets = allAssetsRef.current;
+                            if (latestAssets[prevIndex]) {
+                                onNavigate(latestAssets[prevIndex]);
+                            }
+                        }
+                    } finally {
+                        loadingPagesRef.current.delete(prevPage);
+                        forceUpdate(n => n + 1);
+                        setTimeout(() => setIsNavigating(false), 100);
+                    }
+                } else {
+                    // Page is currently loading, wait and check ref
+                    setTimeout(() => {
+                        const latestAssets = allAssetsRef.current;
+                        if (latestAssets[prevIndex]) {
+                            onNavigate(latestAssets[prevIndex]);
+                        }
+                        setIsNavigating(false);
+                    }, 100);
+                }
+            } else {
+                setTimeout(() => setIsNavigating(false), 100);
+            }
+        }
+    }, [hasPrevious, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore, pagination, onLoadPage, itemsPerPage]);
+
+    const handleNext = useCallback(async () => {
         if (hasNext && !isNavigating) {
             setIsNavigating(true);
             setImageLoaded(false);
             const nextIndex = currentIndex + 1;
-            onNavigate(allAssets[nextIndex]);
-            // Check if we need to preload more images forward
-            checkAndLoadMore(nextIndex);
-            setTimeout(() => setIsNavigating(false), 100);
+
+            // Check if the next index is within bounds (based on total items, not array length)
+            if (nextIndex >= totalItems) {
+                setTimeout(() => setIsNavigating(false), 100);
+                return;
+            }
+
+            // Check if we have the next asset already loaded in allAssets
+            if (nextIndex < allAssets.length && allAssets[nextIndex]) {
+                onNavigate(allAssets[nextIndex]);
+                checkAndLoadMore(nextIndex);
+                setTimeout(() => setIsNavigating(false), 100);
+            } else if (pagination && onLoadPage) {
+                // Need to load the page containing the next asset
+                const nextPage = Math.floor(nextIndex / itemsPerPage) + 1;
+
+                // Always try to load the page if asset isn't available
+                // Even if loadedPages says it's loaded, the asset might not be at this index
+                if (!loadingPagesRef.current.has(nextPage)) {
+                    loadingPagesRef.current.add(nextPage);
+                    forceUpdate(n => n + 1);
+                    try {
+                        const newAssets = await onLoadPage(nextPage);
+                        // After loading, navigate to the correct asset
+                        const targetIndexInPage = nextIndex % itemsPerPage;
+                        if (newAssets && newAssets[targetIndexInPage]) {
+                            onNavigate(newAssets[targetIndexInPage]);
+                        } else if (newAssets && newAssets[0]) {
+                            // Fallback to first asset if target not found
+                            onNavigate(newAssets[0]);
+                        } else {
+                            // If onLoadPage returns empty (already loaded), check the ref for latest state
+                            const latestAssets = allAssetsRef.current;
+                            if (latestAssets[nextIndex]) {
+                                onNavigate(latestAssets[nextIndex]);
+                            }
+                        }
+                    } finally {
+                        loadingPagesRef.current.delete(nextPage);
+                        forceUpdate(n => n + 1);
+                        setTimeout(() => setIsNavigating(false), 100);
+                    }
+                } else {
+                    // Page is currently loading, wait and check ref
+                    setTimeout(() => {
+                        const latestAssets = allAssetsRef.current;
+                        if (latestAssets[nextIndex]) {
+                            onNavigate(latestAssets[nextIndex]);
+                        }
+                        setIsNavigating(false);
+                    }, 100);
+                }
+            } else {
+                setTimeout(() => setIsNavigating(false), 100);
+            }
         }
-    }, [hasNext, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore]);
+    }, [hasNext, isNavigating, currentIndex, allAssets, onNavigate, checkAndLoadMore, pagination, onLoadPage, itemsPerPage, totalItems]);
 
     // Touch swipe handlers
     const handleTouchStart = useCallback((e: React.TouchEvent) => {
@@ -287,6 +472,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             preloadedRef.current.clear();
             preloadRangeRef.current = { minIndex: -1, maxIndex: -1 };
             initialLoadDoneRef.current = false;
+            loadingPagesRef.current.clear();
         }
     }, [isOpen]);
 
@@ -348,21 +534,31 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
         }
     }, [previewUrl]);
 
-    // Scroll thumbnail into view when current asset changes
+    // Scroll thumbnail into view when current asset changes (works with virtual scrolling)
     useEffect(() => {
         if (thumbnailContainerRef.current && currentIndex >= 0) {
             const container = thumbnailContainerRef.current;
-            const thumbnails = container.querySelectorAll('[data-thumbnail]');
-            const currentThumbnail = thumbnails[currentIndex] as HTMLElement;
-            if (currentThumbnail) {
-                currentThumbnail.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'nearest',
-                    inline: 'center'
-                });
-            }
+            // Calculate scroll position to center the current thumbnail
+            const targetScrollLeft = (currentIndex * THUMBNAIL_TOTAL_WIDTH) - (containerWidth / 2) + (THUMBNAIL_WIDTH / 2);
+            container.scrollTo({
+                left: Math.max(0, targetScrollLeft),
+                behavior: 'smooth'
+            });
         }
-    }, [currentIndex]);
+    }, [currentIndex, containerWidth]);
+
+    // Update container width on resize
+    useEffect(() => {
+        const updateWidth = () => {
+            if (thumbnailContainerRef.current) {
+                setContainerWidth(thumbnailContainerRef.current.clientWidth);
+            }
+        };
+
+        updateWidth();
+        window.addEventListener('resize', updateWidth);
+        return () => window.removeEventListener('resize', updateWidth);
+    }, [isOpen]);
 
     // Handle thumbnail click navigation
     const handleThumbnailClick = useCallback((clickedAsset: Asset, index: number) => {
@@ -546,8 +742,8 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             <div
                 ref={modalContainerRef}
                 className={`bg-white shadow-2xl flex flex-col relative ${isFullscreen
-                        ? 'w-full h-full rounded-none'
-                        : 'rounded-lg w-full max-w-5xl h-[85vh]'
+                    ? 'w-full h-full rounded-none'
+                    : 'rounded-lg w-full max-w-5xl h-[85vh]'
                     }`}
             >
                 {/* Navigation buttons - inside the modal */}
@@ -586,11 +782,11 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                             <span className="text-xs text-gray-500">{asset.size}</span>
                             <span className="text-xs text-gray-400">•</span>
                             <span className="text-xs text-gray-500">{asset.created}</span>
-                            {allAssets.length > 1 && (
+                            {totalItems > 1 && (
                                 <>
                                     <span className="text-xs text-gray-400">•</span>
                                     <span className="text-xs text-gray-500">
-                                        {currentIndex + 1} of {allAssets.length}
+                                        {currentIndex + 1} of {totalItems}
                                     </span>
                                 </>
                             )}
@@ -692,13 +888,17 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                     {renderPreview()}
                 </div>
 
-                {/* Thumbnail strip at bottom */}
-                {allAssets.length > 1 && (
+                {/* Thumbnail strip at bottom - virtualized */}
+                {(allAssets.length > 1 || (pagination && totalItems > 1)) && (
                     <div className="border-t border-gray-200 bg-gray-50">
                         <div
                             ref={thumbnailContainerRef}
-                            className="flex gap-2 p-3 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent"
+                            className="overflow-x-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-transparent p-3"
                             style={{ scrollbarWidth: 'thin' }}
+                            onScroll={(e) => {
+                                const target = e.target as HTMLDivElement;
+                                setScrollLeft(target.scrollLeft);
+                            }}
                             onWheel={(e) => {
                                 // Convert vertical scroll to horizontal scroll
                                 if (thumbnailContainerRef.current) {
@@ -707,49 +907,100 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
                                 }
                             }}
                         >
-                            {allAssets.map((thumbAsset, index) => {
-                                const isCurrentAsset = thumbAsset.id === asset?.id;
-                                const thumbnailUrl = thumbAsset.type === 'Image' ? getImagePreviewUrl(thumbAsset) : null;
+                            {/* Virtual scroll container with total width */}
+                            <div
+                                className="relative"
+                                style={{
+                                    width: `${totalItems * THUMBNAIL_TOTAL_WIDTH - THUMBNAIL_GAP}px`,
+                                    height: '64px'
+                                }}
+                                ref={(el) => {
+                                    if (el && containerWidth === 0) {
+                                        setContainerWidth(el.parentElement?.clientWidth || 800);
+                                    }
+                                }}
+                            >
+                                {/* Render only visible thumbnails */}
+                                {Array.from({ length: visibleRange.endIndex - visibleRange.startIndex + 1 }, (_, i) => {
+                                    const index = visibleRange.startIndex + i;
+                                    const thumbAsset = allAssets[index];
+                                    const isCurrentAsset = thumbAsset?.id === asset?.id;
+                                    const isLoaded = !!thumbAsset;
+                                    const thumbnailUrl = thumbAsset?.type === 'Image' ? getImagePreviewUrl(thumbAsset) : null;
+                                    const pageForIndex = Math.floor(index / itemsPerPage) + 1;
+                                    const isPageLoading = loadingPagesRef.current.has(pageForIndex);
+                                    const isPageLoaded = loadedPages?.has(pageForIndex);
 
-                                return (
-                                    <button
-                                        key={thumbAsset.id || index}
-                                        data-thumbnail
-                                        onClick={() => handleThumbnailClick(thumbAsset, index)}
-                                        className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden transition-all duration-200 ${isCurrentAsset
+                                    // Auto-trigger page load if not loaded and not loading
+                                    if (!isLoaded && !isPageLoading && !isPageLoaded && pagination && onLoadPage) {
+                                        // Use setTimeout to avoid calling during render
+                                        setTimeout(() => loadPageForIndex(index), 0);
+                                    }
+
+                                    return (
+                                        <button
+                                            key={thumbAsset?.id || `placeholder-${index}`}
+                                            data-thumbnail
+                                            onClick={() => {
+                                                if (isLoaded) {
+                                                    handleThumbnailClick(thumbAsset, index);
+                                                } else if (!isPageLoading) {
+                                                    loadPageForIndex(index);
+                                                }
+                                            }}
+                                            className={`absolute w-16 h-16 rounded-lg overflow-hidden transition-all duration-200 ${isCurrentAsset
                                                 ? 'ring-2 ring-primary ring-offset-2 scale-105'
                                                 : 'hover:ring-2 hover:ring-gray-300 ring-offset-white opacity-70 hover:opacity-100'
-                                            } ring-offset-white`}
-                                        title={thumbAsset.name}
-                                    >
-                                        {thumbnailUrl ? (
-                                            <img
-                                                src={thumbnailUrl}
-                                                alt={thumbAsset.name}
-                                                className="w-full h-full object-cover"
-                                                loading="lazy"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center bg-gray-200">
-                                                {thumbAsset.type === 'Video' ? (
-                                                    <svg className="w-6 h-6 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                                                } ring-offset-white`}
+                                            style={{
+                                                left: `${index * THUMBNAIL_TOTAL_WIDTH}px`,
+                                                top: 0
+                                            }}
+                                            title={thumbAsset?.name || `Loading asset ${index + 1}...`}
+                                        >
+                                            {!isLoaded ? (
+                                                // Loading spinner for unloaded asset - always show spinner since we auto-load
+                                                <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                                    <svg className="w-5 h-5 text-gray-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                                     </svg>
-                                                ) : thumbAsset.type === 'PDF' ? (
-                                                    <svg className="w-6 h-6 text-red-500" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
-                                                    </svg>
-                                                ) : (
-                                                    <svg className="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
-                                                    </svg>
-                                                )}
-                                            </div>
-                                        )}
-                                    </button>
-                                );
-                            })}
+                                                </div>
+                                            ) : thumbnailUrl ? (
+                                                <img
+                                                    src={thumbnailUrl}
+                                                    alt={thumbAsset.name}
+                                                    className="w-full h-full object-cover"
+                                                    loading="lazy"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center bg-gray-200">
+                                                    {thumbAsset.type === 'Video' ? (
+                                                        <svg className="w-6 h-6 text-purple-500" fill="currentColor" viewBox="0 0 20 20">
+                                                            <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z" />
+                                                        </svg>
+                                                    ) : thumbAsset.type === 'PDF' ? (
+                                                        <svg className="w-6 h-6 text-red-500" fill="currentColor" viewBox="0 0 20 20">
+                                                            <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                                                        </svg>
+                                                    ) : (
+                                                        <svg className="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                                                            <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clipRule="evenodd" />
+                                                        </svg>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
+                        {/* Show current position indicator */}
+                        {pagination && totalItems > allAssets.length && (
+                            <div className="px-3 pb-2 text-xs text-gray-500 text-center">
+                                {currentIndex + 1} of {totalItems}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

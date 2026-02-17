@@ -7,6 +7,7 @@ export interface Folder {
     workspaceId: string;
     parentId?: string | null;
     parentFolderId?: string | null; // Backend uses this field name
+    sharedUrls?: string[]; // Array of shared URL tokens
     createdAt: string;
     updatedAt: string;
     children?: Folder[];

@@ -303,12 +303,13 @@ function MediaUploadContent() {
 
     return (
         <DashboardLayout>
-            <div className="p-4 sm:p-6 max-w-4xl">
+            <div className={`p-4 sm:p-6 max-w-4xl`}>
                 {/* Header */}
                 <div className="mb-4 sm:mb-6 flex items-center gap-3">
                     <button
                         onClick={() => handleBack()}
-                        className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+                        disabled={isUploading}
+                        className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Go back"
                     >
                         <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -316,12 +317,19 @@ function MediaUploadContent() {
                         </svg>
                     </button>
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">Upload Files</h1>
-                        <p className="text-xs sm:text-sm text-gray-600 mt-0.5">Upload single or multiple files</p>
+                        <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
+                            {isUploading ? 'Uploading Files...' : 'Upload Files'}
+                        </h1>
+                        <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                            {isUploading 
+                                ? `${uploadedCount} of ${totalCount} files uploaded` 
+                                : 'Upload single or multiple files'}
+                        </p>
                     </div>
                 </div>
 
-                {/* Privacy Selector */}
+                {/* Privacy Selector - Hidden during upload */}
+                {!isUploading && (
                 <div className="mb-4">
                     <h2 className="text-sm font-semibold text-gray-900 mb-2">Select Storage Type</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -375,8 +383,10 @@ function MediaUploadContent() {
                         </button>
                     </div>
                 </div>
+                )}
 
                 {/* Image Optimization Option */}
+                {!isUploading && (
                 <div className="mb-4">
                     <label className="flex items-start gap-3 p-4 bg-white border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
                         <input
@@ -411,8 +421,10 @@ function MediaUploadContent() {
                         </svg>
                     </label>
                 </div>
+                )}
 
                 {/* Drag and Drop Area */}
+                {!isUploading && (
                 <div
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
@@ -451,6 +463,7 @@ function MediaUploadContent() {
                         </p>
                     </div>
                 </div>
+                )}
 
                 {/* Upload Queue */}
                 {hasFiles && (
@@ -464,6 +477,21 @@ function MediaUploadContent() {
                                     <span className="text-xs text-gray-500">
                                         ({files.length} {files.length === 1 ? 'file' : 'files'})
                                     </span>
+                                    <span className="text-xs text-gray-400">•</span>
+                                    <span className="text-xs font-medium text-gray-700">
+                                        Total: {formatFileSize(totals.totalOriginal)}
+                                    </span>
+                                    {isUploading && (
+                                        <>
+                                            <span className="text-xs text-gray-400">•</span>
+                                            <span className="text-xs font-mono text-gray-600 bg-gray-100 px-2 py-0.5 rounded flex items-center gap-1">
+                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                {formatElapsedTime(elapsedTime)}
+                                            </span>
+                                        </>
+                                    )}
                                 </div>
                                 <div className="flex items-center gap-2">
                                     {allCompleted ? (
@@ -475,26 +503,14 @@ function MediaUploadContent() {
                                         </button>
                                     ) : (
                                         <>
-                                            {isUploading && (
-                                                <div className="flex items-center gap-3 mr-2">
-                                                    <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
-                                                        {uploadedCount}/{totalCount} uploaded
-                                                    </span>
-                                                    <span className="text-xs font-mono text-gray-600 bg-gray-100 px-2 py-1 rounded flex items-center gap-1">
-                                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                        </svg>
-                                                        {formatElapsedTime(elapsedTime)}
-                                                    </span>
-                                                </div>
+                                            {!isUploading && (
+                                                <button
+                                                    onClick={() => setFiles([])}
+                                                    className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs font-medium hover:bg-gray-50 transition-colors"
+                                                >
+                                                    Clear All
+                                                </button>
                                             )}
-                                            <button
-                                                onClick={() => setFiles([])}
-                                                disabled={isUploading}
-                                                className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded text-xs font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                Clear All
-                                            </button>
                                             <button
                                                 onClick={handleUploadAll}
                                                 disabled={isUploading || pendingCount === 0}
@@ -506,7 +522,7 @@ function MediaUploadContent() {
                                                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                                         </svg>
-                                                        Uploading...
+                                                        {uploadedCount}/{totalCount}
                                                     </>
                                                 ) : (
                                                     <>
@@ -523,7 +539,7 @@ function MediaUploadContent() {
                             </div>
                         </div>
 
-                        <div className="divide-y divide-gray-200 max-h-[500px] overflow-y-auto">
+                        <div className={`divide-y divide-gray-200 overflow-y-auto ${isUploading ? 'max-h-[calc(100vh-250px)]' : 'max-h-[500px]'}`}>
                             {files.map((uploadFile) => (
                                 <div key={uploadFile.id} className="p-4">
                                     <div className="flex items-center justify-between mb-2">
