@@ -232,8 +232,8 @@ export default function DefaultSideMenu() {
 
                     <MenuItem
                             icon={<FiDatabase className={IconSize} />}
-                            label="Canva"
-                            href="/dashboard/apps/canva"
+                            label="Design"
+                            href="/dashboard/apps/design"
                         />
                 </div>
 
