@@ -971,6 +971,7 @@ function MediaContent() {
 
             // Save tokens to folder via API
             await apiClient.put(API_ENDPOINTS.UPDATE_FOLDER(shareFolder.id), {
+                folderName: shareFolder.name,
                 sharedUrls: updatedTokens
             });
 
@@ -1038,6 +1039,7 @@ function MediaContent() {
 
             // Update folder via API with remaining tokens
             await apiClient.put(API_ENDPOINTS.UPDATE_FOLDER(shareFolder.id), {
+                folderName: shareFolder.name,
                 sharedUrls: remainingTokens
             });
 
