@@ -10,6 +10,7 @@ interface AddRecordModalProps {
     onInputChange: (field: string, value: any) => void;
     onSave: () => void;
     mode?: 'add' | 'edit';
+    editingObjectFieldName?: string;
 }
 
 export default function AddRecordModal({
@@ -20,7 +21,8 @@ export default function AddRecordModal({
     newRecordData,
     onInputChange,
     onSave,
-    mode = 'add'
+    mode = 'add',
+    editingObjectFieldName
 }: AddRecordModalProps) {
     const [modalNavigationPath, setModalNavigationPath] = useState<string[]>([]);
     const [currentData, setCurrentData] = useState<any>(newRecordData);
@@ -154,11 +156,24 @@ export default function AddRecordModal({
         onInputChange(fullPath[0], updatedData[fullPath[0]]);
     };
 
+    // Schema metadata keys that should never be treated as data fields
+    const schemaMetadataKeys = ['isUnique', 'type', 'fields', 'required', 'isArray'];
+
     // Generate item from schema
     const generateItemFromSchema = (schema: any): any => {
         const item: any = {};
         
+        // If the schema has a 'fields' property and looks like a field definition, use fields
+        if (schema.fields && typeof schema.fields === 'object' && (schema.type !== undefined || schema.isArray !== undefined)) {
+            schema = schema.fields;
+        }
+        
         Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
+            // Skip schema metadata keys
+            if (schemaMetadataKeys.includes(key)) {
+                return;
+            }
+            
             if (fieldDef.isArray && fieldDef.fields) {
                 item[key] = [];
             } else if (fieldDef.type === 'object' && fieldDef.fields) {
@@ -220,11 +235,14 @@ export default function AddRecordModal({
         const displayName = capitalizeFieldName(key);
         const currentLevelData = getCurrentModalData();
         
+        // Check if this is an object field first (type === 'object' with fields)
+        const isObjectField = fieldDef?.type === 'object' && fieldDef?.fields && !fieldDef?.isArray;
+        
         // Check if this is an array field - handle multiple schema formats
-        const isArrayField = fieldDef?.isArray || 
+        const isArrayField = !isObjectField && (
+                           fieldDef?.isArray || 
                            fieldDef?.type === 'array' || 
-                           Array.isArray(fieldDef) ||
-                           (fieldDef?.fields && fieldDef?.isArray !== false);
+                           Array.isArray(fieldDef));
         
         if (isArrayField) {
             // Show array fields as non-editable informational text
@@ -234,18 +252,80 @@ export default function AddRecordModal({
                     <label className="block text-xs font-medium text-gray-700">
                         {displayName}
                     </label>
-                    <div className="px-3 py-2 text-xs text-gray-500 italic bg-gray-50 border border-gray-200 rounded">
-                        [Array - will be empty initially]
+                    <div className="px-3 py-2 text-xs text-blue-600 italic bg-blue-50 border border-blue-200 rounded">
+                        [Array - will be empty initially, add items from table view]
                     </div>
                 </div>
             );
         }
 
         // Handle object types (but not arrays)
-        if (fieldDef?.type === 'object' && !isArrayField) {
+        if (isObjectField) {
+            // Ensure the object exists in current data
+            if (!currentLevelData[key]) {
+                handleLocalInputChange(key, {});
+            }
+            
+            const objectValue = currentLevelData[key] || {};
+            
             return (
-                <div key={key} className="text-xs text-gray-500 italic">
-                    {displayName}: [Object - nested fields]
+                <div key={key} className="space-y-3">
+                    <div className="flex items-center gap-2">
+                        <label className="block text-xs font-medium text-gray-700">
+                            {displayName}
+                        </label>
+                        <span className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">Object</span>
+                    </div>
+                    <div className="space-y-2 pl-3 border-l-2 border-gray-200">
+                        {Object.entries(fieldDef.fields).map(([nestedKey, nestedFieldDef]: [string, any]) => {
+                            const nestedDisplayName = capitalizeFieldName(nestedKey);
+                            const nestedInputType = 
+                                nestedFieldDef?.type === 'number' || 
+                                nestedFieldDef?.type === 'int32' || 
+                                nestedFieldDef?.type === 'int64' || 
+                                nestedFieldDef?.type === 'double' ? 'number' : 
+                                nestedFieldDef?.type === 'email' ? 'email' :
+                                nestedFieldDef?.type === 'boolean' ? 'checkbox' : 'text';
+                            
+                            if (nestedFieldDef?.type === 'boolean') {
+                                return (
+                                    <div key={nestedKey} className="space-y-1">
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={objectValue[nestedKey] === true}
+                                                onChange={(e) => {
+                                                    const updatedObject = { ...objectValue, [nestedKey]: e.target.checked };
+                                                    handleLocalInputChange(key, updatedObject);
+                                                }}
+                                                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                            />
+                                            <span className="text-xs font-medium text-gray-700">{nestedDisplayName}</span>
+                                        </label>
+                                    </div>
+                                );
+                            }
+                            
+                            return (
+                                <div key={nestedKey} className="space-y-1">
+                                    <label className="block text-xs font-medium text-gray-700">
+                                        {nestedDisplayName}
+                                    </label>
+                                    <input
+                                        type={nestedInputType}
+                                        value={objectValue[nestedKey] || ''}
+                                        onChange={(e) => {
+                                            const value = nestedInputType === 'number' ? parseFloat(e.target.value) || 0 : e.target.value;
+                                            const updatedObject = { ...objectValue, [nestedKey]: value };
+                                            handleLocalInputChange(key, updatedObject);
+                                        }}
+                                        placeholder={`Enter ${nestedDisplayName.toLowerCase()}`}
+                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
             );
         }
@@ -298,7 +378,10 @@ export default function AddRecordModal({
                 <div className="px-4 py-3 border-b border-gray-200">
                     <div className="flex items-center justify-between mb-2">
                         <h2 className="text-sm font-semibold text-gray-900">
-                            {mode === 'edit' ? 'Edit' : 'Add New'} Record
+                            {editingObjectFieldName 
+                                ? `Edit ${capitalizeFieldName(editingObjectFieldName)}` 
+                                : `${mode === 'edit' ? 'Edit' : 'Add New'} Record`
+                            }
                         </h2>
                         <button
                             onClick={onClose}
@@ -403,9 +486,11 @@ export default function AddRecordModal({
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            {Object.entries(modalSchema).map(([key, fieldDef]) =>
-                                renderFormField(key, fieldDef)
-                            )}
+                            {Object.entries(modalSchema)
+                                .filter(([key]) => !schemaMetadataKeys.includes(key))
+                                .map(([key, fieldDef]) =>
+                                    renderFormField(key, fieldDef)
+                                )}
                         </div>
                     )}
                 </div>

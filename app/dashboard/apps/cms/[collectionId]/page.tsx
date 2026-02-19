@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiArrowLeft, FiChevronRight } from "react-icons/fi";
@@ -53,8 +53,19 @@ export default function CollectionDetailPage() {
         recordIndex: number | null;
         isNestedDelete: boolean;
     }>({ isOpen: false, recordIndex: null, isNestedDelete: false });
+    const [mounted, setMounted] = useState(false);
+
+    // Ensure consistent hydration
+    useEffect(() => {
+        setMounted(true);
+    }, []);
     const [selectedRecords, setSelectedRecords] = useState<number[]>([]);
     const [bulkDeleteModal, setBulkDeleteModal] = useState(false);
+    const [editingObjectField, setEditingObjectField] = useState<{
+        recordIndex: number;
+        fieldPath: string[];
+        fieldName: string;
+    } | null>(null);
 
     // Fetch collection data from API
     const { data, isLoading, error } = useCollection(collectionId);
@@ -183,13 +194,16 @@ export default function CollectionDetailPage() {
     };
 
     // Function to flatten nested objects for display
-    const flattenObject = (obj: any, prefix = '', recordIndex?: number, parentPath: string[] = []): any => {
+    const flattenObject = (obj: any, schema: any, prefix = '', recordIndex?: number, parentPath: string[] = []): any => {
         const flattened: any = {};
 
         for (const key in obj) {
             const value = obj[key];
             const newKey = prefix ? `${prefix}.${key}` : key;
             const currentPath = [...parentPath, key];
+            
+            // Get the field definition from schema
+            const fieldDef = schema?.[key];
 
             if (Array.isArray(value)) {
                 // For arrays, show count with click handler metadata
@@ -200,8 +214,17 @@ export default function CollectionDetailPage() {
                     fieldPath: currentPath,
                     count: value.length
                 };
+            } else if (fieldDef?.type === 'object' && fieldDef?.fields && value !== null && typeof value === 'object') {
+                // For Object type fields, show as clickable (like arrays) instead of flattening
+                flattened[newKey] = {
+                    display: '[Object]',
+                    isObject: true,
+                    recordIndex,
+                    fieldPath: currentPath,
+                    value: value
+                };
             } else if (value !== null && typeof value === 'object') {
-                Object.assign(flattened, flattenObject(value, newKey, recordIndex, currentPath));
+                Object.assign(flattened, flattenObject(value, fieldDef?.fields || {}, newKey, recordIndex, currentPath));
             } else {
                 flattened[newKey] = value;
             }
@@ -209,16 +232,6 @@ export default function CollectionDetailPage() {
 
         return flattened;
     };
-
-    // Get column names from current data
-    const getColumns = () => {
-        const currentData = getCurrentData();
-        if (!currentData || currentData.length === 0) return [];
-        const flattened = flattenObject(currentData[0]);
-        return Object.keys(flattened);
-    };
-
-    const columns = getColumns();
 
     // Get current schema based on navigation path
     const getCurrentSchema = (): any => {
@@ -247,6 +260,15 @@ export default function CollectionDetailPage() {
 
         return schema;
     };
+
+    // Get column names from current data
+    const columns = useMemo(() => {
+        const currentData = getCurrentData();
+        if (!currentData || currentData.length === 0) return [];
+        const currentSchema = getCurrentSchema();
+        const flattened = flattenObject(currentData[0], currentSchema);
+        return Object.keys(flattened);
+    }, [collectionData, navigationPath]);
 
     // Handle opening add record modal
     const handleOpenAddRecord = () => {
@@ -382,11 +404,24 @@ export default function CollectionDetailPage() {
         }
     };
 
+    // Schema metadata keys that should never be treated as data fields
+    const schemaMetadataKeys = ['isUnique', 'type', 'fields', 'required', 'isArray'];
+
     // Generate record from schema template
     const generateRecordFromSchema = (schema: any): any => {
         const record: any = {};
 
+        // If the schema has a 'fields' property and looks like a field definition, use fields
+        if (schema.fields && typeof schema.fields === 'object' && (schema.type !== undefined || schema.isArray !== undefined)) {
+            schema = schema.fields;
+        }
+
         Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
+            // Skip schema metadata keys
+            if (schemaMetadataKeys.includes(key)) {
+                return;
+            }
+            
             if (fieldDef.isArray && fieldDef.fields) {
                 record[key] = [];
             } else if (fieldDef.type === 'object' && fieldDef.fields) {
@@ -502,6 +537,63 @@ export default function CollectionDetailPage() {
         setSearchQuery("");
     };
 
+    // Handle editing object field directly (opens modal with object data)
+    const handleEditObjectField = (recordIndex: number, fieldPath: string[], fieldName: string) => {
+        if (!collectionData) return;
+        
+        // Get the object value from the record
+        const record = collectionData.records[recordIndex];
+        let objectValue = record;
+        for (const key of fieldPath) {
+            objectValue = objectValue?.[key];
+        }
+        
+        // Set the object data for editing
+        setNewRecordData(objectValue || {});
+        setEditingObjectField({ recordIndex, fieldPath, fieldName });
+        setModalMode('edit');
+        setIsAddRecordModalOpen(true);
+    };
+
+    // Handle saving object field
+    const handleSaveObjectField = () => {
+        if (!collectionData || !editingObjectField) return;
+        
+        const updatedRecords = [...collectionData.records];
+        const record = { ...updatedRecords[editingObjectField.recordIndex] };
+        
+        // Navigate to the parent of the object field
+        let current: any = record;
+        for (let i = 0; i < editingObjectField.fieldPath.length - 1; i++) {
+            const key = editingObjectField.fieldPath[i];
+            current[key] = { ...current[key] };
+            current = current[key];
+        }
+        
+        // Set the object field value
+        const finalKey = editingObjectField.fieldPath[editingObjectField.fieldPath.length - 1];
+        current[finalKey] = newRecordData;
+        updatedRecords[editingObjectField.recordIndex] = record;
+        
+        updateCollectionMutation.mutate(
+            { records: updatedRecords },
+            {
+                onSuccess: () => {
+                    showToast('Object updated successfully!', 'success');
+                    setIsAddRecordModalOpen(false);
+                    setNewRecordData({});
+                    setEditingObjectField(null);
+                },
+                onError: (error: any) => {
+                    showToast(
+                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save object',
+                        'error'
+                    );
+                }
+            }
+        );
+    };
+
     // Navigate back
     const navigateBack = () => {
         if (navigationPath.length > 0) {
@@ -563,8 +655,9 @@ export default function CollectionDetailPage() {
 
     // Filter records based on search
     const currentData = getCurrentData();
+    const currentSchema = getCurrentSchema();
     const filteredRecords = currentData.filter(record => {
-        const flatRecord = flattenObject(record);
+        const flatRecord = flattenObject(record, currentSchema);
         return Object.values(flatRecord).some(value => {
             const displayValue =
                 typeof value === 'object' && value !== null && 'display' in value
@@ -574,9 +667,10 @@ export default function CollectionDetailPage() {
         });
     });
 
-    return (
-        <DashboardLayout>
-            {isLoading ? (
+    // Show loading during SSR and initial hydration
+    if (!mounted || isLoading) {
+        return (
+            <DashboardLayout>
                 <div className="p-6">
                     <div className="bg-white border border-gray-200 rounded p-12 text-center">
                         <div className="flex items-center justify-center gap-2">
@@ -588,7 +682,13 @@ export default function CollectionDetailPage() {
                         </div>
                     </div>
                 </div>
-            ) : error ? (
+            </DashboardLayout>
+        );
+    }
+
+    return (
+        <DashboardLayout>
+            {error ? (
                 <div className="p-6">
                     <div className="bg-white border border-red-200 rounded p-12 text-center">
                         <p className="text-xs text-red-600 mb-3">
@@ -761,9 +861,11 @@ export default function CollectionDetailPage() {
                                                             handleCopyId={handleCopyId}
                                                             copiedId={copiedId}
                                                             navigateToArray={navigateToArray}
+                                                            handleEditObjectField={handleEditObjectField}
                                                             handleOpenEditRecord={handleOpenEditRecord}
                                                             handleDeleteRecord={handleDeleteRecord}
                                                             flattenObject={flattenObject}
+                                                            currentSchema={getCurrentSchema()}
                                                             isLastRow={index === filteredRecords.length - 1}
                                                         />
                                                     );
@@ -788,13 +890,27 @@ export default function CollectionDetailPage() {
                             setIsAddRecordModalOpen(false);
                             setNewRecordData({});
                             setEditingRecordIndex(null);
+                            setEditingObjectField(null);
                         }}
                         navigationPath={navigationPath}
-                        currentSchema={getCurrentSchema()}
+                        currentSchema={editingObjectField 
+                            ? (() => {
+                                // Get the schema for the object field being edited
+                                let schema = collectionData?.schema;
+                                for (const key of editingObjectField.fieldPath) {
+                                    if (schema?.[key]?.fields) {
+                                        schema = schema[key].fields;
+                                    }
+                                }
+                                return schema || {};
+                            })()
+                            : getCurrentSchema()
+                        }
                         newRecordData={newRecordData}
                         onInputChange={handleInputChange}
-                        onSave={handleSaveRecord}
+                        onSave={editingObjectField ? handleSaveObjectField : handleSaveRecord}
                         mode={modalMode}
+                        editingObjectFieldName={editingObjectField?.fieldName}
                     />
 
                     {/* Confirm Delete Modal */}
@@ -858,9 +974,11 @@ interface SortableRowProps {
     handleCopyId: (id: string) => void;
     copiedId: string | null;
     navigateToArray: (recordIndex: number, fieldPath: string[], label: string) => void;
+    handleEditObjectField: (recordIndex: number, fieldPath: string[], fieldName: string) => void;
     handleOpenEditRecord: (record: any, index: number) => void;
     handleDeleteRecord: (index: number) => void;
-    flattenObject: (obj: any, prefix?: string, recordIndex?: number, parentPath?: string[]) => any;
+    flattenObject: (obj: any, schema: any, prefix?: string, recordIndex?: number, parentPath?: string[]) => any;
+    currentSchema: any;
     isLastRow: boolean;
 }
 
@@ -874,9 +992,11 @@ function SortableRow({
     handleCopyId,
     copiedId,
     navigateToArray,
+    handleEditObjectField,
     handleOpenEditRecord,
     handleDeleteRecord,
     flattenObject,
+    currentSchema,
     isLastRow,
 }: SortableRowProps) {
     const {
@@ -894,7 +1014,7 @@ function SortableRow({
         opacity: isDragging ? 0.5 : 1,
     };
 
-    const flatRecord = flattenObject(record, '', actualIndex);
+    const flatRecord = flattenObject(record, currentSchema, '', actualIndex);
     const recordId = record.id || flatRecord.id || '';
 
     return (
@@ -955,6 +1075,7 @@ function SortableRow({
             {columns.filter(col => col !== 'id').map((column) => {
                 const cellValue = flatRecord[column];
                 const isArrayCell = typeof cellValue === 'object' && cellValue?.isArray;
+                const isObjectCell = typeof cellValue === 'object' && cellValue?.isObject;
 
                 return (
                     <td key={column} className="px-4 py-2.5 min-w-[120px]">
@@ -966,6 +1087,17 @@ function SortableRow({
                                     `${column} (${cellValue.count} items)`
                                 )}
                                 className="text-xs text-blue-600 hover:underline whitespace-nowrap"
+                            >
+                                {cellValue.display}
+                            </button>
+                        ) : isObjectCell ? (
+                            <button
+                                onClick={() => handleEditObjectField(
+                                    cellValue.recordIndex,
+                                    cellValue.fieldPath,
+                                    column
+                                )}
+                                className="text-xs text-purple-600 hover:underline whitespace-nowrap"
                             >
                                 {cellValue.display}
                             </button>

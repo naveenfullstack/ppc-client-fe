@@ -120,6 +120,8 @@ export const API_ENDPOINTS = {
   UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
   DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
   CREATE_FOLDER: `${API_BASE_URLS.MAIN}/media/folders`,
+  ADD_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
+  DELETE_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>

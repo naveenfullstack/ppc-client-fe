@@ -74,11 +74,11 @@ function MediaContent() {
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage] = useState(50);
-    
+
     // Preview modal pagination state - stores all loaded assets across pages
     const [previewAllAssets, setPreviewAllAssets] = useState<any[]>([]);
     const [previewLoadedPages, setPreviewLoadedPages] = useState<Set<number>>(new Set());
-    
+
     const [sharePassword, setSharePassword] = useState("");
     const [sharePasswordEnabled, setSharePasswordEnabled] = useState(false);
     const [shareExpiryEnabled, setShareExpiryEnabled] = useState(false);
@@ -102,6 +102,27 @@ function MediaContent() {
     }>>([]);
     const [shareModalTab, setShareModalTab] = useState<'create' | 'manage'>('manage');
     const [isDeletingShareLink, setIsDeletingShareLink] = useState<string | null>(null);
+
+    // Asset menu states
+    const [openAssetMenuId, setOpenAssetMenuId] = useState<string | null>(null);
+    const [assetDetailsModal, setAssetDetailsModal] = useState<any | null>(null);
+    const [isAssetDetailsModalOpen, setIsAssetDetailsModalOpen] = useState(false);
+    const [linkGenerationModal, setLinkGenerationModal] = useState<any | null>(null);
+    const [isLinkGenerationModalOpen, setIsLinkGenerationModalOpen] = useState(false);
+    const [linkExpiryOption, setLinkExpiryOption] = useState<'1hour' | '24hours' | '7days' | 'forever'>('1hour');
+    const [generatedLinks, setGeneratedLinks] = useState<Array<{
+        generatedTime: string;
+        url: string;
+        expiry: string;
+        expireIn: string;
+    }>>([]);
+    const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+    const [copiedLinkIndex, setCopiedLinkIndex] = useState<number | null>(null);
+    const [copiedS3UrlIndex, setCopiedS3UrlIndex] = useState<number | null>(null);
+    const [deletingLinkIndex, setDeletingLinkIndex] = useState<number | null>(null);
+    const [copiedAssetId, setCopiedAssetId] = useState<string | null>(null);
+    const [showPrivateAssetWarning, setShowPrivateAssetWarning] = useState(false);
+    const [privateAssetForWarning, setPrivateAssetForWarning] = useState<any | null>(null);
 
     // Prevent hydration mismatch by ensuring client-side only rendering
     useEffect(() => {
@@ -159,7 +180,7 @@ function MediaContent() {
     const { data: allAssetsData, refetch: refetchAllAssets } = useAssets(workspaceId);
 
     // Get workspace ID from cookie on mount
-    useState(() => {
+    useEffect(() => {
         try {
             const workspaceCookie = Cookies.get('pepcut_selected_workspace');
             if (workspaceCookie) {
@@ -169,20 +190,7 @@ function MediaContent() {
         } catch (e) {
             console.error('Failed to parse workspace cookie:', e);
         }
-    });
-
-    // Get workspace ID from cookie on mount
-    useState(() => {
-        try {
-            const workspaceCookie = Cookies.get('pepcut_selected_workspace');
-            if (workspaceCookie) {
-                const workspaceData = JSON.parse(workspaceCookie);
-                setWorkspaceId(workspaceData.workspaceId || 'default-workspace');
-            }
-        } catch (e) {
-            console.error('Failed to parse workspace cookie:', e);
-        }
-    });
+    }, []);
 
     // Transform API assets to match component structure
     const apiAssets = assetsData?.items.map(asset => {
@@ -262,6 +270,21 @@ function MediaContent() {
 
     const folders = filteredFiles.filter(file => file.type === 'Folder');
     const assets = filteredFiles.filter(file => file.type !== 'Folder');
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+            if (!target.closest('.asset-menu-dropdown') && !target.closest('.asset-menu-button')) {
+                setOpenAssetMenuId(null);
+            }
+        };
+
+        if (openAssetMenuId) {
+            document.addEventListener('mousedown', handleClickOutside);
+            return () => document.removeEventListener('mousedown', handleClickOutside);
+        }
+    }, [openAssetMenuId]);
 
     // Prevent hydration mismatch
     if (!mounted) {
@@ -507,10 +530,15 @@ function MediaContent() {
                 setIsDeleteModalOpen(false);
                 setDeleteTarget(null);
 
-                // If we deleted the current folder, navigate to root
+                // If we deleted the current folder, navigate to parent folder
                 if (wasCurrentFolder) {
-                    setCurrentFolder(null);
-                    router.push('/dashboard/media');
+                    // Get parent folder from breadcrumb (second to last item, as last is current folder)
+                    const parentFolderId = breadcrumbPath.length > 1
+                        ? breadcrumbPath[breadcrumbPath.length - 2].folderId
+                        : null;
+
+                    setCurrentFolder(parentFolderId);
+                    router.push(buildMediaUrl(parentFolderId, 1));
                 }
             } else if (deleteTarget.type === 'asset') {
                 // Close modal immediately for instant feedback
@@ -649,13 +677,13 @@ function MediaContent() {
         // If on page 2, assets should be at indices 50-99, not 0-49
         const startIndex = (currentPage - 1) * itemsPerPage;
         const totalItems = assetsData?.totalItems || filteredApiAssets.length;
-        
+
         // Create array with correct size, filled with nulls, then place assets at correct position
         const initialAssets: any[] = new Array(totalItems).fill(null);
         filteredApiAssets.forEach((asset, i) => {
             initialAssets[startIndex + i] = asset;
         });
-        
+
         setPreviewAllAssets(initialAssets);
         setPreviewLoadedPages(new Set([currentPage]));
         setPreviewAsset(file);
@@ -675,21 +703,21 @@ function MediaContent() {
         if (previewLoadedPages.has(page)) {
             return [];
         }
-        
+
         try {
             const response = await apiClient.get(
-                currentFolder 
+                currentFolder
                     ? API_ENDPOINTS.FOLDER_MEDIA(workspaceId, currentFolder, itemsPerPage, page)
                     : API_ENDPOINTS.GET_MEDIA(workspaceId, itemsPerPage, page)
             );
-            
+
             const newAssets = response.data.items.map((asset: any) => {
                 let parentFolderId = null;
                 const folderIdValue = asset.folderId || asset.folderid;
                 if (folderIdValue && typeof folderIdValue === 'string' && folderIdValue.trim() !== '') {
                     parentFolderId = folderIdValue;
                 }
-                
+
                 return {
                     id: asset.fileId || asset.assetId,
                     type: getFileTypeCategory(asset.filetype || asset.type || ''),
@@ -711,27 +739,27 @@ function MediaContent() {
                 const currentFolderId = currentFolder || null;
                 return assetParentId === currentFolderId;
             });
-            
+
             // Merge new assets into the correct position
             setPreviewAllAssets(prev => {
                 const newAll = [...prev];
                 const startIndex = (page - 1) * itemsPerPage;
-                
+
                 // Ensure array is large enough
                 while (newAll.length < startIndex + newAssets.length) {
                     newAll.push(null);
                 }
-                
+
                 // Insert new assets at the correct position
                 newAssets.forEach((asset: any, i: number) => {
                     newAll[startIndex + i] = asset;
                 });
-                
+
                 return newAll;
             });
-            
+
             setPreviewLoadedPages(prev => new Set([...prev, page]));
-            
+
             return newAssets;
         } catch (error) {
             console.error('Failed to load page for preview:', error);
@@ -1064,6 +1092,171 @@ function MediaContent() {
         if (daysLeft <= 0) return 'Expired';
         if (daysLeft === 1) return '1 day left';
         return `${daysLeft} days left`;
+    };
+
+    // Calculate expiration status for generated URLs
+    const calculateUrlExpiration = (generatedTime: string, expireIn: string) => {
+        if (expireIn === 'never') return { status: 'active', timeLeft: 'Never expires', expired: false };
+
+        const generated = new Date(generatedTime);
+        const now = new Date();
+
+        // Convert expireIn to seconds
+        let expirySeconds = 0;
+        if (expireIn.endsWith('m')) {
+            expirySeconds = parseInt(expireIn) * 60;
+        } else if (expireIn.endsWith('h')) {
+            expirySeconds = parseInt(expireIn) * 3600;
+        } else if (expireIn.endsWith('d')) {
+            expirySeconds = parseInt(expireIn) * 86400;
+        }
+
+        const expiryTime = new Date(generated.getTime() + expirySeconds * 1000);
+        const timeLeftMs = expiryTime.getTime() - now.getTime();
+
+        if (timeLeftMs <= 0) {
+            return { status: 'expired', timeLeft: 'Expired', expired: true };
+        }
+
+        // Format time left
+        const daysLeft = Math.floor(timeLeftMs / (1000 * 60 * 60 * 24));
+        const hoursLeft = Math.floor((timeLeftMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutesLeft = Math.floor((timeLeftMs % (1000 * 60 * 60)) / (1000 * 60));
+
+        let timeLeftStr = '';
+        if (daysLeft > 0) {
+            timeLeftStr = `${daysLeft}d ${hoursLeft}h left`;
+        } else if (hoursLeft > 0) {
+            timeLeftStr = `${hoursLeft}h ${minutesLeft}m left`;
+        } else {
+            timeLeftStr = `${minutesLeft}m left`;
+        }
+
+        return { status: 'active', timeLeft: timeLeftStr, expired: false };
+    };
+
+    // Asset menu handlers
+    const toggleAssetMenu = (assetId: string) => {
+        setOpenAssetMenuId(openAssetMenuId === assetId ? null : assetId);
+    };
+
+    const handleViewAssetDetails = (asset: any) => {
+        setAssetDetailsModal(asset);
+        setIsAssetDetailsModalOpen(true);
+        setOpenAssetMenuId(null);
+    };
+
+    const handleCloseAssetDetails = () => {
+        setIsAssetDetailsModalOpen(false);
+        setAssetDetailsModal(null);
+    };
+
+    const handleOpenLinkGeneration = (asset: any) => {
+        setLinkGenerationModal(asset);
+        setIsLinkGenerationModalOpen(true);
+        setGeneratedLinks([]);
+        setLinkExpiryOption('1hour');
+        setOpenAssetMenuId(null);
+    };
+
+    const handleCloseLinkGeneration = () => {
+        setIsLinkGenerationModalOpen(false);
+        setLinkGenerationModal(null);
+        setGeneratedLinks([]);
+        setCopiedLinkIndex(null);
+    };
+
+    const handleGenerateAssetLink = async () => {
+        if (!linkGenerationModal) return;
+
+        setIsGeneratingLink(true);
+        try {
+            let expirySeconds;
+            let expiryLabel;
+            let expireInFormat;
+
+            switch (linkExpiryOption) {
+                case '1hour':
+                    expirySeconds = 3600;
+                    expiryLabel = '1 hour';
+                    expireInFormat = '1h';
+                    break;
+                case '24hours':
+                    expirySeconds = 86400;
+                    expiryLabel = '24 hours';
+                    expireInFormat = '24h';
+                    break;
+                case '7days':
+                    expirySeconds = 604800;
+                    expiryLabel = '7 days';
+                    expireInFormat = '7d';
+                    break;
+                case 'forever':
+                    expirySeconds = 3153600000; // 100 years - effectively never expires
+                    expiryLabel = 'Never';
+                    expireInFormat = 'never';
+                    break;
+                default:
+                    expirySeconds = 3600;
+                    expiryLabel = '1 hour';
+                    expireInFormat = '1h';
+            }
+
+            const result = await generateSignedUrl(
+                linkGenerationModal.s3Url,
+                expirySeconds,
+                true,
+                linkGenerationModal.private || false
+            );
+
+            if (result.success && result.signedUrl) {
+                const newLink = {
+                    url: result.signedUrl,
+                    expiry: expiryLabel,
+                    generatedTime: new Date().toISOString(),
+                    expireIn: expireInFormat
+                };
+                setGeneratedLinks(prev => [...prev, newLink]);
+            } else {
+                setError('Failed to generate link');
+            }
+        } catch (error: any) {
+            console.error('Link generation error:', error);
+            setError('Failed to generate link');
+        } finally {
+            setIsGeneratingLink(false);
+        }
+    };
+
+    const handleCopyGeneratedLink = async (url: string, index: number) => {
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopiedLinkIndex(index);
+            setTimeout(() => setCopiedLinkIndex(null), 2000);
+        } catch (error: any) {
+            console.error('Copy error:', error);
+            setError('Failed to copy link');
+        }
+    };
+
+    const handleDeleteGeneratedUrl = async (index: number) => {
+        if (!linkGenerationModal) return;
+
+        setDeletingLinkIndex(index);
+        try {
+            // Remove the link from local state
+            setGeneratedLinks(prev => prev.filter((_, i) => i !== index));
+        } catch (error: any) {
+            console.error('Failed to delete generated URL:', error);
+            setError('Failed to delete link');
+        } finally {
+            setDeletingLinkIndex(null);
+        }
+    };
+
+    const handleDeleteFromMenu = (asset: any) => {
+        setOpenAssetMenuId(null);
+        handleDeleteAsset(asset.id, asset.name, asset.s3Key, asset.private);
     };
 
     return (
@@ -1442,17 +1635,6 @@ function MediaContent() {
                                                             </svg>
                                                             Share
                                                         </button>
-                                                        {currentFolder !== null && (
-                                                            <button
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
-                                                                }}
-                                                                className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                            >
-                                                                Delete
-                                                            </button>
-                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -1520,11 +1702,59 @@ function MediaContent() {
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key, (file as any).private);
+                                                                handleOpenLinkGeneration(file);
                                                             }}
-                                                            className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                                                            title="Generate Link"
                                                         >
-                                                            Delete
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                            </svg>
+                                                        </button>
+                                                        <button
+                                                            onClick={async (e) => {
+                                                                e.stopPropagation();
+                                                                if (file.type === 'Folder') return;
+                                                                try {
+                                                                    const previewUrl = getAssetPreviewUrl(file);
+                                                                    const urlToCopy = previewUrl || (file as any).s3Url;
+                                                                    await navigator.clipboard.writeText(urlToCopy);
+                                                                    setCopiedAssetId(file.id!);
+                                                                    setTimeout(() => setCopiedAssetId(null), 2000);
+                                                                    // Check if asset is private and show warning after copy
+                                                                    if ((file as any).private) {
+                                                                        setPrivateAssetForWarning(file);
+                                                                        setShowPrivateAssetWarning(true);
+                                                                    }
+                                                                } catch (error) {
+                                                                    console.error('Copy error:', error);
+                                                                }
+                                                            }}
+                                                            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors focus:outline-none"
+                                                            title="Copy URL"
+                                                        >
+                                                            {copiedAssetId === file.id ? (
+                                                                <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                </svg>
+                                                            ) : (
+                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                                </svg>
+                                                            )}
+                                                        </button>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                if (file.type === 'Folder') return;
+                                                                handleDeleteAsset(file.id!, file.name, (file as any).s3Key, (file as any).private);
+                                                            }}
+                                                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                                            title="Delete"
+                                                        >
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                            </svg>
                                                         </button>
                                                     </div>
                                                 </td>
@@ -1638,18 +1868,6 @@ function MediaContent() {
                                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                                                                     </svg>
                                                                 </button>
-                                                                {currentFolder !== null && (
-                                                                    <button
-                                                                        onClick={(e) => {
-                                                                            e.stopPropagation();
-                                                                            handleDeleteFolder(file.id ?? '', file.name || 'Unnamed Folder');
-                                                                        }}
-                                                                        className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                                        title="Delete"
-                                                                    >
-                                                                        Delete
-                                                                    </button>
-                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1668,12 +1886,71 @@ function MediaContent() {
                                                         className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-gray-300 transition-all group relative cursor-pointer"
                                                     >
                                                         {(file as any).private && (
-                                                            <div className="absolute top-2 right-2 bg-gray-100 rounded-full p-1.5" title="Private">
+                                                            <div className="absolute top-2 left-2 bg-gray-100 rounded-full p-1.5" title="Private">
                                                                 <svg className="w-3 h-3 text-gray-600" fill="currentColor" viewBox="0 0 20 20" aria-label="Private">
                                                                     <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
                                                                 </svg>
                                                             </div>
                                                         )}
+                                                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    handleOpenLinkGeneration(file);
+                                                                }}
+                                                                className="bg-white/90 hover:bg-white text-gray-600 hover:text-gray-700 p-1.5 rounded-lg shadow-sm transition-all"
+                                                                title="Generate Link"
+                                                            >
+                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                                </svg>
+                                                            </button>
+                                                            <button
+                                                                onClick={async (e) => {
+                                                                    e.stopPropagation();
+                                                                    if (file.type === 'Folder') return;
+                                                                    try {
+                                                                        const previewUrl = getAssetPreviewUrl(file);
+                                                                        const urlToCopy = previewUrl || (file as any).s3Url;
+                                                                        await navigator.clipboard.writeText(urlToCopy);
+                                                                        setCopiedAssetId(file.id!);
+                                                                        setTimeout(() => setCopiedAssetId(null), 2000);
+                                                                        // Check if asset is private and show warning after copy
+                                                                        if ((file as any).private) {
+                                                                            setPrivateAssetForWarning(file);
+                                                                            setShowPrivateAssetWarning(true);
+                                                                        }
+                                                                    } catch (error) {
+                                                                        console.error('Copy error:', error);
+                                                                    }
+                                                                }}
+                                                                className="bg-white/90 hover:bg-white text-gray-600 hover:text-gray-700 p-1.5 rounded-lg shadow-sm transition-all focus:outline-none"
+                                                                title="Copy URL"
+                                                            >
+                                                                {copiedAssetId === file.id ? (
+                                                                    <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                    </svg>
+                                                                ) : (
+                                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                                    </svg>
+                                                                )}
+                                                            </button>
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    if (file.type === 'Folder') return;
+                                                                    handleDeleteAsset(file.id!, file.name, (file as any).s3Key, (file as any).private);
+                                                                }}
+                                                                className="bg-white/90 hover:bg-white text-gray-600 hover:text-red-600 p-1.5 rounded-lg shadow-sm transition-all"
+                                                                title="Delete"
+                                                            >
+                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                                </svg>
+                                                            </button>
+                                                        </div>
                                                         <div className="flex flex-col items-center">
                                                             <div className="mb-3 relative">
                                                                 {deletingAssetId === file.id && (
@@ -1690,18 +1967,6 @@ function MediaContent() {
                                                                 {file.name}
                                                             </p>
                                                             <p className="text-xs text-gray-500 mb-3">{file.size}</p>
-                                                            <div className="flex items-center gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
-                                                                <button
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        file.id && handleDeleteAsset(file.id.toString(), file.name, (file as any).s3Key, (file as any).private);
-                                                                    }}
-                                                                    className="px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                                    title="Delete"
-                                                                >
-                                                                    Delete
-                                                                </button>
-                                                            </div>
                                                         </div>
                                                     </div>
                                                 ))}
@@ -1822,9 +2087,14 @@ function MediaContent() {
                                             <p className="text-sm font-medium text-gray-900">"{deleteTarget.name}" is not empty</p>
                                         </div>
                                     </div>
-                                    <p className="text-xs text-gray-500">
-                                        This folder contains files or subfolders. Please delete or move all contents before deleting this folder.
+                                    <p className="text-xs text-gray-500 mb-3">
+                                        This folder contains files or subfolders. To delete this folder:
                                     </p>
+                                    <ol className="text-xs text-gray-600 space-y-1 list-decimal list-inside">
+                                        <li>Navigate inside the folder</li>
+                                        <li>Delete all files and subfolders inside it</li>
+                                        <li>Use the "Delete Folder" button to delete the empty folder</li>
+                                    </ol>
                                 </div>
                                 <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end">
                                     <button
@@ -2348,6 +2618,232 @@ function MediaContent() {
                 </div>
             )}
 
+            {/* Link Generation Modal */}
+            {isLinkGenerationModalOpen && linkGenerationModal && (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+                        {/* Header */}
+                        <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
+                                    <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-semibold text-gray-900">Generate Link</h3>
+                                    <p className="text-xs text-gray-500 truncate max-w-[200px]">{linkGenerationModal.name}</p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={handleCloseLinkGeneration}
+                                className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        {/* Content */}
+                        <div className="px-4 py-3 max-h-96 overflow-y-auto">
+                            {/* Expiry Options */}
+                            <div className="mb-3">
+                                <label className="block text-xs font-medium text-gray-700 mb-2">Link Expiry</label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        onClick={() => setLinkExpiryOption('1hour')}
+                                        className={`px-2.5 py-1.5 text-xs rounded border transition-colors ${linkExpiryOption === '1hour'
+                                            ? 'border-primary bg-primary/10 text-primary font-medium'
+                                            : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                                            }`}
+                                    >
+                                        1 Hour
+                                    </button>
+                                    <button
+                                        onClick={() => setLinkExpiryOption('24hours')}
+                                        className={`px-2.5 py-1.5 text-xs rounded border transition-colors ${linkExpiryOption === '24hours'
+                                            ? 'border-primary bg-primary/10 text-primary font-medium'
+                                            : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                                            }`}
+                                    >
+                                        24 Hours
+                                    </button>
+                                    <button
+                                        onClick={() => setLinkExpiryOption('7days')}
+                                        className={`px-2.5 py-1.5 text-xs rounded border transition-colors ${linkExpiryOption === '7days'
+                                            ? 'border-primary bg-primary/10 text-primary font-medium'
+                                            : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                                            }`}
+                                    >
+                                        7 Days
+                                    </button>
+                                    <button
+                                        onClick={() => setLinkExpiryOption('forever')}
+                                        className={`px-2.5 py-1.5 text-xs rounded border transition-colors ${linkExpiryOption === 'forever'
+                                            ? 'border-primary bg-primary/10 text-primary font-medium'
+                                            : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                                            }`}
+                                    >
+                                        Never Expires
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Generate Button */}
+                            <button
+                                onClick={handleGenerateAssetLink}
+                                disabled={isGeneratingLink}
+                                className="w-full px-3 py-2 text-xs font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 mb-3"
+                            >
+                                {isGeneratingLink ? (
+                                    <>
+                                        <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        Generating...
+                                    </>
+                                ) : (
+                                    'Generate Link'
+                                )}
+                            </button>
+
+                            {/* Generated Links */}
+                            {generatedLinks.length > 0 && (
+                                <div className="space-y-2">
+                                    <label className="block text-xs font-medium text-gray-700 mb-1.5">Generated Links ({generatedLinks.length})</label>
+                                    {generatedLinks.map((link, index) => {
+                                        const expirationInfo = link.generatedTime && link.expireIn
+                                            ? calculateUrlExpiration(link.generatedTime, link.expireIn)
+                                            : null;
+
+                                        return (
+                                            <div key={index} className={`rounded-lg p-2.5 border ${expirationInfo?.expired
+                                                ? 'bg-red-50 border-red-200'
+                                                : 'bg-gray-50 border-gray-200'
+                                                }`}>
+                                                <div className="flex items-center justify-between mb-1.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={`text-xs ${expirationInfo?.expired ? 'text-red-600' : 'text-gray-600'
+                                                            }`}>
+                                                            <svg className="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                            </svg>
+                                                            {link.expiry}
+                                                        </span>
+                                                        {expirationInfo && (
+                                                            <span className={`text-xs px-1.5 py-0.5 rounded ${expirationInfo.expired
+                                                                ? 'bg-red-100 text-red-700'
+                                                                : 'bg-green-100 text-green-700'
+                                                                }`}>
+                                                                {expirationInfo.timeLeft}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1">
+                                                        <button
+                                                            onClick={() => handleCopyGeneratedLink(link.url, index)}
+                                                            disabled={expirationInfo?.expired}
+                                                            className={`px-2 py-0.5 text-xs font-medium rounded transition-colors ${expirationInfo?.expired
+                                                                ? 'text-gray-400 cursor-not-allowed'
+                                                                : 'text-primary hover:bg-primary/10'
+                                                                }`}
+                                                        >
+                                                            {copiedLinkIndex === index ? 'Copied!' : 'Copy'}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleDeleteGeneratedUrl(index)}
+                                                            disabled={deletingLinkIndex === index}
+                                                            className="px-1.5 py-0.5 text-xs text-red-600 hover:bg-red-50 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            title="Delete"
+                                                        >
+                                                            {deletingLinkIndex === index ? (
+                                                                <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                                </svg>
+                                                            ) : (
+                                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                                </svg>
+                                                            )}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <div>
+                                                        <div className="flex items-center justify-between mb-0.5">
+                                                            <label className="text-xs font-medium text-gray-600">Signed URL</label>
+                                                            <button
+                                                                onClick={() => handleCopyGeneratedLink(link.url, index)}
+                                                                disabled={expirationInfo?.expired}
+                                                                className={`px-1.5 py-0.5 text-xs font-medium rounded transition-colors ${expirationInfo?.expired
+                                                                    ? 'text-gray-400 cursor-not-allowed'
+                                                                    : 'text-primary hover:bg-primary/10'
+                                                                    }`}
+                                                            >
+                                                                {copiedLinkIndex === index ? 'Copied!' : 'Copy'}
+                                                            </button>
+                                                        </div>
+                                                        <input
+                                                            type="text"
+                                                            value={link.url}
+                                                            readOnly
+                                                            className={`w-full px-2 py-1 text-xs bg-white border rounded font-mono ${expirationInfo?.expired
+                                                                ? 'border-red-200 text-gray-400'
+                                                                : 'border-gray-200 text-gray-700'
+                                                                }`}
+                                                            onClick={(e) => (e.target as HTMLInputElement).select()}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <div className="flex items-center justify-between mb-0.5">
+                                                            <label className="text-xs font-medium text-gray-600">S3 URL</label>
+                                                            <button
+                                                                onClick={() => {
+                                                                    navigator.clipboard.writeText(linkGenerationModal.s3Url);
+                                                                    const originalIndex = copiedS3UrlIndex;
+                                                                    setCopiedS3UrlIndex(index);
+                                                                    setTimeout(() => {
+                                                                        setCopiedS3UrlIndex(originalIndex === index ? null : originalIndex);
+                                                                    }, 2000);
+                                                                }}
+                                                                className="px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary/10 rounded transition-colors"
+                                                            >
+                                                                {copiedS3UrlIndex === index ? 'Copied!' : 'Copy'}
+                                                            </button>
+                                                        </div>
+                                                        <input
+                                                            type="text"
+                                                            value={linkGenerationModal.s3Url}
+                                                            readOnly
+                                                            className="w-full px-2 py-1 text-xs bg-white border border-gray-200 text-gray-700 rounded font-mono"
+                                                            onClick={(e) => (e.target as HTMLInputElement).select()}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-4 py-3 bg-gray-50 flex items-center justify-between border-t border-gray-200">
+                            <span className="text-xs text-gray-500">{generatedLinks.length} link{generatedLinks.length !== 1 ? 's' : ''} generated</span>
+                            <button
+                                onClick={handleCloseLinkGeneration}
+                                className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Asset Preview Modal */}
             <AssetPreviewModal
                 isOpen={isPreviewModalOpen}
@@ -2369,6 +2865,75 @@ function MediaContent() {
                 onLoadPage={handleLoadPreviewPage}
                 loadedPages={previewLoadedPages}
             />
+
+            {/* Private Asset Copy Warning Modal */}
+            {showPrivateAssetWarning && (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+                        {/* Header */}
+                        <div className="px-5 py-4 border-b border-gray-200">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <svg className="w-5 h-5 text-amber-600" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-semibold text-gray-900">Private Asset</h3>
+                                    <p className="text-xs text-gray-500 mt-0.5">Access Restricted</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="px-5 py-4">
+                            <div className="space-y-3">
+                                <p className="text-sm text-gray-700 leading-relaxed">
+                                    This is a private asset. Direct URLs only work within the admin panel at <span className="font-medium text-gray-900">pepcut.com</span> and are not accessible publicly.
+                                </p>
+                                <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                                    <div className="flex items-start gap-2">
+                                        <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <div className="flex-1">
+                                            <p className="text-xs font-medium text-blue-900 mb-1">Need public access?</p>
+                                            <p className="text-xs text-blue-700 leading-relaxed">
+                                                Use the <span className="font-semibold">Generate Link</span> option to create a publicly accessible URL with customizable expiration settings.
+                                            </p>
+                                            {privateAssetForWarning && (
+                                                <button
+                                                    onClick={() => {
+                                                        setShowPrivateAssetWarning(false);
+                                                        handleOpenLinkGeneration(privateAssetForWarning);
+                                                        setPrivateAssetForWarning(null);
+                                                    }}
+                                                    className="mt-2 text-xs font-medium text-blue-700 hover:text-blue-800 underline focus:outline-none"
+                                                >
+                                                    Generate URL
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-5 py-3 bg-gray-50 rounded-b-lg flex items-center justify-end">
+                            <button
+                                onClick={() => {
+                                    setShowPrivateAssetWarning(false);
+                                    setPrivateAssetForWarning(null);
+                                }}
+                                className="px-4 py-2 text-sm font-medium text-white bg-primary rounded hover:opacity-90 transition-opacity focus:outline-none"
+                            >
+                                OK
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
         </DashboardLayout>
     );
