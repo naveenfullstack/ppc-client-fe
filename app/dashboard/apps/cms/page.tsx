@@ -8,6 +8,7 @@ import { BiSearch } from "react-icons/bi";
 import { useCollections } from "@/shared/hooks/cms/useCollections";
 import { useDeleteCollection } from "@/shared/hooks/cms/useDeleteCollection";
 import ConfirmModal from "./[collectionId]/components/ConfirmModal";
+import { useToast } from "@/shared/components/alerts";
 
 export default function CMSPage() {
     const router = useRouter();
@@ -19,7 +20,7 @@ export default function CMSPage() {
         collectionId: string | null;
         collectionName: string | null;
     }>({ isOpen: false, collectionId: null, collectionName: null });
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toast = useToast();
 
     // Fetch collections from API
     const { data, isLoading, error } = useCollections();
@@ -28,12 +29,6 @@ export default function CMSPage() {
 
     // Delete mutation
     const deleteCollectionMutation = useDeleteCollection();
-
-    // Show toast notification
-    const showToast = (message: string, type: 'success' | 'error') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
-    };
 
     // Handle delete confirmation
     const handleDeleteClick = (collectionId: string, collectionName: string, e: React.MouseEvent) => {
@@ -47,14 +42,15 @@ export default function CMSPage() {
 
         deleteCollectionMutation.mutate(deleteModal.collectionId, {
             onSuccess: () => {
-                showToast('Collection deleted successfully!', 'success');
+                toast.success('Collection deleted!', {
+                    description: 'The collection has been removed.'
+                });
                 setDeleteModal({ isOpen: false, collectionId: null, collectionName: null });
             },
             onError: (error: any) => {
-                showToast(
-                    error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete collection',
-                    'error'
-                );
+                toast.error('Delete failed', {
+                    description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                });
                 setDeleteModal({ isOpen: false, collectionId: null, collectionName: null });
             }
         });
@@ -311,19 +307,6 @@ export default function CMSPage() {
                     cancelText="Cancel"
                     type="danger"
                 />
-
-                {/* Toast Notification */}
-                {toast && (
-                    <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
-                        <div
-                            className={`px-4 py-2 rounded-lg shadow-lg text-xs font-medium text-white ${
-                                toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'
-                            }`}
-                        >
-                            {toast.message}
-                        </div>
-                    </div>
-                )}
             </div>
         </DashboardLayout>
     );

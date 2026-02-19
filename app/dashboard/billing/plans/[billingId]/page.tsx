@@ -7,7 +7,7 @@ import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon, HiOutlineCheck as CheckIcon } from 'react-icons/hi2';
 import { BILLING_IDS } from '@/shared/config/billing';
 import Cookies from 'js-cookie';
-import Toast from '@/shared/components/Toast';
+import { useToast } from '@/shared/components/alerts';
 import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
 import { useSubscription } from '@/shared/hooks/useSubscription';
 
@@ -25,11 +25,7 @@ export default function BillingPlansPage() {
     const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
     const [isChangingPlan, setIsChangingPlan] = useState(false);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
-    const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({
-        show: false,
-        message: '',
-        type: 'success',
-    });
+    const toast = useToast();
 
     useEffect(() => {
         const saved = Cookies.get('pepcut_selected_workspace');
@@ -49,7 +45,9 @@ export default function BillingPlansPage() {
     const handlePlanAction = (planId: string, action: 'upgrade' | 'downgrade') => {
         const workspaceCookie = Cookies.get('pepcut_selected_workspace');
         if (!workspaceCookie) {
-            setToast({ show: true, message: 'No workspace selected', type: 'error' });
+            toast.error('Workspace required', {
+                description: 'Please select a workspace first.'
+            });
             return;
         }
 
@@ -63,14 +61,18 @@ export default function BillingPlansPage() {
         }
 
         if (!workspaceId) {
-            setToast({ show: true, message: 'Invalid workspace data', type: 'error' });
+            toast.error('Invalid workspace', {
+                description: 'Workspace data not found.'
+            });
             return;
         }
 
         // Get the selected plan data
         const selectedPlan = plans.find((plan: any) => plan.id === planId);
         if (!selectedPlan) {
-            setToast({ show: true, message: 'Invalid plan selected', type: 'error' });
+            toast.error('Invalid plan', {
+                description: 'The selected plan was not found.'
+            });
             return;
         }
 
@@ -107,7 +109,9 @@ export default function BillingPlansPage() {
             }
 
             if (!appIdToSend) {
-                setToast({ show: true, message: 'App ID not found for this subscription', type: 'error' });
+                toast.error('App ID missing', {
+                    description: 'App ID not found for this subscription.'
+                });
                 return;
             }
             queryParams.set('appId', appIdToSend);
@@ -122,13 +126,6 @@ export default function BillingPlansPage() {
 
     return (
         <DashboardLayout className="p-6 bg-gray-50">
-            {toast.show && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast({ ...toast, show: false })}
-                />
-            )}
             <div className="space-y-6">
                 {/* Header */}
                 <div className="flex items-center justify-between gap-4 max-w-4xl">

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { FiArrowLeft, FiCopy, FiCheck, FiTrash2, FiPlus, FiAlertTriangle, FiX } from "react-icons/fi";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import Toast from "@/shared/components/Toast";
+import { useToast } from "@/shared/components/alerts";
 import { useDNSRecords } from "@/shared/hooks/useDNSRecords";
 import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import Cookies from "js-cookie";
@@ -25,7 +25,7 @@ export default function ManageDNS() {
     const zoneId = params.zoneId as string;
 
     const [copiedValue, setCopiedValue] = useState<string | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toast = useToast();
     const [showAddModal, setShowAddModal] = useState(false);
     const [isAddingRecord, setIsAddingRecord] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -143,7 +143,9 @@ export default function ManageDNS() {
             // Get workspaceId from cookie
             const workspaceCookie = Cookies.get('pepcut_selected_workspace');
             if (!workspaceCookie) {
-                setToast({ message: 'Workspace not found', type: 'error' });
+                toast.error('Workspace missing', {
+                    description: 'Please select a workspace first.'
+                });
                 setIsAddingRecord(false);
                 return;
             }
@@ -251,7 +253,9 @@ export default function ManageDNS() {
                 requestBody
             );
 
-            setToast({ message: 'DNS record added successfully', type: 'success' });
+            toast.success('DNS record added!', {
+                description: 'Your record is now active.'
+            });
             setShowAddModal(false);
             setNewRecord({
                 type: "A", name: "", value: "", ttl: 3600, priority: "", proxied: false,
@@ -264,15 +268,11 @@ export default function ManageDNS() {
 
             // Refresh DNS records list
             refetch();
-
-            setTimeout(() => setToast(null), 3000);
         } catch (error: any) {
             console.error('Error adding DNS record:', error);
-            setToast({
-                message: error.response?.data?.error || error.message || 'Failed to add DNS record',
-                type: 'error'
+            toast.error('Failed to add record', {
+                description: error.response?.data?.error || error.message || 'Please try again.'
             });
-            setTimeout(() => setToast(null), 5000);
         } finally {
             setIsAddingRecord(false);
         }
@@ -292,8 +292,9 @@ export default function ManageDNS() {
 
         const workspaceCookie = Cookies.get('pepcut_selected_workspace');
         if (!workspaceCookie) {
-            setToast({ message: 'Workspace not found', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Workspace missing', {
+                description: 'Please select a workspace first.'
+            });
             return;
         }
 
@@ -307,21 +308,19 @@ export default function ManageDNS() {
                 API_ENDPOINTS.DNS_DELETE(zoneId, workspaceId, recordToDelete.id)
             );
 
-            setToast({ message: 'DNS record deleted successfully', type: 'success' });
+            toast.success('DNS record deleted!', {
+                description: 'The record has been removed.'
+            });
             setShowDeleteModal(false);
             setRecordToDelete(null);
 
             // Refresh DNS records list
             refetch();
-
-            setTimeout(() => setToast(null), 3000);
         } catch (error: any) {
             console.error('Error deleting DNS record:', error);
-            setToast({
-                message: error.response?.data?.error || error.message || 'Failed to delete DNS record',
-                type: 'error'
+            toast.error('Failed to delete record', {
+                description: error.response?.data?.error || error.message || 'Please try again.'
             });
-            setTimeout(() => setToast(null), 5000);
         } finally {
             setIsDeletingRecord(false);
         }
@@ -1526,15 +1525,6 @@ export default function ManageDNS() {
                             </div>
                         </div>
                     </div>
-                )}
-
-                {/* Toast */}
-                {toast && (
-                    <Toast
-                        message={toast.message}
-                        type={toast.type}
-                        onClose={() => setToast(null)}
-                    />
                 )}
             </div>
         </DashboardLayout>

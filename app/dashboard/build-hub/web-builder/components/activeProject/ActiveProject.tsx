@@ -9,7 +9,7 @@ import { VscLoading } from "react-icons/vsc";
 import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/shared/config/api";
 import { uploadToS3, generateSignedUrl } from "@/shared/utils/s3Upload";
 import { getAuthToken } from "@/shared/utils/auth";
-import Toast from "@/shared/components/Toast";
+import { useToast } from "@/shared/components/alerts";
 
 interface Attachment {
     assetId: string;
@@ -87,7 +87,7 @@ export default function ActiveProject({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
     const [approvingProcessId, setApprovingProcessId] = useState<string | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
+    const toast = useToast();
 
     // Handle approving a process step
     const handleApproveProcess = async (requestId: string, processId: string) => {
@@ -112,7 +112,9 @@ export default function ActiveProject({
             console.log('Process approved successfully:', response.data);
 
             // Show success toast
-            setToast({ message: 'Process approved successfully!', type: 'success' });
+            toast.success('Process approved!', {
+                description: 'The process has been approved successfully.'
+            });
 
             // Refresh the dev requests to show updated data
             // Parent component should handle refetching
@@ -120,9 +122,8 @@ export default function ActiveProject({
 
         } catch (error: any) {
             console.error('Error approving process:', error);
-            setToast({
-                message: error.response?.data?.message || error.message || 'Failed to approve process. Please try again.',
-                type: 'error'
+            toast.error('Approval failed', {
+                description: error.response?.data?.message || error.message || 'Failed to approve process. Please try again.'
             });
         } finally {
             setApprovingProcessId(null);
@@ -141,11 +142,15 @@ export default function ActiveProject({
                 window.open(result.signedUrl, '_blank');
             } else {
                 console.error('Failed to generate signed URL:', result.error);
-                setToast({ message: 'Failed to open file. Please try again.', type: 'error' });
+                toast.error('File access failed', {
+                    description: 'Failed to open file. Please try again.'
+                });
             }
         } catch (error) {
             console.error('Error opening attachment:', error);
-            setToast({ message: 'Failed to open file. Please try again.', type: 'error' });
+            toast.error('File access failed', {
+                description: 'Failed to open file. Please try again.'
+            });
         }
     };
 
@@ -807,15 +812,6 @@ export default function ActiveProject({
                     </div>
                 )}
             </div>
-
-            {/* Toast Notification */}
-            {toast && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
-            )}
 
             {/* Development Requests List */}
             {!showRequestForm && devRequests.length > 0 && (

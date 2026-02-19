@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import QueryProvider from "@/shared/providers/QueryProvider";
+import { ToastProvider } from "@/shared/components/alerts";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -60,7 +61,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryProvider>
-          {children}
+          <ToastProvider>
+            {children}
+          </ToastProvider>
         </QueryProvider>
       </body>
     </html>

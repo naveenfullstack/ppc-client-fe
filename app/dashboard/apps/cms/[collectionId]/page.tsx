@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { useToast } from "@/shared/components/alerts";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiArrowLeft, FiChevronRight } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
@@ -40,13 +41,13 @@ export default function CollectionDetailPage() {
     const router = useRouter();
     const params = useParams();
     const collectionId = params.collectionId as string;
+    const toast = useToast();
     const [searchQuery, setSearchQuery] = useState("");
     const [navigationPath, setNavigationPath] = useState<NavigationPath[]>([]);
     const [isAddRecordModalOpen, setIsAddRecordModalOpen] = useState(false);
     const [newRecordData, setNewRecordData] = useState<any>({});
     const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
     const [editingRecordIndex, setEditingRecordIndex] = useState<number | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -82,12 +83,6 @@ export default function CollectionDetailPage() {
         })
     );
 
-    // Show toast notification
-    const showToast = (message: string, type: 'success' | 'error') => {
-        setToast({ message, type });
-        setTimeout(() => setToast(null), 3000);
-    };
-
     // Handle drag end
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -110,13 +105,14 @@ export default function CollectionDetailPage() {
                 { records: reorderedData },
                 {
                     onSuccess: () => {
-                        showToast('Records reordered successfully!', 'success');
+                        toast.success('Records reordered successfully!', {
+                            description: 'Your changes have been saved.'
+                        });
                     },
                     onError: (error: any) => {
-                        showToast(
-                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to reorder records',
-                            'error'
-                        );
+                        toast.error('Failed to reorder records', {
+                            description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                        });
                     }
                 }
             );
@@ -144,13 +140,14 @@ export default function CollectionDetailPage() {
                     { records: updatedRecords },
                     {
                         onSuccess: () => {
-                            showToast('Items reordered successfully!', 'success');
+                            toast.success('Items reordered successfully!', {
+                                description: 'Your changes have been saved.'
+                            });
                         },
                         onError: (error: any) => {
-                            showToast(
-                                error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to reorder items',
-                                'error'
-                            );
+                            toast.error('Failed to reorder items', {
+                                description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                            });
                         }
                     }
                 );
@@ -261,14 +258,125 @@ export default function CollectionDetailPage() {
         return schema;
     };
 
-    // Get column names from current data
+    // Get column names from current schema (not from records)
     const columns = useMemo(() => {
-        const currentData = getCurrentData();
-        if (!currentData || currentData.length === 0) return [];
         const currentSchema = getCurrentSchema();
-        const flattened = flattenObject(currentData[0], currentSchema);
-        return Object.keys(flattened);
+        if (!currentSchema || Object.keys(currentSchema).length === 0) {
+            // Fallback to first record if schema is empty
+            const currentData = getCurrentData();
+            if (!currentData || currentData.length === 0) return [];
+            const flattened = flattenObject(currentData[0], currentSchema);
+            return Object.keys(flattened);
+        }
+        
+        // Get all column names from schema
+        const getColumnsFromSchema = (schema: any, prefix = ''): string[] => {
+            const cols: string[] = [];
+            Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
+                // Skip schema metadata keys
+                if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+                    return;
+                }
+                
+                const fullKey = prefix ? `${prefix}.${key}` : key;
+                
+                // For arrays and objects, just show the field name (they'll be clickable)
+                if (fieldDef?.isArray || fieldDef?.type === 'array' || fieldDef?.type === 'object') {
+                    cols.push(fullKey);
+                } else if (fieldDef?.fields && typeof fieldDef.fields === 'object') {
+                    // Nested object - flatten its fields
+                    cols.push(...getColumnsFromSchema(fieldDef.fields, fullKey));
+                } else {
+                    cols.push(fullKey);
+                }
+            });
+            return cols;
+        };
+        
+        return ['id', ...getColumnsFromSchema(currentSchema)];
     }, [collectionData, navigationPath]);
+
+    // Migrate all records to current schema on load
+    useEffect(() => {
+        if (!collectionData || !mounted) return;
+        
+        // Check if any record is missing schema fields
+        const currentSchema = collectionData.schema;
+        const needsMigration = collectionData.records.some(record => {
+            return Object.keys(currentSchema).some(key => {
+                if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+                    return false;
+                }
+                return !(key in record);
+            });
+        });
+        
+        if (needsMigration) {
+            // Migrate all records to match schema
+            const migratedRecords = collectionData.records.map(record => 
+                migrateRecordToSchema(record, currentSchema)
+            );
+            
+            // Update collection with migrated records
+            updateCollectionMutation.mutate(
+                { records: migratedRecords },
+                {
+                    onSuccess: () => {
+                        console.log('Records migrated to new schema');
+                    },
+                    onError: (error: any) => {
+                        console.error('Failed to migrate records:', error);
+                    }
+                }
+            );
+        }
+    }, [collectionData?.schema, mounted]);
+
+    // Migrate record to match current schema (add missing fields)
+    const migrateRecordToSchema = (record: any, schema: any): any => {
+        const migratedRecord = { ...record };
+        
+        Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
+            // Skip metadata keys
+            if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+                return;
+            }
+            
+            // If field doesn't exist in record, add it with default value
+            if (!(key in migratedRecord)) {
+                if (fieldDef?.isArray) {
+                    migratedRecord[key] = [];
+                } else if (fieldDef?.type === 'object' && fieldDef?.fields) {
+                    migratedRecord[key] = generateRecordFromSchema(fieldDef.fields);
+                } else {
+                    // Set default based on type
+                    switch (fieldDef?.type) {
+                        case 'string':
+                        case 'email':
+                        case 'image':
+                            migratedRecord[key] = '';
+                            break;
+                        case 'number':
+                        case 'int32':
+                        case 'int64':
+                        case 'double':
+                            migratedRecord[key] = 0;
+                            break;
+                        case 'boolean':
+                            migratedRecord[key] = false;
+                            break;
+                        case 'array':
+                            migratedRecord[key] = [];
+                            break;
+                        default:
+                            migratedRecord[key] = '';
+                    }
+                }
+            }
+        });
+        
+        return migratedRecord;
+    };
 
     // Handle opening add record modal
     const handleOpenAddRecord = () => {
@@ -303,9 +411,61 @@ export default function CollectionDetailPage() {
         }));
     };
 
+    // Validate required fields in record data
+    const validateRequiredFields = (data: any, schema: any): { isValid: boolean; missingFields: string[] } => {
+        const missingFields: string[] = [];
+        
+        const checkFields = (currentData: any, currentSchema: any, prefix: string = '') => {
+            Object.entries(currentSchema).forEach(([key, fieldDef]: [string, any]) => {
+                // Skip metadata keys
+                if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+                    return;
+                }
+
+                const fieldPath = prefix ? `${prefix}.${key}` : key;
+                const value = currentData[key];
+
+                // Check if field is required and empty
+                if (fieldDef.required === true) {
+                    const isEmpty = value === undefined || 
+                                   value === null || 
+                                   value === '' || 
+                                   (Array.isArray(value) && value.length === 0);
+                    
+                    if (isEmpty) {
+                        // Capitalize field name for display
+                        const displayName = key.charAt(0).toUpperCase() + key.slice(1);
+                        missingFields.push(displayName);
+                    }
+                }
+
+                // Recursively check nested object fields
+                if (fieldDef.type === 'object' && fieldDef.fields && value && typeof value === 'object') {
+                    checkFields(value, fieldDef.fields, fieldPath);
+                }
+
+                // Note: We don't validate array items as they're added separately
+            });
+        };
+
+        checkFields(data, schema);
+        return { isValid: missingFields.length === 0, missingFields };
+    };
+
     // Handle saving new record
     const handleSaveRecord = () => {
         if (!collectionData) return;
+
+        // Validate required fields
+        const currentSchema = getCurrentSchema();
+        const validation = validateRequiredFields(newRecordData, currentSchema);
+        
+        if (!validation.isValid) {
+            toast.error(
+                `Please fill in required fields: ${validation.missingFields.join(', ')}`
+            );
+            return;
+        }
 
         if (navigationPath.length === 0) {
             // Root level - save to main records
@@ -331,19 +491,18 @@ export default function CollectionDetailPage() {
                 { records: updatedRecords },
                 {
                     onSuccess: () => {
-                        showToast(
-                            modalMode === 'edit' ? 'Record updated successfully!' : 'Record added successfully!',
-                            'success'
+                        toast.success(
+                            modalMode === 'edit' ? 'Record updated!' : 'Record added!',
+                            { description: 'Your changes have been saved to the collection.' }
                         );
                         setIsAddRecordModalOpen(false);
                         setNewRecordData({});
                         setEditingRecordIndex(null);
                     },
                     onError: (error: any) => {
-                        showToast(
-                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save record',
-                            'error'
-                        );
+                        toast.error('Failed to save record', {
+                            description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                        });
                     }
                 }
             );
@@ -385,19 +544,18 @@ export default function CollectionDetailPage() {
                 { records: updatedRecords },
                 {
                     onSuccess: () => {
-                        showToast(
-                            modalMode === 'edit' ? 'Item updated successfully!' : 'Item added successfully!',
-                            'success'
+                        toast.success(
+                            modalMode === 'edit' ? 'Item updated!' : 'Item added!',
+                            { description: 'Your changes have been saved.' }
                         );
                         setIsAddRecordModalOpen(false);
                         setNewRecordData({});
                         setEditingRecordIndex(null);
                     },
                     onError: (error: any) => {
-                        showToast(
-                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save item',
-                            'error'
-                        );
+                        toast.error('Failed to save item', {
+                            description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                        });
                     }
                 }
             );
@@ -500,13 +658,14 @@ export default function CollectionDetailPage() {
                 { records: updatedRecords.filter((_, i) => i !== confirmModal.recordIndex) },
                 {
                     onSuccess: () => {
-                        showToast('Record deleted successfully!', 'success');
+                        toast.success('Record deleted!', {
+                            description: 'The record has been removed from the collection.'
+                        });
                     },
                     onError: (error: any) => {
-                        showToast(
-                            error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete record',
-                            'error'
-                        );
+                        toast.error('Failed to delete record', {
+                            description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                        });
                     }
                 }
             );
@@ -517,16 +676,15 @@ export default function CollectionDetailPage() {
             { records: updatedRecords },
             {
                 onSuccess: () => {
-                    showToast(
-                        confirmModal.isNestedDelete ? 'Item deleted successfully!' : 'Record deleted successfully!',
-                        'success'
+                    toast.success(
+                        confirmModal.isNestedDelete ? 'Item deleted!' : 'Record deleted!',
+                        { description: 'The item has been removed.' }
                     );
                 },
                 onError: (error: any) => {
-                    showToast(
-                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete',
-                        'error'
-                    );
+                    toast.error('Failed to delete', {
+                        description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                    });
                 }
             }
         );
@@ -560,6 +718,27 @@ export default function CollectionDetailPage() {
     const handleSaveObjectField = () => {
         if (!collectionData || !editingObjectField) return;
 
+        // Get the schema for the object field being edited
+        let objectSchema = collectionData.schema;
+        for (const key of editingObjectField.fieldPath) {
+            if (objectSchema[key]) {
+                const fieldDef = objectSchema[key];
+                if (fieldDef.fields) {
+                    objectSchema = fieldDef.fields;
+                }
+            }
+        }
+
+        // Validate required fields
+        const validation = validateRequiredFields(newRecordData, objectSchema);
+        
+        if (!validation.isValid) {
+            toast.error('Missing required fields', {
+                description: `Please fill in: ${validation.missingFields.join(', ')}`
+            });
+            return;
+        }
+
         const updatedRecords = [...collectionData.records];
         const record = { ...updatedRecords[editingObjectField.recordIndex] };
 
@@ -580,16 +759,17 @@ export default function CollectionDetailPage() {
             { records: updatedRecords },
             {
                 onSuccess: () => {
-                    showToast('Object updated successfully!', 'success');
+                    toast.success('Object updated!', {
+                        description: 'Your changes have been saved.'
+                    });
                     setIsAddRecordModalOpen(false);
                     setNewRecordData({});
                     setEditingObjectField(null);
                 },
                 onError: (error: any) => {
-                    showToast(
-                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to save object',
-                        'error'
-                    );
+                    toast.error('Failed to save object', {
+                        description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                    });
                 }
             }
         );
@@ -639,15 +819,16 @@ export default function CollectionDetailPage() {
             { records: updatedRecords },
             {
                 onSuccess: () => {
-                    showToast(`${selectedRecords.length} record(s) deleted successfully!`, 'success');
+                    toast.success('Records deleted!', {
+                        description: `${selectedRecords.length} record(s) have been removed.`
+                    });
                     setSelectedRecords([]);
                     setBulkDeleteModal(false);
                 },
                 onError: (error: any) => {
-                    showToast(
-                        error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to delete records',
-                        'error'
-                    );
+                    toast.error('Failed to delete records', {
+                        description: error.response?.data?.error || error.response?.data?.message || error.message || 'Please try again.'
+                    });
                     setBulkDeleteModal(false);
                 }
             }
@@ -710,7 +891,7 @@ export default function CollectionDetailPage() {
                     </div>
                 </div>
             ) : (
-                <div className="p-6 overflow-x-hidden">
+                <div className="p-6 max-w-full overflow-x-hidden">
                     {/* Header */}
                     <div className="mb-6">
                         <div className="flex items-center gap-3 mb-4">
@@ -812,14 +993,14 @@ export default function CollectionDetailPage() {
                         </div>
                     ) : (
                         <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                            <div className="overflow-x-auto">
+                            <div className="overflow-x-auto w-full" style={{ maxWidth: '100%' }}>
                                 <DndContext
                                     sensors={sensors}
                                     collisionDetection={closestCenter}
                                     onDragEnd={handleDragEnd}
                                     modifiers={[restrictToVerticalAxis]}
                                 >
-                                    <table className="w-full min-w-max text-xs">
+                                    <table className="w-full text-xs" style={{ minWidth: 'max-content' }}>
                                         <thead>
                                             <tr className="bg-gray-50 border-b border-gray-200">
                                                 <th className="py-2.5 px-2 text-xs font-medium text-gray-600 w-[30px]">
@@ -841,7 +1022,7 @@ export default function CollectionDetailPage() {
                                                         {column}
                                                     </th>
                                                 ))}
-                                                <th className="text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap">Actions</th>
+                                                <th className="sticky right-0 bg-gray-50 text-right py-2.5 px-4 text-xs font-medium text-gray-600 min-w-[120px] whitespace-nowrap border-l border-gray-200">Actions</th>
                                             </tr>
                                         </thead>
                                         <SortableContext
@@ -937,27 +1118,6 @@ export default function CollectionDetailPage() {
                         cancelText="Cancel"
                         type="danger"
                     />
-
-                    {/* Toast Notification */}
-                    {toast && (
-                        <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
-                            <div className={`px-4 py-3 rounded shadow-lg flex items-center gap-3 ${toast.type === 'success'
-                                ? 'bg-green-500 text-white'
-                                : 'bg-red-500 text-white'
-                                }`}>
-                                {toast.type === 'success' ? (
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                    </svg>
-                                ) : (
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                )}
-                                <span className="text-sm font-medium">{toast.message}</span>
-                            </div>
-                        </div>
-                    )}
                 </div>
             )}
         </DashboardLayout>
@@ -1115,7 +1275,7 @@ function SortableRow({
             })}
 
             {/* Actions Column */}
-            <td className="py-3 px-4">
+            <td className="sticky right-0 bg-white py-3 px-4 border-l border-gray-200">
                 <div className="flex items-center justify-end gap-3">
                     <button
                         onClick={(e) => {

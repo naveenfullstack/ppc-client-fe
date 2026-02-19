@@ -119,7 +119,7 @@ export default function DefaultSideMenu() {
                 sameSite: 'lax',
                 path: '/'
             });
-            
+
             // Hard refresh to reload all data for the new workspace
             window.location.reload();
         }
@@ -192,12 +192,6 @@ export default function DefaultSideMenu() {
                     />
 
                     <MenuItem
-                        icon={<TbWorldWww className={IconSize} />}
-                        label="Domain"
-                        href="/dashboard/domain"
-                    />
-
-                    <MenuItem
                         icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
                         href="/dashboard/marketplace"
@@ -219,6 +213,12 @@ export default function DefaultSideMenu() {
                         icon={<MdLockOutline className={IconSize} />}
                         label="Password Manager"
                         href="/dashboard/password-manager"
+                    />
+
+                    <MenuItem
+                        icon={<TbWorldWww className={IconSize} />}
+                        label="Domain"
+                        href="/dashboard/domain"
                     />
 
                     {/* CMS App - Only show if user has subscribed */}

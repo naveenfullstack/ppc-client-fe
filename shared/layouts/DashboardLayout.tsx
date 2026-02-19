@@ -31,9 +31,9 @@ export default function DashboardLayout({ children, className = "", requireDeskt
                 <div className="min-[900px]:flex max-[900px]:hidden w-full max-w-[250px]">
                     <DefaultSideMenu />
                 </div>
-                <div className="w-full flex flex-col h-screen">
+                <div className="w-full flex flex-col h-screen overflow-x-hidden">
                     <DefaultHeader />
-                    <div className={`flex-1 overflow-y-auto bg-gray-50 ${className}`}>
+                    <div className={`flex-1 overflow-y-auto overflow-x-hidden bg-gray-50 ${className}`}>
                         {requireDesktop && !isLargeScreen ? (
                             <div className="flex items-center justify-center min-h-[calc(100vh-200px)] p-6">
                                 <div className="text-center max-w-md">

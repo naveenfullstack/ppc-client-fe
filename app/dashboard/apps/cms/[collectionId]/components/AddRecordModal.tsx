@@ -26,7 +26,7 @@ interface AddRecordModalProps {
     newRecordData: any;
     onInputChange: (field: string, value: any) => void;
     onSave: () => void;
-    mode?: 'add' | 'edit';
+    mode?: 'add' | 'edit' | 'view';
     editingObjectFieldName?: string;
 }
 
@@ -207,6 +207,11 @@ export default function AddRecordModal({
         let schema = currentSchema;
         
         for (const fieldName of modalNavigationPath) {
+            // Skip numeric indices (array item indices)
+            if (!isNaN(Number(fieldName))) {
+                continue;
+            }
+            
             if (schema[fieldName]) {
                 const fieldDef = schema[fieldName];
                 // For arrays, get the fields inside the array definition
@@ -235,7 +240,12 @@ export default function AddRecordModal({
             return currentData;
         }
         
-        return getNestedValue(currentData, modalNavigationPath) || {};
+        let data = currentData;
+        for (const key of modalNavigationPath) {
+            if (data === null || data === undefined) return {};
+            data = data[key];
+        }
+        return data || {};
     };
 
     // Navigate into an array field
@@ -248,6 +258,16 @@ export default function AddRecordModal({
         if (modalNavigationPath.length > 0) {
             setModalNavigationPath(modalNavigationPath.slice(0, -1));
         }
+    };
+
+    // Navigate into a specific array item's nested field
+    const handleNavigateIntoArrayItem = (arrayItemIndex: number, fieldName: string) => {
+        // We need to update the modal navigation to point to the specific nested field
+        // The current path already points to an array, now we go deeper into a specific item's field
+        const currentPath = [...modalNavigationPath];
+        currentPath.push(`${arrayItemIndex}`); // Add array index
+        currentPath.push(fieldName); // Add field name
+        setModalNavigationPath(currentPath);
     };
 
     // Handle input change for current level
@@ -346,18 +366,9 @@ export default function AddRecordModal({
     const isInsideArray = (): boolean => {
         if (modalNavigationPath.length === 0) return false;
         
-        let schema = currentSchema;
-        for (const fieldName of modalNavigationPath) {
-            const fieldDef = schema[fieldName];
-            if (fieldDef?.isArray) {
-                return true;
-            }
-            if (fieldDef?.fields) {
-                schema = fieldDef.fields;
-            }
-        }
-        
-        return false;
+        // Get current data to check if it's an array
+        const currentModalData = getCurrentModalData();
+        return Array.isArray(currentModalData);
     };
 
     // Render form field based on schema definition
@@ -428,7 +439,8 @@ export default function AddRecordModal({
                                                     const updatedObject = { ...objectValue, [nestedKey]: e.target.checked };
                                                     handleLocalInputChange(key, updatedObject);
                                                 }}
-                                                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                                disabled={mode === 'view'}
+                                                className={`w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 ${mode === 'view' ? 'cursor-not-allowed' : ''}`}
                                             />
                                             <span className="text-xs font-medium text-gray-700">{nestedDisplayName}</span>
                                         </label>
@@ -449,8 +461,9 @@ export default function AddRecordModal({
                                             const updatedObject = { ...objectValue, [nestedKey]: value };
                                             handleLocalInputChange(key, updatedObject);
                                         }}
+                                        disabled={mode === 'view'}
                                         placeholder={`Enter ${nestedDisplayName.toLowerCase()}`}
-                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                        className={`w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 ${mode === 'view' ? 'bg-gray-50 cursor-not-allowed' : ''}`}
                                     />
                                 </div>
                             );
@@ -611,7 +624,8 @@ export default function AddRecordModal({
                                 value={imageUrl}
                                 onChange={(e) => handleLocalInputChange(key, e.target.value)}
                                 placeholder="https://..."
-                                className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                                disabled={mode === 'view'}
+                                className={`w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 ${mode === 'view' ? 'bg-gray-50 cursor-not-allowed' : ''}`}
                             />
                         </>
                     )}
@@ -629,7 +643,8 @@ export default function AddRecordModal({
                     value={currentLevelData[key] || ''}
                     onChange={(e) => handleLocalInputChange(key, inputType === 'number' ? parseFloat(e.target.value) || 0 : e.target.value)}
                     placeholder={`Enter ${displayName.toLowerCase()}`}
-                    className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                    disabled={mode === 'view'}
+                    className={`w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 ${mode === 'view' ? 'bg-gray-50 cursor-not-allowed' : ''}`}
                 />
             </div>
         );
@@ -645,9 +660,11 @@ export default function AddRecordModal({
                 <div className="px-4 py-3 border-b border-gray-200">
                     <div className="flex items-center justify-between mb-2">
                         <h2 className="text-sm font-semibold text-gray-900">
-                            {editingObjectFieldName 
-                                ? `Edit ${capitalizeFieldName(editingObjectFieldName)}` 
-                                : `${mode === 'edit' ? 'Edit' : 'Add New'} Record`
+                            {mode === 'view'
+                                ? 'View Record'
+                                : editingObjectFieldName 
+                                    ? `Edit ${capitalizeFieldName(editingObjectFieldName)}` 
+                                    : `${mode === 'edit' ? 'Edit' : 'Add New'} Record`
                             }
                         </h2>
                         <button
@@ -669,17 +686,25 @@ export default function AddRecordModal({
                             >
                                 Root
                             </button>
-                            {modalNavigationPath.map((field, idx) => (
-                                <div key={idx} className="flex items-center gap-1">
-                                    <FiChevronRight className="text-xs text-gray-400" />
-                                    <button
-                                        onClick={() => setModalNavigationPath(modalNavigationPath.slice(0, idx + 1))}
-                                        className={`hover:text-gray-700 ${idx === modalNavigationPath.length - 1 ? 'font-medium text-gray-700' : 'hover:underline'}`}
-                                    >
-                                        {capitalizeFieldName(field)}
-                                    </button>
-                                </div>
-                            ))}
+                            {modalNavigationPath.map((field, idx) => {
+                                // Check if this is a numeric index (array item)
+                                const isNumeric = !isNaN(Number(field));
+                                const displayLabel = isNumeric 
+                                    ? `Item ${parseInt(field) + 1}` 
+                                    : capitalizeFieldName(field);
+                                
+                                return (
+                                    <div key={idx} className="flex items-center gap-1">
+                                        <FiChevronRight className="text-xs text-gray-400" />
+                                        <button
+                                            onClick={() => setModalNavigationPath(modalNavigationPath.slice(0, idx + 1))}
+                                            className={`hover:text-gray-700 ${idx === modalNavigationPath.length - 1 ? 'font-medium text-gray-700' : 'hover:underline'}`}
+                                        >
+                                            {displayLabel}
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </div>
@@ -707,13 +732,15 @@ export default function AddRecordModal({
                                         {arrayItems.length} item{arrayItems.length !== 1 ? 's' : ''}
                                     </p>
                                 </div>
-                                <button
-                                    onClick={handleAddArrayItem}
-                                    className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
-                                >
-                                    <FiPlus className="text-xs" />
-                                    Add Item
-                                </button>
+                                {mode !== 'view' && (
+                                    <button
+                                        onClick={handleAddArrayItem}
+                                        className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors flex items-center gap-1"
+                                    >
+                                        <FiPlus className="text-xs" />
+                                        Add Item
+                                    </button>
+                                )}
                             </div>
                             
                             {arrayItems.length === 0 ? (
@@ -721,8 +748,8 @@ export default function AddRecordModal({
                                     <svg className="w-10 h-10 mx-auto text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                                     </svg>
-                                    <p className="text-xs text-gray-600 font-medium mb-1">No items yet</p>
-                                    <p className="text-[11px] text-gray-500">Click "Add Item" to create your first entry</p>
+                                    <p className="text-xs text-gray-600 font-medium mb-1">{mode === 'view' ? 'No data' : 'No items yet'}</p>
+                                    <p className="text-[11px] text-gray-500">{mode === 'view' ? 'This array is empty' : 'Click "Add Item" to create your first entry'}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -734,17 +761,33 @@ export default function AddRecordModal({
                                                 </div>
                                             </div>
                                             <div className="text-xs text-gray-600 space-y-1">
-                                                {Object.entries(item).map(([key, value]) => (
-                                                    <div key={key} className="flex gap-2">
-                                                        <span className="font-medium text-gray-700 min-w-[80px]">{capitalizeFieldName(key)}:</span>
-                                                        <span className="text-gray-600">
-                                                            {Array.isArray(value) ? `[${value.length} items]` : 
-                                                             typeof value === 'object' && value !== null ? '[Object]' : 
-                                                             value === '' ? <span className="italic text-gray-400">empty</span> :
-                                                             String(value)}
-                                                        </span>
-                                                    </div>
-                                                ))}
+                                                {Object.entries(item).map(([key, value]) => {
+                                                    const isNestedArray = Array.isArray(value);
+                                                    const isNestedObject = typeof value === 'object' && value !== null && !isNestedArray;
+                                                    const canNavigate = isNestedArray || isNestedObject;
+                                                    
+                                                    return (
+                                                        <div key={key} className="flex gap-2 items-center">
+                                                            <span className="font-medium text-gray-700 min-w-[80px]">{capitalizeFieldName(key)}:</span>
+                                                            {canNavigate ? (
+                                                                <button
+                                                                    onClick={() => {
+                                                                        // Navigate into nested array or object
+                                                                        handleNavigateIntoArrayItem(idx, key);
+                                                                    }}
+                                                                    className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                                                                >
+                                                                    {isNestedArray ? `[${value.length} items]` : '[Object]'}
+                                                                    <FiChevronRight className="text-xs" />
+                                                                </button>
+                                                            ) : (
+                                                                <span className="text-gray-600">
+                                                                    {value === '' ? <span className="italic text-gray-400">empty</span> : String(value)}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
                                             </div>
                                         </div>
                                     ))}
@@ -768,17 +811,19 @@ export default function AddRecordModal({
                         onClick={onClose}
                         className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
                     >
-                        Cancel
+                        {mode === 'view' ? 'Close' : 'Cancel'}
                     </button>
-                    <button
-                        onClick={() => {
-                            onSave();
-                            setModalNavigationPath([]);
-                        }}
-                        className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors"
-                    >
-                        {mode === 'edit' ? 'Update' : 'Save'} Record
-                    </button>
+                    {mode !== 'view' && (
+                        <button
+                            onClick={() => {
+                                onSave();
+                                setModalNavigationPath([]);
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors"
+                        >
+                            {mode === 'edit' ? 'Update' : 'Save'} Record
+                        </button>
+                    )}
                 </div>
             </div>
             

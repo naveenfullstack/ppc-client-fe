@@ -43,7 +43,7 @@ export const useCollection = (collectionId: string, options?: Partial<UseQueryOp
             return response.data;
         },
         enabled: typeof window !== 'undefined' && !!collectionId && (options?.enabled !== false),
-        staleTime: 1000 * 60 * 5, // 5 minutes
+        staleTime: 1000 * 30, // 30 seconds - shorter cache to reflect schema updates faster
         ...options,
     });
 };

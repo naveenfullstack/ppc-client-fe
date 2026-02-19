@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
+import { useToast } from "@/shared/components/alerts";
 import Cookies from "js-cookie";
 import SEODetailView from "../seo/SEODetailView";
 
@@ -17,7 +18,7 @@ export default function SEOTab() {
     const [seoPages, setSeoPages] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [isScanning, setIsScanning] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toast = useToast();
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [loadingDetail, setLoadingDetail] = useState(false);
     const [showAddSEOModal, setShowAddSEOModal] = useState(false);
@@ -80,8 +81,9 @@ export default function SEOTab() {
         const urls = getProductionDomainUrls();
 
         if (urls.length === 0) {
-            setToast({ message: 'No production domain found. Please add a domain first.', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('No domain found', {
+                description: 'Please add a production domain first.'
+            });
             return;
         }
 
@@ -115,14 +117,17 @@ export default function SEOTab() {
                 }));
 
                 setSeoPages(transformedResults);
-                setToast({ message: `Successfully scanned ${response.data.successful} pages`, type: 'success' });
+                toast.success('Scan completed!', {
+                    description: `Successfully scanned ${response.data.successful} pages.`
+                });
             }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to scan SEO';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Scan failed', {
+                description: errorMessage
+            });
         } finally {
             setIsScanning(false);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
@@ -130,26 +135,31 @@ export default function SEOTab() {
         setDeletingId(url);
         try {
             setSeoPages(prev => prev.filter(page => page.url !== url));
-            setToast({ message: 'SEO entry removed', type: 'success' });
+            toast.success('Entry removed', {
+                description: 'SEO entry has been deleted.'
+            });
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to delete SEO entry';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Delete failed', {
+                description: errorMessage
+            });
         } finally {
             setDeletingId(null);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
     const handleAddSEOPath = async () => {
         if (!newSEOPath.trim()) {
-            setToast({ message: 'Please enter a valid path', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Path required', {
+                description: 'Please enter a valid path.'
+            });
             return;
         }
 
         if (!workspaceId || !websiteId) {
-            setToast({ message: 'Workspace or Website ID missing', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Missing information', {
+                description: 'Workspace or Website ID is missing.'
+            });
             return;
         }
 
@@ -158,8 +168,9 @@ export default function SEOTab() {
 
         // Check if path already exists
         if (currentWebsite?.seo?.some((seo: any) => seo.path === path)) {
-            setToast({ message: 'Path already exists', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Path exists', {
+                description: 'This path already exists.'
+            });
             return;
         }
 
@@ -173,19 +184,22 @@ export default function SEOTab() {
             console.log('Refetched workspace data after adding SEO path');
 
             setNewSEOPath('');
-            setToast({ message: 'SEO path added successfully', type: 'success' });
+            toast.success('Path added!', {
+                description: 'SEO path has been added successfully.'
+            });
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to add SEO path';
-            setToast({ message: errorMessage, type: 'error' });
-        } finally {
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Failed to add path', {
+                description: errorMessage
+            });
         }
     };
 
     const handleDeleteSEOPath = async (seoId: string, path: string) => {
         if (!workspaceId || !websiteId) {
-            setToast({ message: 'Workspace or Website ID missing', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Missing information', {
+                description: 'Workspace or Website ID is missing.'
+            });
             return;
         }
 
@@ -197,13 +211,16 @@ export default function SEOTab() {
             await refetchWorkspaces();
             console.log('Refetched workspace data after deleting SEO path');
 
-            setToast({ message: 'SEO path removed successfully', type: 'success' });
+            toast.success('Path removed!', {
+                description: 'SEO path has been removed successfully.'
+            });
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to remove SEO path';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Failed to remove path', {
+                description: errorMessage
+            });
         } finally {
             setDeletingSEOPath(null);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
@@ -321,8 +338,9 @@ export default function SEOTab() {
             setSelectedPage(transformedData);
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to load SEO details';
-            setToast({ message: errorMessage, type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Failed to load details', {
+                description: errorMessage
+            });
         } finally {
             setLoadingDetail(false);
         }
@@ -590,14 +608,6 @@ export default function SEOTab() {
                             )}
                         </div>
                     </div>
-                </div>
-            )}
-
-            {/* Toast Notification */}
-            {toast && (
-                <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 ${toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
-                    } text-white text-sm`}>
-                    {toast.message}
                 </div>
             )}
         </div>

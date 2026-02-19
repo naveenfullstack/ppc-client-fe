@@ -7,7 +7,7 @@ import { BiSearch } from "react-icons/bi";
 import { HiOutlineCheckCircle } from "react-icons/hi";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useDomains } from "@/shared/hooks/useDomains";
-import Toast from "@/shared/components/Toast";
+import { useToast } from "@/shared/components/alerts";
 import Cookies from "js-cookie";
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
@@ -20,7 +20,7 @@ export default function Domain() {
     const [domainToDelete, setDomainToDelete] = useState<{ zoneId: string; name: string } | null>(null);
     const [newDomain, setNewDomain] = useState({ url: "" });
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toast = useToast();
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = useState<string | null>(null);
     const [isDeletingInModal, setIsDeletingInModal] = useState(false);
@@ -49,10 +49,11 @@ export default function Domain() {
     const handleRefresh = async (domainId: string) => {
         setIsRefreshing(domainId);
         await fetchDomains();
-        setToast({ message: 'Domain status refreshed', type: 'success' });
+        toast.success('Status refreshed', {
+            description: 'Domain status is now up to date.'
+        });
         setTimeout(() => {
             setIsRefreshing(null);
-            setToast(null);
         }, 2000);
     };
 
@@ -65,8 +66,7 @@ export default function Domain() {
         if (!domainToDelete) return;
 
         if (!workspaceId) {
-            setToast({ message: 'Workspace ID not found', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Workspace ID not found');
             return;
         }
 
@@ -75,12 +75,16 @@ export default function Domain() {
 
         try {
             await apiClient.delete(API_ENDPOINTS.DOMAIN_DELETE(domainToDelete.zoneId, workspaceId));
-            setToast({ message: 'Domain deleted successfully', type: 'success' });
+            toast.success('Domain deleted!', {
+                description: 'The domain has been removed from your account.'
+            });
             // Refresh domain list after successful deletion
             await fetchDomains();
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to delete domain';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Delete failed', {
+                description: errorMessage
+            });
         } finally {
             setIsDeletingInModal(false);
             setShowDeleteModal(false);
@@ -88,21 +92,22 @@ export default function Domain() {
 
             setTimeout(() => {
                 setIsDeleting(null);
-                setToast(null);
             }, 3000);
         }
     };
 
     const handleAddDomain = async () => {
         if (!newDomain.url.trim()) {
-            setToast({ message: 'Please enter a domain name', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Domain required', {
+                description: 'Please enter a domain name.'
+            });
             return;
         }
 
         if (!workspaceId) {
-            setToast({ message: 'Workspace ID not found', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Workspace missing', {
+                description: 'Please select a workspace first.'
+            });
             return;
         }
 
@@ -114,7 +119,9 @@ export default function Domain() {
             });
 
             if (response.data) {
-                setToast({ message: 'Domain added successfully', type: 'success' });
+                toast.success('Domain added!', {
+                    description: 'Your domain is now connected.'
+                });
                 setShowAddModal(false);
                 setNewDomain({ url: "" });
                 // Refresh domain list
@@ -122,10 +129,11 @@ export default function Domain() {
             }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to add domain';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Failed to add domain', {
+                description: errorMessage
+            });
         } finally {
             setIsAddingDomain(false);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
@@ -489,15 +497,6 @@ export default function Domain() {
                         </div>
                     </div>
                 </div>
-            )}
-
-            {/* Toast Notification */}
-            {toast && (
-                <Toast
-                    message={toast.message}
-                    type={toast.type}
-                    onClose={() => setToast(null)}
-                />
             )}
         </DashboardLayout>
     );

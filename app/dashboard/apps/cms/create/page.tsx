@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
+import { useToast } from "@/shared/components/alerts";
 import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight, FiChevronLeft, FiSave, FiX, FiArrowLeft } from "react-icons/fi";
 import { IoMdMenu } from "react-icons/io";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
@@ -76,6 +77,7 @@ function CreateCollectionContent() {
     const editCollectionId = searchParams.get('edit');
     const isEditMode = !!editCollectionId;
     const queryClient = useQueryClient();
+    const toast = useToast();
 
     const [mounted, setMounted] = useState(false);
     const [collectionName, setCollectionName] = useState("");
@@ -91,16 +93,15 @@ function CreateCollectionContent() {
     const [hasBackup, setHasBackup] = useState(false);
     const [collectionSearch, setCollectionSearch] = useState("");
     const [showCollectionDropdown, setShowCollectionDropdown] = useState<string | null>(null);
-    const [showModal, setShowModal] = useState(false);
-    const [modalConfig, setModalConfig] = useState<{
+    const [confirmModal, setConfirmModal] = useState<{
+        isOpen: boolean;
         title: string;
         message: string;
-        type: 'confirm' | 'alert';
         onConfirm?: () => void;
     }>({
+        isOpen: false,
         title: '',
-        message: '',
-        type: 'alert'
+        message: ''
     });
 
     // Initialize workspaceId from cookie immediately
@@ -161,25 +162,19 @@ function CreateCollectionContent() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showCollectionDropdown]);
 
-    const showAlert = (title: string, message: string) => {
-        setModalConfig({ title, message, type: 'alert' });
-        setShowModal(true);
-    };
-
     const showConfirm = (title: string, message: string, onConfirm: () => void) => {
-        setModalConfig({ title, message, type: 'confirm', onConfirm });
-        setShowModal(true);
+        setConfirmModal({ isOpen: true, title, message, onConfirm });
     };
 
-    const handleModalConfirm = () => {
-        if (modalConfig.onConfirm) {
-            modalConfig.onConfirm();
+    const handleConfirmModalConfirm = () => {
+        if (confirmModal.onConfirm) {
+            confirmModal.onConfirm();
         }
-        setShowModal(false);
+        setConfirmModal({ isOpen: false, title: '', message: '' });
     };
 
-    const handleModalCancel = () => {
-        setShowModal(false);
+    const handleConfirmModalCancel = () => {
+        setConfirmModal({ isOpen: false, title: '', message: '' });
     };
 
     // Convert backend schema to SchemaField[]
@@ -345,7 +340,9 @@ function CreateCollectionContent() {
             setJsonInput("");
             setShowJsonInput(false);
         } catch (error) {
-            showAlert("Invalid JSON", "Invalid JSON format. Please check your input.");
+            toast.error('Invalid JSON format', {
+                description: 'Please check your input and try again.'
+            });
         }
     };
 
@@ -374,7 +371,9 @@ function CreateCollectionContent() {
                 localStorage.removeItem('cms_schema_backup');
                 setHasBackup(false);
             } catch (error) {
-                showAlert("Restore Failed", "Failed to restore schema backup.");
+                toast.error('Restore failed', {
+                    description: 'Unable to restore schema backup.'
+                });
             }
         }
     };
@@ -418,7 +417,9 @@ function CreateCollectionContent() {
         if (isEditMode && originalFieldIds.has(fieldId)) {
             // Only allow required and validationId updates for existing fields
             if (updates.name !== undefined || updates.type !== undefined) {
-                showAlert("Cannot Edit Original Field", "In edit mode, you can only modify the 'Required' status and validation settings. Field name and type cannot be changed for existing fields.");
+                toast.error('Edit restricted', {
+                    description: "Only 'Required' status and validation settings can be modified for existing fields."
+                });
                 return;
             }
         }
@@ -460,7 +461,9 @@ function CreateCollectionContent() {
     const deleteField = (fieldId: string) => {
         // In edit mode, prevent deleting original fields
         if (isEditMode && originalFieldIds.has(fieldId)) {
-            showAlert("Cannot Delete Original Field", "In edit mode, you cannot delete existing schema fields. You can only add new fields.");
+            toast.error('Delete restricted', {
+                description: 'Existing fields cannot be deleted. You can only add new fields.'
+            });
             return;
         }
         setFields(deleteFieldFromList(fields, fieldId));
@@ -887,6 +890,38 @@ function CreateCollectionContent() {
         return generatePreviewData(fields);
     };
 
+    /* ========================================================================
+       SCHEMA TRANSFORMATION LOGIC FOR CREATE & UPDATE
+       ========================================================================
+       
+       CREATE MODE:
+       - Send complete schema with all fields
+       - All fields are new, fully editable
+       - Use transformSchemaToBackendFormat(fields) for entire schema
+       
+       EDIT MODE:
+       - Split into two parts: newSchemaFields + existingFieldUpdates
+       
+       NEW SCHEMA FIELDS (Top-level only):
+       - Only includes new fields added at root level
+       - Does NOT include fields added inside existing arrays/objects
+       - Those nested new fields are sent as part of existingFieldUpdates
+       
+       EXISTING FIELD UPDATES:
+       - Includes all original fields with their updateable properties
+       - Updateable: required, isUnique, validationId
+       - NOT updateable: name, type (enforced in UI)
+       - For array/object types: ALWAYS includes complete nested structure
+       - This allows adding new nested fields inside existing containers
+       - Nested fields can also have their required/unique/validationId updated
+       
+       BACKEND EXPECTATIONS:
+       - newSchemaFields: Merged as new top-level fields in schema
+       - existingFieldUpdates: Updates existing fields, merges nested changes
+       - Fields with 'fields' property will have their nested structure merged
+       
+       ======================================================================== */
+
     // Transform SchemaField[] to backend schema format
     const transformSchemaToBackendFormat = (fieldList: SchemaField[]): any => {
         const schema: any = {};
@@ -923,54 +958,112 @@ function CreateCollectionContent() {
         return schema;
     };
 
-    // Get only new fields added after original schema
+    // Get only new TOP-LEVEL fields added after original schema
+    // 
+    // TEST CASES:
+    // 1. Add new string field at root → Should be in newSchemaFields
+    // 2. Add new array field at root → Should be in newSchemaFields with its children
+    // 3. Add field inside existing array → Should NOT be in newSchemaFields (handled in existingFieldUpdates)
+    // 4. Add nested object inside new field → Should be in newSchemaFields as part of parent
     const getNewSchemaFields = (): any => {
         const newFields: SchemaField[] = [];
 
-        const collectNewFields = (fieldList: SchemaField[]) => {
-            fieldList.forEach(field => {
-                if (!originalFieldIds.has(field.id)) {
-                    newFields.push(field);
-                } else if (field.children) {
-                    // Check children for new nested fields
-                    collectNewFields(field.children);
-                }
-            });
-        };
+        // Only collect top-level fields that are new (not nested within existing fields)
+        fields.forEach(field => {
+            if (!originalFieldIds.has(field.id)) {
+                newFields.push(field);
+            }
+        });
 
-        collectNewFields(fields);
         return transformSchemaToBackendFormat(newFields);
     };
 
-    // Get updates for existing fields (only required, isUnique, validationId)
+    // Get updates for existing fields (including nested field changes)
+    // 
+    // WHAT CAN BE UPDATED ON EXISTING FIELDS:
+    // - required (true/false)
+    // - isUnique (true/false)  
+    // - validationId (set new, change existing, or remove by setting to null)
+    // - fields (add/remove nested fields inside array/object types)
+    //
+    // WHAT CANNOT BE UPDATED ON EXISTING FIELDS:
+    // - name (field name is immutable)
+    // - type (field type is immutable)
+    //
+    // TEST CASES:
+    // 1. Change required on existing field → Should update required only
+    // 2. Change unique on existing field → Should update isUnique only
+    // 3. Set validation collection on existing field → Should add validationId
+    // 4. Remove validation collection → Should set validationId to null
+    // 5. Add new field inside existing array → Should include full fields with new nested field
+    // 6. Add field inside existing object → Should include full fields with new nested field
+    // 7. Existing array with no changes → Should update required/unique but not include fields
+    // 8. Change required on nested existing field inside array → Should include full nested structure
+    // 9. Multiple levels of nesting → Should handle recursively
     const getExistingFieldUpdates = (): any => {
         const updates: any = {};
 
-        const collectUpdates = (fieldList: SchemaField[]) => {
-            fieldList.forEach(field => {
-                if (originalFieldIds.has(field.id) && field.name) {
-                    // Only send updateable properties for existing fields
-                    updates[field.name] = {
-                        required: field.required,
-                        isUnique: field.isUnique || false
-                    };
+        const processField = (field: SchemaField, isTopLevel: boolean = true) => {
+            // Only process original (existing) fields
+            if (!originalFieldIds.has(field.id)) {
+                return;
+            }
 
-                    // Handle validationId
-                    if (field.validationId === null) {
-                        updates[field.name].validationId = null;
-                    } else if (field.validationId && field.validationId.trim() !== '') {
-                        updates[field.name].validationId = field.validationId;
+            if (!field.name) {
+                return;
+            }
+
+            // Build the update object for this existing field
+            const fieldUpdate: any = {
+                required: field.required,
+                isUnique: field.isUnique || false
+            };
+
+            // Handle validationId (can be set, changed, or removed)
+            if (field.validationId === null || field.validationId === '') {
+                fieldUpdate.validationId = null;
+            } else if (field.validationId && field.validationId.trim() !== '') {
+                fieldUpdate.validationId = field.validationId;
+            }
+
+            // Check if this field is array or object type
+            const isArrayType = field.type === "array";
+            const isObjectType = field.type === "object";
+            const hasChildren = (isArrayType || isObjectType) && field.children && field.children.length > 0;
+
+            if (hasChildren) {
+                // For array/object fields, ALWAYS include the complete nested structure
+                // This is necessary because:
+                // 1. New fields might have been added inside
+                // 2. Existing nested fields might have been updated (required, unique, validationId)
+                // 3. Backend needs the complete structure to properly merge changes
+
+                // Transform all children (both original and new)
+                const nestedSchema = transformSchemaToBackendFormat(field.children!);
+
+                // Always include fields property for array/object types that have children
+                if (Object.keys(nestedSchema).length > 0) {
+                    fieldUpdate.fields = nestedSchema;
+                    fieldUpdate.type = field.type;
+
+                    if (isArrayType) {
+                        fieldUpdate.isArray = true;
                     }
                 }
+            }
 
-                // Recurse into children
-                if (field.children) {
-                    collectUpdates(field.children);
-                }
-            });
+            // Only add to updates if this is a top-level field
+            // (nested existing fields are handled as part of their parent's fields property)
+            if (isTopLevel) {
+                updates[field.name] = fieldUpdate;
+            }
         };
 
-        collectUpdates(fields);
+        // Process only top-level fields
+        fields.forEach(field => {
+            processField(field, true);
+        });
+
         return updates;
     };
 
@@ -988,7 +1081,9 @@ function CreateCollectionContent() {
             // Invalidate collections query to refresh the list
             queryClient.invalidateQueries({ queryKey: ['collections'] });
 
-            showAlert('Success', 'Collection created successfully!');
+            toast.success('Collection created!', {
+                description: 'Your new collection is ready to use.'
+            });
 
             // Navigate back to CMS page after a short delay
             setTimeout(() => {
@@ -997,7 +1092,9 @@ function CreateCollectionContent() {
         },
         onError: (error: any) => {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to create collection';
-            showAlert('Error', errorMessage);
+            toast.error('Failed to create collection', {
+                description: errorMessage
+            });
         }
     });
 
@@ -1012,10 +1109,13 @@ function CreateCollectionContent() {
             return response.data;
         },
         onSuccess: (data) => {
-            // Invalidate collections query to refresh the list
+            // Invalidate all collection queries to refresh data everywhere
             queryClient.invalidateQueries({ queryKey: ['collections'] });
+            queryClient.invalidateQueries({ queryKey: ['collection', editCollectionId] });
 
-            showAlert('Success', 'Collection updated successfully!');
+            toast.success('Collection updated!', {
+                description: 'Your changes have been saved.'
+            });
 
             // Navigate back to CMS page after a short delay
             setTimeout(() => {
@@ -1024,21 +1124,29 @@ function CreateCollectionContent() {
         },
         onError: (error: any) => {
             const errorMessage = error.response?.data?.error || error.response?.data?.message || error.message || 'Failed to update collection';
-            showAlert('Error', errorMessage);
+            toast.error('Failed to update collection', {
+                description: errorMessage
+            });
         }
     });
 
     const handleSave = () => {
         if (!collectionName.trim()) {
-            showAlert("Collection Name Required", "Please enter a collection name");
+            toast.error('Name required', {
+                description: 'Please enter a collection name.'
+            });
             return;
         }
         if (fields.length === 0) {
-            showAlert("Schema Required", "Please add at least one field");
+            toast.error('Fields required', {
+                description: 'Please add at least one field.'
+            });
             return;
         }
         if (!workspaceId) {
-            showAlert("Workspace Error", "Workspace data not found. Please select a workspace from the sidebar.");
+            toast.error('Workspace missing', {
+                description: 'Please select a workspace from the sidebar.'
+            });
             return;
         }
 
@@ -1047,15 +1155,38 @@ function CreateCollectionContent() {
             const newSchemaFields = getNewSchemaFields();
             const existingFieldUpdates = getExistingFieldUpdates();
 
+            console.log('=== EDIT MODE DEBUG ===');
+            console.log('Original Field IDs:', Array.from(originalFieldIds));
+            console.log('Current Fields:', fields);
+            console.log('New Schema Fields (top-level only):', JSON.stringify(newSchemaFields, null, 2));
+            console.log('Existing Field Updates (with nested changes):', JSON.stringify(existingFieldUpdates, null, 2));
+
             const updateData: any = {
                 name: collectionName,
                 description: description || '',
                 tags,
-                newSchemaFields,
-                existingFieldUpdates,
                 sendEmail,
                 receiveEmail: receiveEmail.trim() || ''
             };
+
+            // Only include newSchemaFields if there are any
+            if (Object.keys(newSchemaFields).length > 0) {
+                updateData.newSchemaFields = newSchemaFields;
+                console.log('✓ Including newSchemaFields');
+            } else {
+                console.log('✗ No new top-level fields to add');
+            }
+
+            // Only include existingFieldUpdates if there are any
+            if (Object.keys(existingFieldUpdates).length > 0) {
+                updateData.existingFieldUpdates = existingFieldUpdates;
+                console.log('✓ Including existingFieldUpdates');
+            } else {
+                console.log('✗ No existing field updates');
+            }
+
+            console.log('Final Update Payload:', JSON.stringify(updateData, null, 2));
+            console.log('======================');
 
             updateCollectionMutation.mutate(updateData);
         } else {
@@ -1095,31 +1226,29 @@ function CreateCollectionContent() {
 
     return (
         <DashboardLayout>
-            {/* Modal */}
-            {showModal && (
+            {/* Confirm Modal */}
+            {confirmModal.isOpen && (
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
                         <div className="p-6">
                             <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                                {modalConfig.title}
+                                {confirmModal.title}
                             </h3>
                             <p className="text-sm text-gray-600 mb-6">
-                                {modalConfig.message}
+                                {confirmModal.message}
                             </p>
                             <div className="flex items-center justify-end gap-3">
-                                {modalConfig.type === 'confirm' && (
-                                    <button
-                                        onClick={handleModalCancel}
-                                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                )}
                                 <button
-                                    onClick={handleModalConfirm}
-                                    className="px-4 py-2 text-sm font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                                    onClick={handleConfirmModalCancel}
+                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 transition-colors"
                                 >
-                                    {modalConfig.type === 'confirm' ? 'OK' : 'OK'}
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleConfirmModalConfirm}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors"
+                                >
+                                    OK
                                 </button>
                             </div>
                         </div>

@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 import { getAuthToken, setUser as updateLocalUser } from "@/shared/utils/auth";
 import { useEffect, useState } from "react";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import Toast from "@/shared/components/Toast";
+import { useToast } from "@/shared/components/alerts";
 import { apiClient, API_ENDPOINTS, User } from "@/shared/config/api";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
@@ -22,7 +22,7 @@ export default function Account() {
     const [saving, setSaving] = useState(false);
     const { data: userDataResponse, isLoading: loading, refetch: refetchUserData } = useUserData();
     const userData = userDataResponse?.user || null;
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' | 'warning' } | null>(null);
+    const toast = useToast();
     const [editMode, setEditMode] = useState<{ [key: string]: boolean }>({});
     const [uploadingImage, setUploadingImage] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
@@ -124,12 +124,16 @@ export default function Account() {
             // Validate password fields
             if (field === 'password') {
                 if (formData.password !== formData.confirmPassword) {
-                    setToast({ message: "Passwords do not match", type: "error" });
+                    toast.error('Passwords mismatch', {
+                        description: 'Please make sure both passwords match.'
+                    });
                     setSaving(false);
                     return;
                 }
                 if (formData.password.length < 6) {
-                    setToast({ message: "Password must be at least 6 characters", type: "error" });
+                    toast.error('Password too short', {
+                        description: 'Password must be at least 6 characters.'
+                    });
                     setSaving(false);
                     return;
                 }
@@ -147,7 +151,9 @@ export default function Account() {
             } else if (field === 'contact') {
                 // Validate: if phone number is entered, country code is required
                 if (formData.contactNumber.trim() && !phoneCountryCode) {
-                    setToast({ message: "Please select a country code for your phone number", type: "error" });
+                    toast.error('Country code required', {
+                        description: 'Please select a country code for your phone number.'
+                    });
                     setSaving(false);
                     return;
                 }
@@ -176,7 +182,9 @@ export default function Account() {
             updateLocalUser(response.data.user);
             await refetchUserData(); // Refetch to update React Query cache
             setEditMode(prev => ({ ...prev, [field]: false }));
-            setToast({ message: "Profile updated successfully", type: "success" });
+            toast.success('Profile updated!', {
+                description: 'Your changes have been saved.'
+            });
 
             // Clear password fields
             if (field === 'password') {
@@ -184,9 +192,8 @@ export default function Account() {
             }
         } catch (error: any) {
             console.error("Failed to update user:", error);
-            setToast({
-                message: error.response?.data?.error || "Failed to update profile",
-                type: "error"
+            toast.error('Update failed', {
+                description: error.response?.data?.error || 'Failed to update profile.'
             });
         } finally {
             setSaving(false);
@@ -256,12 +263,13 @@ export default function Account() {
                     }
                 });
                 setShowOTPModal(true);
-                setToast({ message: 'OTP sent to your email', type: 'info' });
+                toast.info('OTP sent', {
+                    description: 'Check your email for the verification code.'
+                });
             } catch (error: any) {
                 console.error("Failed to send OTP:", error);
-                setToast({
-                    message: error.response?.data?.error || "Failed to send OTP",
-                    type: "error"
+                toast.error('Failed to send OTP', {
+                    description: error.response?.data?.error || 'Please try again.'
                 });
             }
             return;
@@ -283,17 +291,15 @@ export default function Account() {
 
             updateLocalUser(response.data.user);
             await refetchUserData();
-            setToast({
-                message: `2-Step Verification ${checked ? 'enabled' : 'disabled'} successfully`,
-                type: "success"
+            toast.success('Security updated!', {
+                description: `2-Step Verification ${checked ? 'enabled' : 'disabled'}.`
             });
         } catch (error: any) {
             console.error("Failed to update 2-Step Verification:", error);
             // Revert the toggle state on error
             setTwoStepEnabled(!checked);
-            setToast({
-                message: error.response?.data?.error || "Failed to update 2-Step Verification",
-                type: "error"
+            toast.error('Update failed', {
+                description: error.response?.data?.error || 'Failed to update 2-Step Verification.'
             });
         } finally {
             setSaving(false);
@@ -334,15 +340,13 @@ export default function Account() {
             setShowOTPModal(false);
             setPendingTwoStepState(null);
             setVerifyToken(null);
-            setToast({
-                message: '2-Step Verification disabled successfully',
-                type: "success"
+            toast.success('2-Step disabled', {
+                description: '2-Step Verification has been turned off.'
             });
         } catch (error: any) {
             console.error("Failed to verify OTP:", error);
-            setToast({
-                message: error.response?.data?.error || "Invalid OTP. Please try again.",
-                type: "error"
+            toast.error('Verification failed', {
+                description: error.response?.data?.error || 'Invalid OTP. Please try again.'
             });
             throw error; // Re-throw to keep modal open
         }
@@ -355,12 +359,13 @@ export default function Account() {
                     'Authorization': `Bearer ${getAuthToken() || ''}`
                 }
             });
-            setToast({ message: 'OTP resent to your email', type: 'success' });
+            toast.success('OTP resent', {
+                description: 'Check your email for the new code.'
+            });
         } catch (error: any) {
             console.error("Failed to resend OTP:", error);
-            setToast({
-                message: error.response?.data?.error || "Failed to resend OTP",
-                type: "error"
+            toast.error('Resend failed', {
+                description: error.response?.data?.error || 'Please try again.'
             });
             throw error;
         }
@@ -383,7 +388,9 @@ export default function Account() {
         });
 
         if (!validation.valid) {
-            setToast({ message: validation.error || 'Invalid file', type: 'error' });
+            toast.error('Invalid file', {
+                description: validation.error || 'Please select a valid image.'
+            });
             return;
         }
 
@@ -402,7 +409,9 @@ export default function Account() {
                 onProgress: (progress) => setUploadProgress(progress),
                 onError: (error) => {
                     console.error("Upload error:", error);
-                    setToast({ message: `Failed to upload image: ${error.message}`, type: 'error' });
+                    toast.error('Upload failed', {
+                        description: error.message
+                    });
                 },
                 onSuccess: (uploadedAssetId, uploadedS3Url) => {
                     console.log("Image uploaded successfully, assetId:", uploadedAssetId);
@@ -424,15 +433,21 @@ export default function Account() {
                 updateLocalUser(response.data.user);
                 await refetchUserData(); // Refetch to update React Query cache
                 setImagePreview(null); // Clear preview after successful upload
-                setToast({ message: 'Profile picture updated successfully', type: 'success' });
+                toast.success('Picture updated!', {
+                    description: 'Your profile picture has been saved.'
+                });
             } else {
                 setImagePreview(null);
-                setToast({ message: `Failed to upload image: ${result.error}`, type: 'error' });
+                toast.error('Upload failed', {
+                    description: result.error || 'Please try again.'
+                });
             }
         } catch (error: any) {
             console.error("Failed to upload image:", error);
             setImagePreview(null);
-            setToast({ message: `Failed to update profile picture: ${error.message}`, type: 'error' });
+            toast.error('Upload failed', {
+                description: error.message || 'Please try again.'
+            });
         } finally {
             setUploadingImage(false);
             setUploadProgress(0);
@@ -452,14 +467,6 @@ export default function Account() {
     return (
         <ProtectedRoute>
             <DashboardLayout className="max-[769px]:p-4 p-8 space-y-6">
-                {toast && (
-                    <Toast
-                        message={toast.message}
-                        type={toast.type}
-                        onClose={() => setToast(null)}
-                    />
-                )}
-
                 {/* Header */}
                 <div className="space-y-2">
                     <h1 className="font-bold text-2xl text-gray-900">My Profile</h1>

@@ -8,6 +8,7 @@ import { HiOutlineCheckCircle } from "react-icons/hi";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useDomains } from "@/shared/hooks/useDomains";
 import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
+import { useToast } from "@/shared/components/alerts";
 import Cookies from "js-cookie";
 import { useParams } from "next/navigation";
 
@@ -28,7 +29,7 @@ export default function DomainTab() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deletingDomain, setDeletingDomain] = useState<any>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const toast = useToast();
     const [newDomain, setNewDomain] = useState({
         domain: "",
         domainName: "",
@@ -127,14 +128,16 @@ export default function DomainTab() {
 
     const handleAddDomain = async () => {
         if (!newDomain.domainName || !newDomain.zoneId) {
-            setToast({ message: 'Please select a domain', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Domain required', {
+                description: 'Please select a domain to continue.'
+            });
             return;
         }
 
         if (!workspaceId || !websiteId) {
-            setToast({ message: 'Workspace or Website ID not found', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Missing information', {
+                description: 'Workspace or Website ID not found.'
+            });
             return;
         }
 
@@ -161,7 +164,9 @@ export default function DomainTab() {
                 payload
             );
 
-            setToast({ message: 'Domain added successfully', type: 'success' });
+            toast.success('Domain added!', {
+                description: 'Your domain is now connected.'
+            });
             setShowAddModal(false);
             setNewDomain({ domain: "", domainName: "", zoneId: "", subdomain: "", environment: "production", customEnvironment: "" });
 
@@ -169,17 +174,19 @@ export default function DomainTab() {
             await refetchWorkspaces();
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to add domain';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Failed to add domain', {
+                description: errorMessage
+            });
         } finally {
             setIsAddingDomain(false);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
     const handleUpdateDomain = async () => {
         if (!editingDomainId || !workspaceId || !websiteId) {
-            setToast({ message: 'Missing required information', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Missing information', {
+                description: 'Required data not found.'
+            });
             return;
         }
 
@@ -190,8 +197,9 @@ export default function DomainTab() {
 
         // Validate environment value
         if (!environmentValue || environmentValue.trim() === '') {
-            setToast({ message: 'Please provide an environment name', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Environment required', {
+                description: 'Please provide an environment name.'
+            });
             return;
         }
 
@@ -202,7 +210,9 @@ export default function DomainTab() {
                 { environment: environmentValue }
             );
 
-            setToast({ message: 'Domain updated successfully', type: 'success' });
+            toast.success('Domain updated!', {
+                description: 'Your changes have been saved.'
+            });
             setShowAddModal(false);
             setIsEditMode(false);
             setEditingDomainId(null);
@@ -212,10 +222,11 @@ export default function DomainTab() {
             await refetchWorkspaces();
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to update domain';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Update failed', {
+                description: errorMessage
+            });
         } finally {
             setIsAddingDomain(false);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
@@ -226,8 +237,9 @@ export default function DomainTab() {
 
     const handleDeleteDomain = async () => {
         if (!deletingDomain || !workspaceId || !websiteId) {
-            setToast({ message: 'Missing required information', type: 'error' });
-            setTimeout(() => setToast(null), 3000);
+            toast.error('Missing information', {
+                description: 'Required data not found.'
+            });
             return;
         }
 
@@ -237,7 +249,9 @@ export default function DomainTab() {
                 API_ENDPOINTS.APP_DOMAIN_BY_ID(websiteId, workspaceId, deletingDomain.id)
             );
 
-            setToast({ message: 'Domain deleted successfully', type: 'success' });
+            toast.success('Domain deleted!', {
+                description: 'The domain has been removed.'
+            });
             setShowDeleteModal(false);
             setDeletingDomain(null);
 
@@ -245,10 +259,11 @@ export default function DomainTab() {
             await refetchWorkspaces();
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to delete domain';
-            setToast({ message: errorMessage, type: 'error' });
+            toast.error('Delete failed', {
+                description: errorMessage
+            });
         } finally {
             setIsDeleting(false);
-            setTimeout(() => setToast(null), 3000);
         }
     };
 
@@ -593,14 +608,6 @@ export default function DomainTab() {
                             </button>
                         </div>
                     </div>
-                </div>
-            )}
-
-            {/* Toast Notification */}
-            {toast && (
-                <div className={`fixed bottom-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 ${toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
-                    } text-white text-sm`}>
-                    {toast.message}
                 </div>
             )}
         </>
