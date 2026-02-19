@@ -1,5 +1,22 @@
-import { useState, useEffect } from 'react';
-import { FiChevronRight, FiArrowLeft, FiPlus } from 'react-icons/fi';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { FiChevronRight, FiArrowLeft, FiPlus, FiUpload, FiX, FiCheck, FiFolder } from 'react-icons/fi';
+import { uploadImageAsAvifOnly, uploadToS3, isConvertibleImage } from '@/shared/utils/s3UploadClient';
+import MediaSelectionPopup from '@/shared/components/globalComponents/MediaSelectionPopup';
+import Cookies from 'js-cookie';
+
+// Get workspace ID from cookie
+const getWorkspaceId = () => {
+    try {
+        const workspaceCookie = Cookies.get('pepcut_selected_workspace');
+        if (workspaceCookie) {
+            const parsed = JSON.parse(workspaceCookie);
+            return parsed.workspaceId || 'default-workspace';
+        }
+    } catch (e) {
+        console.error('Failed to parse workspace cookie:', e);
+    }
+    return 'default-workspace';
+};
 
 interface AddRecordModalProps {
     isOpen: boolean;
@@ -26,14 +43,126 @@ export default function AddRecordModal({
 }: AddRecordModalProps) {
     const [modalNavigationPath, setModalNavigationPath] = useState<string[]>([]);
     const [currentData, setCurrentData] = useState<any>(newRecordData);
+    
+    // Image upload states
+    const [uploadingFields, setUploadingFields] = useState<{ [key: string]: boolean }>({});
+    const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
+    const [imageSettings, setImageSettings] = useState<{ [key: string]: { isPrivate: boolean; compress: boolean } }>({});
+    const [dragOverField, setDragOverField] = useState<string | null>(null);
+    const fileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
+    
+    // Media selection popup state
+    const [showMediaPopup, setShowMediaPopup] = useState(false);
+    const [mediaPopupFieldKey, setMediaPopupFieldKey] = useState<string | null>(null);
 
     // Reset modal state when it opens or newRecordData changes
     useEffect(() => {
         if (isOpen) {
             setModalNavigationPath([]);
             setCurrentData(newRecordData);
+            setUploadingFields({});
+            setUploadProgress({});
+            setImageSettings({});
+            setDragOverField(null);
+            setShowMediaPopup(false);
+            setMediaPopupFieldKey(null);
         }
     }, [isOpen, newRecordData]);
+
+    // Image upload handler
+    const handleImageUpload = useCallback(async (fieldKey: string, file: File) => {
+        const settings = imageSettings[fieldKey] || { isPrivate: false, compress: true };
+        const workspaceId = getWorkspaceId();
+        
+        setUploadingFields(prev => ({ ...prev, [fieldKey]: true }));
+        setUploadProgress(prev => ({ ...prev, [fieldKey]: 0 }));
+
+        try {
+            const uploadOptions = {
+                useClientBucket: true,
+                usePrivateBucket: settings.isPrivate,
+                workspaceId: workspaceId,
+                onProgress: (progress: number) => {
+                    setUploadProgress(prev => ({ ...prev, [fieldKey]: progress }));
+                },
+            };
+
+            let result;
+            
+            // Use AVIF compression for images if compress is enabled
+            if (settings.compress && isConvertibleImage(file)) {
+                result = await uploadImageAsAvifOnly(file, {
+                    ...uploadOptions,
+                    avifQuality: 50,
+                    avifMaxWidth: 1920,
+                });
+            } else {
+                result = await uploadToS3(file, uploadOptions);
+            }
+
+            if (result.success && result.s3Url) {
+                handleLocalInputChange(fieldKey, result.s3Url);
+            } else {
+                console.error('Upload failed:', result.error);
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+        } finally {
+            setUploadingFields(prev => ({ ...prev, [fieldKey]: false }));
+            setUploadProgress(prev => ({ ...prev, [fieldKey]: 0 }));
+        }
+    }, [imageSettings]);
+
+    // Handle file drop
+    const handleFileDrop = useCallback((fieldKey: string, e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragOverField(null);
+        
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length > 0 && files[0].type.startsWith('image/')) {
+            handleImageUpload(fieldKey, files[0]);
+        }
+    }, [handleImageUpload]);
+
+    // Handle file input change
+    const handleFileInputChange = useCallback((fieldKey: string, e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (files && files.length > 0) {
+            handleImageUpload(fieldKey, files[0]);
+        }
+        // Reset input
+        if (fileInputRefs.current[fieldKey]) {
+            fileInputRefs.current[fieldKey]!.value = '';
+        }
+    }, [handleImageUpload]);
+
+    // Toggle image settings
+    const toggleImageSetting = (fieldKey: string, setting: 'isPrivate' | 'compress') => {
+        setImageSettings(prev => ({
+            ...prev,
+            [fieldKey]: {
+                isPrivate: prev[fieldKey]?.isPrivate ?? false,
+                compress: prev[fieldKey]?.compress ?? true,
+                [setting]: !(prev[fieldKey]?.[setting] ?? (setting === 'compress'))
+            }
+        }));
+    };
+
+    // Handle media selection from popup
+    const handleMediaSelect = useCallback((asset: any) => {
+        if (mediaPopupFieldKey) {
+            handleLocalInputChange(mediaPopupFieldKey, asset.url);
+        }
+        setShowMediaPopup(false);
+        setMediaPopupFieldKey(null);
+    }, [mediaPopupFieldKey]);
+
+    // Open media selection popup
+    const openMediaPopup = (fieldKey: string) => {
+        setMediaPopupFieldKey(fieldKey);
+        setShowMediaPopup(true);
+    };
 
     if (!isOpen) return null;
 
@@ -183,6 +312,7 @@ export default function AddRecordModal({
                 switch (fieldDef.type) {
                     case 'string':
                     case 'email':
+                    case 'image':
                         item[key] = '';
                         break;
                     case 'number':
@@ -352,6 +482,143 @@ export default function AddRecordModal({
             );
         }
 
+        // Handle image fields - with upload functionality
+        if (fieldDef?.type === 'image') {
+            const imageUrl = currentLevelData[key] || '';
+            const isUploading = uploadingFields[key] || false;
+            const progress = uploadProgress[key] || 0;
+            const settings = imageSettings[key] || { isPrivate: false, compress: true };
+            const isDragOver = dragOverField === key;
+            
+            return (
+                <div key={key} className="space-y-2">
+                    <label className="block text-xs font-medium text-gray-700">
+                        {displayName}
+                    </label>
+                    
+                    {/* Current Image Preview */}
+                    {imageUrl && !isUploading && (
+                        <div className="flex items-center gap-2 p-2 bg-gray-50 rounded border border-gray-200">
+                            <img 
+                                src={imageUrl} 
+                                alt={displayName}
+                                className="w-12 h-12 object-cover rounded border border-gray-200"
+                                onError={(e) => {
+                                    (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+                                }}
+                            />
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] text-gray-500 truncate">{imageUrl}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => handleLocalInputChange(key, '')}
+                                className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+                            >
+                                <FiX className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    )}
+                    
+                    {/* Upload Progress */}
+                    {isUploading && (
+                        <div className="p-3 bg-blue-50 rounded border border-blue-200">
+                            <div className="flex items-center gap-2 mb-1.5">
+                                <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                                <span className="text-xs text-blue-600">Uploading... {Math.round(progress)}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-blue-200 rounded-full overflow-hidden">
+                                <div 
+                                    className="h-full bg-blue-500 transition-all duration-300"
+                                    style={{ width: `${progress}%` }}
+                                />
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Upload Area */}
+                    {!isUploading && (
+                        <>
+                            {/* Storage & Compress Options */}
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-3 text-[10px]">
+                                    <label className="flex items-center gap-1 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={settings.isPrivate}
+                                            onChange={() => toggleImageSetting(key, 'isPrivate')}
+                                            className="w-3 h-3 text-blue-600 border-gray-300 rounded"
+                                        />
+                                        <span className="text-gray-600">Private</span>
+                                    </label>
+                                    <label className="flex items-center gap-1 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={settings.compress}
+                                            onChange={() => toggleImageSetting(key, 'compress')}
+                                            className="w-3 h-3 text-blue-600 border-gray-300 rounded"
+                                        />
+                                        <span className="text-gray-600">Compress</span>
+                                    </label>
+                                </div>
+                                
+                                {/* Select from Media Library */}
+                                <button
+                                    type="button"
+                                    onClick={() => openMediaPopup(key)}
+                                    className="flex items-center gap-1 px-2 py-1 text-[10px] text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 rounded transition-colors"
+                                >
+                                    <FiFolder className="w-3 h-3" />
+                                    <span>Select from Media</span>
+                                </button>
+                            </div>
+                            
+                            {/* Drag & Drop Zone */}
+                            <div
+                                onDragOver={(e) => { e.preventDefault(); setDragOverField(key); }}
+                                onDragLeave={() => setDragOverField(null)}
+                                onDrop={(e) => handleFileDrop(key, e)}
+                                onClick={() => fileInputRefs.current[key]?.click()}
+                                className={`relative p-3 border-2 border-dashed rounded cursor-pointer transition-colors ${
+                                    isDragOver 
+                                        ? 'border-blue-400 bg-blue-50' 
+                                        : 'border-gray-300 hover:border-gray-400 bg-gray-50'
+                                }`}
+                            >
+                                <input
+                                    ref={(el) => { fileInputRefs.current[key] = el; }}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleFileInputChange(key, e)}
+                                    className="hidden"
+                                />
+                                <div className="flex flex-col items-center gap-1">
+                                    <FiUpload className={`w-5 h-5 ${isDragOver ? 'text-blue-500' : 'text-gray-400'}`} />
+                                    <span className="text-[10px] text-gray-500">
+                                        {isDragOver ? 'Drop image here' : 'Drop image or click to browse'}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            {/* Or enter URL manually */}
+                            <div className="flex items-center gap-2">
+                                <div className="flex-1 h-px bg-gray-200" />
+                                <span className="text-[9px] text-gray-400 uppercase">or enter URL</span>
+                                <div className="flex-1 h-px bg-gray-200" />
+                            </div>
+                            <input
+                                type="text"
+                                value={imageUrl}
+                                onChange={(e) => handleLocalInputChange(key, e.target.value)}
+                                placeholder="https://..."
+                                className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                            />
+                        </>
+                    )}
+                </div>
+            );
+        }
+
         return (
             <div key={key} className="space-y-1">
                 <label className="block text-xs font-medium text-gray-700">
@@ -514,6 +781,18 @@ export default function AddRecordModal({
                     </button>
                 </div>
             </div>
+            
+            {/* Media Selection Popup */}
+            {showMediaPopup && (
+                <MediaSelectionPopup
+                    isOpen={showMediaPopup}
+                    onClose={() => {
+                        setShowMediaPopup(false);
+                        setMediaPopupFieldKey(null);
+                    }}
+                    onSelectAsset={handleMediaSelect}
+                />
+            )}
         </div>
     );
 }

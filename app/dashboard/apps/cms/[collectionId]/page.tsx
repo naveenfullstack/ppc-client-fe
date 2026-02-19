@@ -201,7 +201,7 @@ export default function CollectionDetailPage() {
             const value = obj[key];
             const newKey = prefix ? `${prefix}.${key}` : key;
             const currentPath = [...parentPath, key];
-            
+
             // Get the field definition from schema
             const fieldDef = schema?.[key];
 
@@ -421,7 +421,7 @@ export default function CollectionDetailPage() {
             if (schemaMetadataKeys.includes(key)) {
                 return;
             }
-            
+
             if (fieldDef.isArray && fieldDef.fields) {
                 record[key] = [];
             } else if (fieldDef.type === 'object' && fieldDef.fields) {
@@ -431,6 +431,7 @@ export default function CollectionDetailPage() {
                 switch (fieldDef.type) {
                     case 'string':
                     case 'email':
+                    case 'image':
                         record[key] = '';
                         break;
                     case 'number':
@@ -540,14 +541,14 @@ export default function CollectionDetailPage() {
     // Handle editing object field directly (opens modal with object data)
     const handleEditObjectField = (recordIndex: number, fieldPath: string[], fieldName: string) => {
         if (!collectionData) return;
-        
+
         // Get the object value from the record
         const record = collectionData.records[recordIndex];
         let objectValue = record;
         for (const key of fieldPath) {
             objectValue = objectValue?.[key];
         }
-        
+
         // Set the object data for editing
         setNewRecordData(objectValue || {});
         setEditingObjectField({ recordIndex, fieldPath, fieldName });
@@ -558,10 +559,10 @@ export default function CollectionDetailPage() {
     // Handle saving object field
     const handleSaveObjectField = () => {
         if (!collectionData || !editingObjectField) return;
-        
+
         const updatedRecords = [...collectionData.records];
         const record = { ...updatedRecords[editingObjectField.recordIndex] };
-        
+
         // Navigate to the parent of the object field
         let current: any = record;
         for (let i = 0; i < editingObjectField.fieldPath.length - 1; i++) {
@@ -569,12 +570,12 @@ export default function CollectionDetailPage() {
             current[key] = { ...current[key] };
             current = current[key];
         }
-        
+
         // Set the object field value
         const finalKey = editingObjectField.fieldPath[editingObjectField.fieldPath.length - 1];
         current[finalKey] = newRecordData;
         updatedRecords[editingObjectField.recordIndex] = record;
-        
+
         updateCollectionMutation.mutate(
             { records: updatedRecords },
             {
@@ -844,7 +845,7 @@ export default function CollectionDetailPage() {
                                             </tr>
                                         </thead>
                                         <SortableContext
-                                            items={filteredRecords.map((_, idx) => `record-${currentData.indexOf(filteredRecords[idx])}`)}                                            strategy={verticalListSortingStrategy}
+                                            items={filteredRecords.map((_, idx) => `record-${currentData.indexOf(filteredRecords[idx])}`)} strategy={verticalListSortingStrategy}
                                         >
                                             <tbody>
                                                 {filteredRecords.map((record, index) => {
@@ -893,7 +894,7 @@ export default function CollectionDetailPage() {
                             setEditingObjectField(null);
                         }}
                         navigationPath={navigationPath}
-                        currentSchema={editingObjectField 
+                        currentSchema={editingObjectField
                             ? (() => {
                                 // Get the schema for the object field being edited
                                 let schema = collectionData?.schema;

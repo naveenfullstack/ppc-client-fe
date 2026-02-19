@@ -14,7 +14,7 @@ import Cookies from 'js-cookie';
 import { useCollection } from '@/shared/hooks/cms/useCollection';
 import { useCollections } from '@/shared/hooks/cms/useCollections';
 
-type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" |
+type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" | "image" |
     "binary" | "code" | "decimal128" | "double" | "int32" | "int64" | "maxkey" | "minkey" |
     "null" | "objectid" | "bsonregexp" | "bsonsymbol" | "timestamp" | "undefined";
 
@@ -585,6 +585,7 @@ function CreateCollectionContent() {
                             >
                                 <option value="object">Object</option>
                                 <option value="array">Array</option>
+                                <option value="image">Image</option>
                                 <option value="number">Number</option>
                                 <option value="boolean">Boolean</option>
                                 <option value="date">Date</option>
@@ -821,6 +822,9 @@ function CreateCollectionContent() {
                 case "email":
                     obj[field.name] = "Sample text";
                     break;
+                case "image":
+                    obj[field.name] = "https://example.com/image.jpg";
+                    break;
                 case "number":
                 case "double":
                     obj[field.name] = 0.0;
@@ -938,6 +942,38 @@ function CreateCollectionContent() {
         return transformSchemaToBackendFormat(newFields);
     };
 
+    // Get updates for existing fields (only required, isUnique, validationId)
+    const getExistingFieldUpdates = (): any => {
+        const updates: any = {};
+
+        const collectUpdates = (fieldList: SchemaField[]) => {
+            fieldList.forEach(field => {
+                if (originalFieldIds.has(field.id) && field.name) {
+                    // Only send updateable properties for existing fields
+                    updates[field.name] = {
+                        required: field.required,
+                        isUnique: field.isUnique || false
+                    };
+
+                    // Handle validationId
+                    if (field.validationId === null) {
+                        updates[field.name].validationId = null;
+                    } else if (field.validationId && field.validationId.trim() !== '') {
+                        updates[field.name].validationId = field.validationId;
+                    }
+                }
+
+                // Recurse into children
+                if (field.children) {
+                    collectUpdates(field.children);
+                }
+            });
+        };
+
+        collectUpdates(fields);
+        return updates;
+    };
+
     // Create collection mutation
     const createCollectionMutation = useMutation({
         mutationFn: async (data: any) => {
@@ -1007,14 +1043,16 @@ function CreateCollectionContent() {
         }
 
         if (isEditMode) {
-            // Update mode - send complete schema with updated required fields
-            const fullSchema = transformSchemaToBackendFormat(fields);
+            // Update mode - send only new fields and updates for existing fields
+            const newSchemaFields = getNewSchemaFields();
+            const existingFieldUpdates = getExistingFieldUpdates();
 
             const updateData: any = {
                 name: collectionName,
                 description: description || '',
                 tags,
-                newSchemaFields: fullSchema,
+                newSchemaFields,
+                existingFieldUpdates,
                 sendEmail,
                 receiveEmail: receiveEmail.trim() || ''
             };
