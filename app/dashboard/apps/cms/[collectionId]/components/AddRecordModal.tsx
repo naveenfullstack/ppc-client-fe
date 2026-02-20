@@ -761,7 +761,9 @@ export default function AddRecordModal({
                                                 </div>
                                             </div>
                                             <div className="text-xs text-gray-600 space-y-1">
-                                                {Object.entries(item).map(([key, value]) => {
+                                                {Object.entries(item)
+                                                    .filter(([key]) => key !== 'id' && !schemaMetadataKeys.includes(key))
+                                                    .map(([key, value]) => {
                                                     const isNestedArray = Array.isArray(value);
                                                     const isNestedObject = typeof value === 'object' && value !== null && !isNestedArray;
                                                     const canNavigate = isNestedArray || isNestedObject;
