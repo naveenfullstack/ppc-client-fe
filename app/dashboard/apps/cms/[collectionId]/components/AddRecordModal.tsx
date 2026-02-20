@@ -305,8 +305,11 @@ export default function AddRecordModal({
         onInputChange(fullPath[0], updatedData[fullPath[0]]);
     };
 
-    // Schema metadata keys that should never be treated as data fields
-    const schemaMetadataKeys = ['isUnique', 'type', 'fields', 'required', 'isArray'];
+    // Check if a value is a field definition (has schema metadata) vs a data field
+    const isFieldDefinition = (value: any): boolean => {
+        return value && typeof value === 'object' && !Array.isArray(value) && 
+               ('type' in value || 'isArray' in value || 'fields' in value || 'required' in value || 'isUnique' in value);
+    };
 
     // Generate item from schema
     const generateItemFromSchema = (schema: any): any => {
@@ -318,8 +321,8 @@ export default function AddRecordModal({
         }
         
         Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
-            // Skip schema metadata keys
-            if (schemaMetadataKeys.includes(key)) {
+            // Only process if this looks like a field definition
+            if (!isFieldDefinition(fieldDef)) {
                 return;
             }
             
@@ -762,34 +765,34 @@ export default function AddRecordModal({
                                             </div>
                                             <div className="text-xs text-gray-600 space-y-1">
                                                 {Object.entries(item)
-                                                    .filter(([key]) => key !== 'id' && !schemaMetadataKeys.includes(key))
+                                                    .filter(([key]) => key !== 'id')
                                                     .map(([key, value]) => {
-                                                    const isNestedArray = Array.isArray(value);
-                                                    const isNestedObject = typeof value === 'object' && value !== null && !isNestedArray;
-                                                    const canNavigate = isNestedArray || isNestedObject;
-                                                    
-                                                    return (
-                                                        <div key={key} className="flex gap-2 items-center">
-                                                            <span className="font-medium text-gray-700 min-w-[80px]">{capitalizeFieldName(key)}:</span>
-                                                            {canNavigate ? (
-                                                                <button
-                                                                    onClick={() => {
-                                                                        // Navigate into nested array or object
-                                                                        handleNavigateIntoArrayItem(idx, key);
-                                                                    }}
-                                                                    className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
-                                                                >
-                                                                    {isNestedArray ? `[${value.length} items]` : '[Object]'}
-                                                                    <FiChevronRight className="text-xs" />
-                                                                </button>
-                                                            ) : (
-                                                                <span className="text-gray-600">
-                                                                    {value === '' ? <span className="italic text-gray-400">empty</span> : String(value)}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })}
+                                                        const isNestedArray = Array.isArray(value);
+                                                        const isNestedObject = typeof value === 'object' && value !== null && !isNestedArray;
+                                                        const canNavigate = isNestedArray || isNestedObject;
+                                                        
+                                                        return (
+                                                            <div key={key} className="flex gap-2 items-center">
+                                                                <span className="font-medium text-gray-700 min-w-[80px]">{capitalizeFieldName(key)}:</span>
+                                                                {canNavigate ? (
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            // Navigate into nested array or object
+                                                                            handleNavigateIntoArrayItem(idx, key);
+                                                                        }}
+                                                                        className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                                                                    >
+                                                                        {isNestedArray ? `[${value.length} items]` : '[Object]'}
+                                                                        <FiChevronRight className="text-xs" />
+                                                                    </button>
+                                                                ) : (
+                                                                    <span className="text-gray-600">
+                                                                        {value === '' ? <span className="italic text-gray-400">empty</span> : String(value)}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })}
                                             </div>
                                         </div>
                                     ))}
@@ -799,7 +802,7 @@ export default function AddRecordModal({
                     ) : (
                         <div className="space-y-3">
                             {Object.entries(modalSchema)
-                                .filter(([key]) => !schemaMetadataKeys.includes(key))
+                                .filter(([key, value]) => isFieldDefinition(value))
                                 .map(([key, fieldDef]) =>
                                     renderFormField(key, fieldDef)
                                 )}

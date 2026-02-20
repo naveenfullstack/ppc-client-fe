@@ -258,6 +258,12 @@ export default function CollectionDetailPage() {
         return schema;
     };
 
+    // Check if a value is a field definition (has schema metadata) vs a data field
+    const isFieldDefinition = (value: any): boolean => {
+        return value && typeof value === 'object' && !Array.isArray(value) && 
+               ('type' in value || 'isArray' in value || 'fields' in value || 'required' in value || 'isUnique' in value);
+    };
+
     // Get column names from current schema (not from records)
     const columns = useMemo(() => {
         const currentSchema = getCurrentSchema();
@@ -273,8 +279,8 @@ export default function CollectionDetailPage() {
         const getColumnsFromSchema = (schema: any, prefix = ''): string[] => {
             const cols: string[] = [];
             Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
-                // Skip schema metadata keys
-                if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+                // Only process if this looks like a field definition
+                if (!isFieldDefinition(fieldDef)) {
                     return;
                 }
                 
@@ -337,8 +343,8 @@ export default function CollectionDetailPage() {
         const migratedRecord = { ...record };
         
         Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
-            // Skip metadata keys
-            if (['isUnique', 'type', 'fields', 'required', 'isArray', 'validationId'].includes(key)) {
+            // Only process if this looks like a field definition
+            if (!isFieldDefinition(fieldDef)) {
                 return;
             }
             
@@ -575,8 +581,8 @@ export default function CollectionDetailPage() {
         }
 
         Object.entries(schema).forEach(([key, fieldDef]: [string, any]) => {
-            // Skip schema metadata keys
-            if (schemaMetadataKeys.includes(key)) {
+            // Only process if this looks like a field definition
+            if (!isFieldDefinition(fieldDef)) {
                 return;
             }
 
