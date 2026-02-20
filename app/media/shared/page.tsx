@@ -1607,6 +1607,14 @@ function SharedMediaContent() {
                                     autoPlay
                                     className="max-w-full max-h-full"
                                 />
+                            ) : previewAsset.type === 'PDF' && previewAsset.s3Url ? (
+                                <div className="h-full w-full bg-gray-100">
+                                    <iframe
+                                        src={`${previewAsset.s3Url}#toolbar=1&navpanes=0&scrollbar=1`}
+                                        className="w-full h-full border-0"
+                                        title={previewAsset.name}
+                                    />
+                                </div>
                             ) : (
                                 <div className="text-center">
                                     <FileIcon type={previewAsset.type} size="large" />
