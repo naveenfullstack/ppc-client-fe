@@ -809,17 +809,11 @@ function MediaContent() {
         if (!asset.s3Url) return;
 
         try {
-            // Generate signed URL with 1 hour expiry
-            const result = await generateSignedUrl(asset.s3Url, 3600, true, asset.private || false);
-
-            if (result.success && result.signedUrl) {
-                await navigator.clipboard.writeText(result.signedUrl);
-            } else {
-                setError('Failed to generate signed URL');
-            }
+            // Copy the raw s3Url directly
+            await navigator.clipboard.writeText(asset.s3Url);
         } catch (error: any) {
             console.error('Copy URL error:', error);
-            setError('Failed to copy signed URL');
+            setError('Failed to copy URL');
         }
     };
 

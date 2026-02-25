@@ -26,6 +26,12 @@ interface Password {
 
 export default function PasswordManagerPage() {
     const [searchQuery, setSearchQuery] = useState("");
+    const [selectedTag, setSelectedTag] = useState<string>("");
+    const [selectedEmail, setSelectedEmail] = useState<string>("");
+    const [showTagDropdown, setShowTagDropdown] = useState(false);
+    const [showEmailDropdown, setShowEmailDropdown] = useState(false);
+    const [tagSearchQuery, setTagSearchQuery] = useState("");
+    const [emailSearchQuery, setEmailSearchQuery] = useState("");
     const [copiedValue, setCopiedValue] = useState<string | null>(null);
     const [visiblePasswords, setVisiblePasswords] = useState<Set<string>>(new Set());
     const [showAddModal, setShowAddModal] = useState(false);
@@ -60,6 +66,19 @@ export default function PasswordManagerPage() {
     // Fetch passwords on component mount
     useEffect(() => {
         fetchPasswords();
+    }, []);
+
+    // Close dropdowns when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+            if (!target.closest('.relative')) {
+                setShowTagDropdown(false);
+                setShowEmailDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
     const fetchPasswords = async () => {
@@ -114,12 +133,21 @@ export default function PasswordManagerPage() {
         });
     };
 
-    const filteredPasswords = passwords.filter(password =>
-        password.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        password.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        password.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        password.email.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredPasswords = passwords.filter(password => {
+        const matchesSearch = password.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            password.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            password.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            password.email.toLowerCase().includes(searchQuery.toLowerCase());
+
+        const matchesTag = !selectedTag || (password.tags && password.tags.includes(selectedTag));
+        const matchesEmail = !selectedEmail || password.email === selectedEmail;
+
+        return matchesSearch && matchesTag && matchesEmail;
+    });
+
+    // Get unique tags and emails for filters
+    const allTags = Array.from(new Set(passwords.flatMap(p => p.tags || [])));
+    const allEmails = Array.from(new Set(passwords.map(p => p.email).filter(Boolean)));
 
     const handleAddBackupCode = () => {
         if (newBackupCode.trim()) {
@@ -312,7 +340,7 @@ export default function PasswordManagerPage() {
                         </button>
                     </div>
 
-                    {/* Search */}
+                    {/* Search and Filters */}
                     <div className="flex items-center gap-2 bg-white">
                         <div className="flex-1 relative">
                             <BiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
@@ -323,6 +351,160 @@ export default function PasswordManagerPage() {
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full text-black pl-9 pr-3 py-2 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                             />
+                        </div>
+
+                        {/* Tags Searchable Dropdown */}
+                        <div className="relative min-w-[150px]">
+                            <button
+                                onClick={() => {
+                                    setShowTagDropdown(!showTagDropdown);
+                                    setShowEmailDropdown(false);
+                                    setTagSearchQuery("");
+                                }}
+                                className="w-full text-black px-3 py-2 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 flex items-center justify-between"
+                            >
+                                <span className="truncate">{selectedTag || "All Tags"}</span>
+                                <div className="flex items-center gap-1 ml-2">
+                                    {selectedTag && (
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedTag("");
+                                            }}
+                                            className="text-gray-400 hover:text-gray-600 transition-colors"
+                                        >
+                                            <FiX className="text-sm" />
+                                        </button>
+                                    )}
+                                    <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </button>
+                            {showTagDropdown && (
+                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-hidden">
+                                    <div className="p-2 border-b border-gray-200">
+                                        <div className="relative">
+                                            <BiSearch className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+                                            <input
+                                                type="text"
+                                                placeholder="Search tags..."
+                                                value={tagSearchQuery}
+                                                onChange={(e) => setTagSearchQuery(e.target.value)}
+                                                className="w-full text-black pl-7 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="max-h-48 overflow-y-auto">
+                                        <button
+                                            onClick={() => {
+                                                setSelectedTag("");
+                                                setShowTagDropdown(false);
+                                                setTagSearchQuery("");
+                                            }}
+                                            className={`w-full text-left px-3 py-2 text-xs hover:bg-blue-50 ${!selectedTag ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                                        >
+                                            All Tags
+                                        </button>
+                                        {allTags
+                                            .filter(tag => tag.toLowerCase().includes(tagSearchQuery.toLowerCase()))
+                                            .map(tag => (
+                                                <button
+                                                    key={tag}
+                                                    onClick={() => {
+                                                        setSelectedTag(tag);
+                                                        setShowTagDropdown(false);
+                                                        setTagSearchQuery("");
+                                                    }}
+                                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-blue-50 ${selectedTag === tag ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                                                >
+                                                    {tag}
+                                                </button>
+                                            ))}
+                                        {allTags.filter(tag => tag.toLowerCase().includes(tagSearchQuery.toLowerCase())).length === 0 && tagSearchQuery && (
+                                            <div className="px-3 py-2 text-xs text-gray-400">No tags found</div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Emails Searchable Dropdown */}
+                        <div className="relative min-w-[180px]">
+                            <button
+                                onClick={() => {
+                                    setShowEmailDropdown(!showEmailDropdown);
+                                    setShowTagDropdown(false);
+                                    setEmailSearchQuery("");
+                                }}
+                                className="w-full text-black px-3 py-2 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 flex items-center justify-between"
+                            >
+                                <span className="truncate">{selectedEmail || "All Emails"}</span>
+                                <div className="flex items-center gap-1 ml-2">
+                                    {selectedEmail && (
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedEmail("");
+                                            }}
+                                            className="text-gray-400 hover:text-gray-600 transition-colors"
+                                        >
+                                            <FiX className="text-sm" />
+                                        </button>
+                                    )}
+                                    <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </button>
+                            {showEmailDropdown && (
+                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-hidden">
+                                    <div className="p-2 border-b border-gray-200">
+                                        <div className="relative">
+                                            <BiSearch className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+                                            <input
+                                                type="text"
+                                                placeholder="Search emails..."
+                                                value={emailSearchQuery}
+                                                onChange={(e) => setEmailSearchQuery(e.target.value)}
+                                                className="w-full text-black pl-7 pr-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="max-h-48 overflow-y-auto">
+                                        <button
+                                            onClick={() => {
+                                                setSelectedEmail("");
+                                                setShowEmailDropdown(false);
+                                                setEmailSearchQuery("");
+                                            }}
+                                            className={`w-full text-left px-3 py-2 text-xs hover:bg-blue-50 ${!selectedEmail ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                                        >
+                                            All Emails
+                                        </button>
+                                        {allEmails
+                                            .filter(email => email.toLowerCase().includes(emailSearchQuery.toLowerCase()))
+                                            .map(email => (
+                                                <button
+                                                    key={email}
+                                                    onClick={() => {
+                                                        setSelectedEmail(email);
+                                                        setShowEmailDropdown(false);
+                                                        setEmailSearchQuery("");
+                                                    }}
+                                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-blue-50 ${selectedEmail === email ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
+                                                >
+                                                    {email}
+                                                </button>
+                                            ))}
+                                        {allEmails.filter(email => email.toLowerCase().includes(emailSearchQuery.toLowerCase())).length === 0 && emailSearchQuery && (
+                                            <div className="px-3 py-2 text-xs text-gray-400">No emails found</div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -343,10 +525,10 @@ export default function PasswordManagerPage() {
                     </div>
                 )}
 
-                {/* Passwords Table */}
-                <div className="bg-white border border-gray-200 rounded overflow-hidden">
-                    <div className="overflow-x-auto">
-                        {filteredPasswords.length === 0 ? (
+                {/* Passwords Table - Grouped by Tags */}
+                {filteredPasswords.length === 0 ? (
+                    <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                        <div className="overflow-x-auto">
                             <table className="w-full text-xs">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
@@ -359,7 +541,7 @@ export default function PasswordManagerPage() {
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Email</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Tags</th>
                                         <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Notes</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Actions</th>
+                                        <th className="pl-8 pr-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap sticky right-0 bg-gray-50">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -376,20 +558,24 @@ export default function PasswordManagerPage() {
                                     </tr>
                                 </tbody>
                             </table>
-                        ) : (
+                        </div>
+                    </div>
+                ) : (
+                    <div className="bg-white border border-gray-200 rounded overflow-hidden">
+                        <div className="overflow-x-auto">
                             <table className="w-full text-xs">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Name</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Username</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">URL</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Password</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Backup Codes</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Google Auth</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Email</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Tags</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Notes</th>
-                                        <th className="px-4 py-2 text-left text-xs font-normal text-gray-500 whitespace-nowrap">Actions</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[120px]">Name</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[100px]">Username</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[150px]">URL</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[120px]">Password</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[120px]">Backup Codes</th>
+                                        <th className="px-3 py-2 text-center text-xs font-normal text-gray-500 min-w-[100px]">Google Auth</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[150px]">Email</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[100px]">Tags</th>
+                                        <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[120px]">Notes</th>
+                                        <th className="pl-8 pr-3 py-2 text-center text-xs font-normal text-gray-500 min-w-[150px] sticky right-0 bg-gray-50">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -399,23 +585,24 @@ export default function PasswordManagerPage() {
                                             className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/30'
                                                 }`}
                                         >
-                                            <td className="px-4 py-2.5 text-xs text-gray-900 whitespace-nowrap">
-                                                {password.name}
+                                            <td className="px-3 py-2.5 text-xs text-gray-900">
+                                                <div className="truncate" title={password.name}>{password.name}</div>
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600 whitespace-nowrap">
-                                                {password.username}
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
+                                                <div className="truncate" title={password.username}>{password.username}</div>
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600">
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
                                                 <a
                                                     href={password.url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:underline truncate block max-w-[180px]"
+                                                    className="text-blue-600 hover:underline truncate block"
+                                                    title={password.url}
                                                 >
                                                     {password.url}
                                                 </a>
                                             </td>
-                                            <td className="px-4 py-2.5">
+                                            <td className="px-3 py-2.5">
                                                 <div className="flex items-center gap-1.5">
                                                     <span className="text-xs text-gray-600 font-mono">
                                                         {visiblePasswords.has(password.passwordId) ? password.password : '••••••••'}
@@ -442,7 +629,7 @@ export default function PasswordManagerPage() {
                                                     </button>
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600 relative overflow-visible">
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
                                                 {password.backupCodes.length > 0 ? (
                                                     <div className="flex flex-wrap gap-1 items-center">
                                                         {password.backupCodes.slice(0, 3).map((code, idx) => (
@@ -458,7 +645,6 @@ export default function PasswordManagerPage() {
                                                                 <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-medium text-gray-600 bg-gray-100 rounded cursor-pointer hover:bg-gray-200 transition-colors">
                                                                     +{password.backupCodes.length - 3}
                                                                 </span>
-                                                                {/* Tooltip */}
                                                                 <div className="fixed invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 px-3 py-2.5 bg-white/95 backdrop-blur-md border border-gray-200/80 text-gray-800 text-xs rounded-lg shadow-2xl z-[9999] whitespace-nowrap pointer-events-none"
                                                                     style={{
                                                                         transform: 'translateX(-50%) translateY(-100%)',
@@ -480,7 +666,6 @@ export default function PasswordManagerPage() {
                                                                             </div>
                                                                         ))}
                                                                     </div>
-                                                                    {/* Arrow */}
                                                                     <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[1px]">
                                                                         <div className="border-[5px] border-transparent border-t-white/95"></div>
                                                                     </div>
@@ -492,17 +677,17 @@ export default function PasswordManagerPage() {
                                                     <span className="text-gray-400">—</span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs">
+                                            <td className="px-3 py-2.5 text-center">
                                                 {password.googleAuth ? (
-                                                    <FiCheck className="text-green-600 text-base" />
+                                                    <FiCheck className="text-green-600 text-base inline-block" />
                                                 ) : (
-                                                    <FiX className="text-red-500 text-base" />
+                                                    <FiX className="text-red-500 text-base inline-block" />
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600 whitespace-nowrap">
-                                                {password.email}
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
+                                                <div className="truncate" title={password.email}>{password.email}</div>
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600">
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
                                                 {password.tags && password.tags.length > 0 ? (
                                                     <div className="flex flex-wrap gap-1">
                                                         {password.tags.map((tag, idx) => (
@@ -518,13 +703,13 @@ export default function PasswordManagerPage() {
                                                     <span className="text-gray-400">—</span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-2.5 text-xs text-gray-600 max-w-[200px]">
+                                            <td className="px-3 py-2.5 text-xs text-gray-600">
                                                 <div className="truncate" title={password.notes}>
                                                     {password.notes || <span className="text-gray-400">—</span>}
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-2.5">
-                                                <div className="flex items-center gap-3">
+                                            <td className={`pl-8 pr-3 py-2.5 sticky right-0 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
+                                                <div className="flex items-center justify-center gap-2">
                                                     <button
                                                         onClick={() => handleView(password)}
                                                         className="text-xs text-gray-600 hover:underline"
@@ -549,9 +734,9 @@ export default function PasswordManagerPage() {
                                     ))}
                                 </tbody>
                             </table>
-                        )}
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Add Password Modal */}
                 {showAddModal && (
