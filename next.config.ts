@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  transpilePackages: ['swiper', 'ssr-window', 'dom7'],
   // Increase body size limit for API routes (50MB for image uploads)
   experimental: {
     serverActions: {
