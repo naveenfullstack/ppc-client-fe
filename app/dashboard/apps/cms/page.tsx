@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiCopy, FiCheck } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
-import { useCollections } from "@/shared/hooks/cms/useCollections";
-import { useDeleteCollection } from "@/shared/hooks/cms/useDeleteCollection";
+import { useCollections } from "@/shared/hooks/apps/cms/useCollections";
+import { useDeleteCollection } from "@/shared/hooks/apps/cms/useDeleteCollection";
 import ConfirmModal from "./[collectionId]/components/ConfirmModal";
 import { useToast } from "@/shared/components/alerts";
 

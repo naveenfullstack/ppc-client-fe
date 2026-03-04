@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 
 export type MarketplaceApp = {
+    isLive: boolean;
     appId: string;
     appName: string;
     appIcon?: { s3Url?: string; assetId?: string } | null;

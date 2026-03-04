@@ -1,4 +1,3 @@
-import { TbBusinessplan } from 'react-icons/tb';
 import { ACTIVE_ENV } from './api';
 
 // Billing IDs for different environments

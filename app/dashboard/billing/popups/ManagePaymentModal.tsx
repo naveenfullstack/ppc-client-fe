@@ -35,7 +35,6 @@ export default function ManagePaymentModal({
     onSetDefault,
     onSetSecondary,
     onDelete,
-    onAddNew,
     onClose
 }: ManagePaymentModalProps) {
     if (!isOpen) return null;
@@ -44,7 +43,7 @@ export default function ManagePaymentModal({
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 max-[420px]:p-0">
             <div className="bg-white rounded-lg p-6 w-full max-w-lg mx-auto max-h-[90vh] overflow-y-auto max-[420px]:h-full max-[420px]:max-w-full max-[420px]:max-h-full max-[420px]:rounded-none">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-bold text-gray-900">Manage Payment Methods</h3>
+                    <h3 className="text-md font-semibold text-gray-900">Manage Payment Methods</h3>
                     <button
                         onClick={onClose}
                         className="text-gray-400 hover:text-gray-600"
@@ -135,22 +134,6 @@ export default function ManagePaymentModal({
                         </div>
                     ))}
                 </div>
-
-                <button
-                    onClick={onAddNew}
-                    disabled={loadingMethodId !== undefined}
-                    className="w-full py-2 text-sm font-medium text-primary border border-primary rounded hover:bg-primary hover:text-white transition-colors mb-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    + Add New Payment Method
-                </button>
-
-                <button
-                    onClick={onClose}
-                    disabled={loadingMethodId !== undefined}
-                    className="w-full py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Close
-                </button>
             </div>
         </div>
     );

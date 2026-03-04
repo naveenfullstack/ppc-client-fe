@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/shared/config/api";
-import { setAuthToken, setUser, validateToken, isAuthenticated } from "@/shared/utils/auth";
+import { setAuthToken, setUser, validateToken, isAuthenticated, logout } from "@/shared/utils/auth";
 import Loader from "@/shared/components/loaders/Loader";
 import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";
 import AuthCarousel from "../../shared/components/AuthCarousel";
@@ -17,6 +17,8 @@ function AuthContent() {
   const emailParam = searchParams.get("email") || "";
   const planIdParam = searchParams.get("planId") || "";
   const isAnnualParam = searchParams.get("isAnnual") || "";
+  const password = searchParams.get("password") || "";
+  const navigateTo = searchParams.get("navigateTo") || "";
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
@@ -52,14 +54,62 @@ function AuthContent() {
     cacheDuration: 24 * 60 * 60 * 1000,
   });
 
-  // Check if user is already authenticated
+  // Check if user is already authenticated and handle auto-login
   useEffect(() => {
-    if (isAuthenticated()) {
-      router.push("/dashboard");
-    } else {
-      setChecking(false);
-    }
-  }, [router]);
+    const autoLogin = async () => {
+      // If email and password are provided in params, perform auto-login
+      if (emailParam && password) {
+        // If user is already logged in, log them out first
+        if (isAuthenticated()) {
+          logout();
+        }
+
+        // Perform auto-login
+        try {
+          const response = await apiClient.post<any>(
+            API_ENDPOINTS.LOGIN,
+            {
+              email: emailParam,
+              password: password,
+              rememberMe: false,
+            } as LoginRequest
+          );
+
+          // Check if two-step verification is enabled
+          if (response.data.twoStepEnabled && response.data.tempToken) {
+            sessionStorage.setItem('tempToken', response.data.tempToken);
+            sessionStorage.setItem('rememberMe', 'false');
+            router.push('/auth/two-step');
+            return;
+          }
+
+          // Decode token and check expiration
+          const decoded = validateToken(response.data.token);
+          if (decoded) {
+            setAuthToken(response.data.token);
+            setUser(response.data.user);
+
+            // Navigate to specified path or default
+            const destination = navigateTo || "/dashboard/build-hub/web-builder";
+            router.push(destination);
+          } else {
+            setError("Token is expired");
+            setChecking(false);
+          }
+        } catch (err: any) {
+          setError(err.response?.data?.message || err.message || "Auto-login failed. Please try again.");
+          setChecking(false);
+        }
+      } else if (isAuthenticated()) {
+        // Normal authentication check
+        router.push("/dashboard");
+      } else {
+        setChecking(false);
+      }
+    };
+
+    autoLogin();
+  }, [router, emailParam, password, navigateTo]);
 
   useEffect(() => {
     if (page === "signup") {

@@ -12,8 +12,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Cookies from 'js-cookie';
-import { useCollection } from '@/shared/hooks/cms/useCollection';
-import { useCollections } from '@/shared/hooks/cms/useCollections';
+import { useCollection } from '@/shared/hooks/apps/cms/useCollection';
+import { useCollections } from '@/shared/hooks/apps/cms/useCollections';
 
 type FieldType = "string" | "number" | "boolean" | "date" | "email" | "array" | "object" | "image" |
     "binary" | "code" | "decimal128" | "double" | "int32" | "int64" | "maxkey" | "minkey" |

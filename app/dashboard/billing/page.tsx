@@ -21,7 +21,6 @@ import {
     HiOutlineCurrencyDollar as CurrencyDollarIcon,
 } from 'react-icons/hi2';
 import BudgetModal from './popups/BudgetModal';
-import AddPaymentModal from './popups/AddPaymentModal';
 import ManagePaymentModal from './popups/ManagePaymentModal';
 import { API_ENDPOINTS, apiClient } from "@/shared/config/api";
 
@@ -39,16 +38,11 @@ export default function BillingPage() {
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
     const { data: subscriptionData, isLoading: loadingSubscription, refetch: refetchSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
 
-    // Collect all billing IDs from workspace and subscription
+    // Collect all billing IDs from subscription plans only
     const billingIds = React.useMemo(() => {
         const ids: string[] = [];
 
-        // Add workspace billing ID
-        if (subscriptionData?.billing?.workspaceBilling?.billingId) {
-            ids.push(subscriptionData.billing.workspaceBilling.billingId);
-        }
-
-        // Add billing IDs from subscription plans
+        // Add billing IDs from subscription plans only (exclude workspace)
         if (subscriptionData?.billing?.subscriptionPlans) {
             subscriptionData.billing.subscriptionPlans.forEach((plan: any) => {
                 if (plan.billingId) ids.push(plan.billingId);
@@ -56,20 +50,24 @@ export default function BillingPage() {
             });
         }
 
-        // Add workspace billingID and planID
-        if (selectedWorkspace?.billingID) {
-            ids.push(selectedWorkspace.billingID);
-        }
-        if (selectedWorkspace?.planID) {
-            ids.push(selectedWorkspace.planID);
-        }
-
         return ids;
-    }, [subscriptionData, selectedWorkspace]);
+    }, [subscriptionData]);
 
     const { data: multipleBillingData, isLoading: loadingMultipleBilling } = useMultipleBilling(billingIds);
 
-    const [selectedPeriod, setSelectedPeriod] = useState<'monthly' | 'annually'>('monthly');
+    const displayableBillings = React.useMemo(() => {
+        if (!multipleBillingData?.billings) return [];
+        return multipleBillingData.billings.filter((billing: any) => {
+            if (billing.plans && billing.plans.length === 1) {
+                const singlePlan = billing.plans[0];
+                if (singlePlan.monthlyPrice === 0 && (singlePlan.annualPrice === 0 || !singlePlan.annualPrice) && !singlePlan.payAsYouGo) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }, [multipleBillingData]);
+
     const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
     const [showAllPaymentHistory, setShowAllPaymentHistory] = useState(false);
     const [showBudgetModal, setShowBudgetModal] = useState(false);
@@ -564,18 +562,8 @@ export default function BillingPage() {
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-semibold text-gray-900">
-                                Subscription Plans {multipleBillingData?.billings && multipleBillingData.billings.length > 0 && (
-                                    <span>({multipleBillingData.billings.filter((billing) => {
-                                        // Always show workspace billing
-                                        if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
-                                            return true;
-                                        }
-                                        // For app subscriptions, check if isActive is true
-                                        const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                            (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                        );
-                                        return subscriptionPlan?.isActive === true;
-                                    }).length})</span>
+                                Subscription Plans {displayableBillings.length > 0 && (
+                                    <span>({displayableBillings.length})</span>
                                 )}
                             </h2>
                             <button
@@ -592,99 +580,81 @@ export default function BillingPage() {
                                     <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
                                     <p className="text-sm text-gray-500 mt-2">Loading plans...</p>
                                 </div>
-                            ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
+                            ) : displayableBillings.length > 0 ? (
                                 <>
-                                    {multipleBillingData.billings
-                                        .filter((billing) => {
-                                            // Always show workspace billing
-                                            if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
-                                                return true;
-                                            }
-                                            // For app subscriptions, check if isActive is true
+                                    {displayableBillings
+                                        .map((billing) => {
+                                            // Find matching subscription plan for app subscriptions
                                             const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
                                                 (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
                                             );
-                                            return subscriptionPlan?.isActive === true;
-                                        })
-                                        .slice(0, 3).map((billing) => {
-                                        // Find matching subscription plan for app subscriptions
-                                        const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                            (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                        );
 
-                                        // Get the current active plan
-                                        // For workspace billing, use workspaceBilling.planId
-                                        // For app subscriptions, use the planId from the subscriptionPlan
-                                        const isWorkspaceBilling = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId;
-                                        const currentPlanId = isWorkspaceBilling
-                                            ? subscriptionData?.billing?.workspaceBilling?.planId
-                                            : subscriptionPlan?.planId || billing.plans[0]?.id;
+                                            // Get the current active plan
+                                            // For app subscriptions, use the planId from the subscriptionPlan
+                                            const currentPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
 
-                                        const activePlan = billing.plans.find(plan => plan.id === currentPlanId) || billing.plans[0];
+                                            const activePlan = billing.plans.find(plan => plan.id === currentPlanId) || billing.plans[0];
 
-                                        if (!activePlan) return null;
+                                            if (!activePlan) return null;
 
-                                        // Determine if subscription is annual based on the specific subscription
-                                        // For workspace billing, use workspaceBilling.annualy
-                                        // For app subscriptions, use isAnnual from the subscriptionPlan
-                                        const isAnnual = isWorkspaceBilling
-                                            ? subscriptionData?.billing?.workspaceBilling?.annualy || false
-                                            : subscriptionPlan?.isAnnual || false;
-                                        const price = isAnnual ? activePlan.annualPrice : activePlan.monthlyPrice;
-                                        const showPrice = !activePlan.payAsYouGo;
-                                        const isFree = price === 0;
+                                            // Determine if subscription is annual
+                                            // For app subscriptions, use isAnnual from the subscriptionPlan
+                                            const isAnnual = subscriptionPlan?.isAnnual || false;
+                                            const price = isAnnual ? activePlan.annualPrice : activePlan.monthlyPrice;
+                                            const showPrice = !activePlan.payAsYouGo;
+                                            const isFree = price === 0;
 
-                                        return (
-                                            <div
-                                                key={`${billing.billingId}-${activePlan.id}`}
-                                                className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors"
-                                            >
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex-1">
-                                                        <div className="flex items-center gap-2 mb-1">
-                                                            <h3 className="text-sm font-bold text-gray-900">{activePlan.name}</h3>
-                                                            <span className={`text-xs font-medium px-2 py-0.5 rounded ${isAnnual
-                                                                ? 'bg-purple-100 text-purple-700'
-                                                                : 'bg-blue-100 text-blue-700'
-                                                                }`}>
-                                                                {isAnnual ? 'Annually' : 'Monthly'}
-                                                            </span>
+                                            return (
+                                                <div
+                                                    key={`${billing.billingId}-${activePlan.id}`}
+                                                    className="border border-gray-200 bg-white rounded-lg p-4 hover:border-gray-300 transition-colors"
+                                                >
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center gap-2 mb-1">
+                                                                <h3 className="text-sm font-bold text-gray-900">{activePlan.name}</h3>
+                                                                <span className={`text-xs font-medium px-2 py-0.5 rounded ${isAnnual
+                                                                    ? 'bg-purple-100 text-purple-700'
+                                                                    : 'bg-blue-100 text-blue-700'
+                                                                    }`}>
+                                                                    {isAnnual ? 'Annually' : 'Monthly'}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-gray-600">{activePlan.description} - <strong>{billing.billingName}</strong></p>
+                                                            {activePlan.payAsYouGo && (
+                                                                <p className="text-xs text-amber-600 mt-1 font-medium">Pay as you go</p>
+                                                            )}
                                                         </div>
-                                                        <p className="text-xs text-gray-600">{activePlan.description} - <strong>{billing.billingName}</strong></p>
-                                                        {activePlan.payAsYouGo && (
-                                                            <p className="text-xs text-amber-600 mt-1 font-medium">Pay as you go</p>
-                                                        )}
+                                                        <div className="text-right mr-4">
+                                                            {showPrice ? (
+                                                                <>
+                                                                    {isFree ? (
+                                                                        <p className="text-xl font-bold text-gray-900">Free</p>
+                                                                    ) : (
+                                                                        <>
+                                                                            <p className="text-xl font-bold text-gray-900">
+                                                                                ${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                            </p>
+                                                                            <p className="text-xs text-gray-500">
+                                                                                per {isAnnual ? 'year' : 'month'}
+                                                                            </p>
+                                                                        </>
+                                                                    )}
+                                                                </>
+                                                            ) : (
+                                                                <p className="text-sm font-medium text-gray-900">Custom Pricing</p>
+                                                            )}
+                                                        </div>
+                                                        <button
+                                                            onClick={() => handleUpgrade(billing.billingId, activePlan.id)}
+                                                            className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
+                                                        >
+                                                            Upgrade
+                                                        </button>
                                                     </div>
-                                                    <div className="text-right mr-4">
-                                                        {showPrice ? (
-                                                            <>
-                                                                {isFree ? (
-                                                                    <p className="text-xl font-bold text-gray-900">Free</p>
-                                                                ) : (
-                                                                    <>
-                                                                        <p className="text-xl font-bold text-gray-900">
-                                                                            ${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                                                        </p>
-                                                                        <p className="text-xs text-gray-500">
-                                                                            per {isAnnual ? 'year' : 'month'}
-                                                                        </p>
-                                                                    </>
-                                                                )}
-                                                            </>
-                                                        ) : (
-                                                            <p className="text-sm font-medium text-gray-900">Custom Pricing</p>
-                                                        )}
-                                                    </div>
-                                                    <button
-                                                        onClick={() => handleUpgrade(billing.billingId, activePlan.id)}
-                                                        className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                                                    >
-                                                        Upgrade
-                                                    </button>
                                                 </div>
-                                            </div>
-                                        );
-                                    })}
+                                            );
+                                        })}
                                 </>
                             ) : (
                                 <div className="text-center py-8">
@@ -698,24 +668,12 @@ export default function BillingPage() {
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-base font-semibold text-gray-900">Payment Methods</h2>
-                            <button
-                                onClick={() => setShowAddPaymentModal(true)}
-                                className="text-xs font-medium text-primary hover:underline"
-                            >
-                                + Add New
-                            </button>
                         </div>
                         {paymentMethods.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-12">
                                 <CreditCardIcon className="w-12 h-12 text-gray-300 mb-3" />
                                 <p className="text-sm text-gray-500 mb-1">No payment methods</p>
-                                <p className="text-xs text-gray-400 mb-4">Add a payment method to continue</p>
-                                <button
-                                    onClick={() => setShowAddPaymentModal(true)}
-                                    className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
-                                >
-                                    Add Payment Method
-                                </button>
+                                <p className="text-xs text-gray-400 mb-4">Add a payment method when doing a payment</p>
                             </div>
                         ) : (
                             <>
@@ -759,6 +717,7 @@ export default function BillingPage() {
                                 )}
                             </>
                         )}
+
                         {paymentMethods.length > 0 && (
                             <button
                                 onClick={() => setShowManagePaymentModal(true)}
@@ -1005,30 +964,6 @@ export default function BillingPage() {
                 onClose={() => {
                     setShowBudgetModal(false);
                     setBudgetAmount('');
-                }}
-            />
-
-            <AddPaymentModal
-                isOpen={showAddPaymentModal}
-                openedFromManage={openedFromManage}
-                newPaymentMethod={newPaymentMethod}
-                onPaymentMethodChange={setNewPaymentMethod}
-                onAddPayment={handleAddPaymentMethod}
-                onClose={() => {
-                    setShowAddPaymentModal(false);
-                    setNewPaymentMethod({
-                        cardholderName: '',
-                        setAsDefault: false
-                    });
-                }}
-                onBackToManage={() => {
-                    setShowAddPaymentModal(false);
-                    setOpenedFromManage(false);
-                    setShowManagePaymentModal(true);
-                    setNewPaymentMethod({
-                        cardholderName: '',
-                        setAsDefault: false
-                    });
                 }}
             />
 

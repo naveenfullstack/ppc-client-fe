@@ -6,7 +6,6 @@ import { FiImage } from "react-icons/fi";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
 import { useRouter } from "next/navigation";
-import { AiTwotoneShop } from "react-icons/ai";
 import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
@@ -15,7 +14,7 @@ import { APP_IDS } from "@/shared/config/apps";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
 import { TbWorldWww } from "react-icons/tb";
-
+import { FaRegClock } from "react-icons/fa";
 
 export default function DefaultSideMenu() {
     const router = useRouter();
@@ -180,17 +179,6 @@ export default function DefaultSideMenu() {
                         href="/dashboard"
                     />
 
-                </div>
-
-                <p className="uppercase text-xs text-gray-400">Advanced</p>
-
-                <div className="text-gray-700 space-y-1">
-                    <MenuItem
-                        icon={<FiImage className={IconSize} />}
-                        label="Media"
-                        href="/dashboard/media"
-                    />
-
                     <MenuItem
                         icon={<LuAppWindow className={IconSize} />}
                         label="Marketplace"
@@ -204,22 +192,35 @@ export default function DefaultSideMenu() {
                             { id: "1", label: "Web Builder", href: "/dashboard/build-hub/web-builder" },
                         ]}
                     />
+
                 </div>
 
                 <p className="uppercase text-xs text-gray-400">Apps</p>
 
                 <div className="text-gray-700 space-y-1">
-                    <MenuItem
-                        icon={<MdLockOutline className={IconSize} />}
-                        label="Password Manager"
-                        href="/dashboard/password-manager"
-                    />
+                    {hasAppAccess((APP_IDS as any).PASSWORD_MANAGER) && (
+                        <MenuItem
+                            icon={<MdLockOutline className={IconSize} />}
+                            label="Password Manager"
+                            href="/dashboard/password-manager"
+                        />
+                    )}
 
-                    <MenuItem
-                        icon={<TbWorldWww className={IconSize} />}
-                        label="Domain"
-                        href="/dashboard/domain"
-                    />
+                    {hasAppAccess((APP_IDS as any).DOMAIN) && (
+                        <MenuItem
+                            icon={<TbWorldWww className={IconSize} />}
+                            label="Domain"
+                            href="/dashboard/domain"
+                        />
+                    )}
+
+                    {hasAppAccess((APP_IDS as any).MEDIA_MANAGER) && (
+                        <MenuItem
+                            icon={<FiImage className={IconSize} />}
+                            label="Media"
+                            href="/dashboard/media"
+                        />
+                    )}
 
                     {/* CMS App - Only show if user has subscribed */}
                     {hasAppAccess(APP_IDS.CMS) && (
@@ -227,6 +228,14 @@ export default function DefaultSideMenu() {
                             icon={<FiDatabase className={IconSize} />}
                             label="CMS"
                             href="/dashboard/apps/cms"
+                        />
+                    )}
+
+                    {hasAppAccess((APP_IDS as any).WORLD_CLOCK) && (
+                        <MenuItem
+                            icon={<FaRegClock className={IconSize} />}
+                            label="World Clock"
+                            href="/dashboard/apps/world-clock"
                         />
                     )}
                 </div>

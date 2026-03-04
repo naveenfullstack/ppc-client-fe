@@ -14,30 +14,24 @@ import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
 import { getAuthToken } from '@/shared/utils/auth';
 import Cookies from 'js-cookie';
+import DOMPurify from 'dompurify';
+import MediaSliderModal from './MediaSliderModal';
 
 export default function AppDetailPage() {
     const params = useParams();
     const router = useRouter();
     const [currentSlide, setCurrentSlide] = useState(0);
-    const [showStickyHeader, setShowStickyHeader] = useState(false);
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
     const [selectedPlan, setSelectedPlan] = useState<string>('');
     const [uninstalling, setUninstalling] = useState(false);
     const pricingSectionRef = useRef<HTMLDivElement>(null);
 
+    const [isSliderOpen, setIsSliderOpen] = useState(false);
+    const [sliderInitialIndex, setSliderInitialIndex] = useState(0);
+
     const { data: workspacesData } = useWorkspaces();
     const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
-
-    useEffect(() => {
-        const handleScroll = () => {
-            // Show sticky header when scrolled past 200px
-            setShowStickyHeader(window.scrollY > 200);
-        };
-
-        window.addEventListener('scroll', handleScroll);
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, []);
 
     useEffect(() => {
         const saved = Cookies.get('pepcut_selected_workspace');
@@ -81,6 +75,11 @@ export default function AppDetailPage() {
 
     const prevSlide = () => {
         setCurrentSlide((prev) => (prev - 1 + mediaItems.length) % mediaItems.length);
+    };
+
+    const handleImageClick = (index: number) => {
+        setSliderInitialIndex(index);
+        setIsSliderOpen(true);
     };
 
     const pricingGridClass = billing?.plans && billing.plans.length > 3
@@ -166,6 +165,20 @@ export default function AppDetailPage() {
         }
     };
 
+    // Determine if pricing section should be shown
+    const shouldShowPricing = () => {
+        if (!billing?.plans?.length) return false;
+        // Show if more than one plan
+        if (billing.plans.length > 1) return true;
+        // For single plan, check if it's free and not pay-as-you-go
+        if (billing.plans.length === 1) {
+            const plan = billing.plans[0];
+            const isFree = (plan.monthlyPrice === 0 || plan.monthlyPrice === "0") && !plan.payAsYouGo;
+            return !isFree; // Show if it's NOT free (i.e., pay-as-you-go or has a price)
+        }
+        return false;
+    };
+
     return (
         <DashboardLayout>
             {!isError && (
@@ -241,8 +254,8 @@ export default function AppDetailPage() {
                                             style={{ transform: `translateX(-${currentSlide * 100}%)` }}
                                         >
                                             {mediaItems.map((item, index) => (
-                                                <div key={index} className="w-full flex-shrink-0">
-                                                    <div className="rounded-lg overflow-hidden aspect-video bg-gray-100">
+                                                <div key={index} className="w-full flex-shrink-0" onClick={() => handleImageClick(index)}>
+                                                    <div className="rounded-lg overflow-hidden aspect-video bg-gray-100 cursor-pointer">
                                                         {item.type === 'video' ? (
                                                             <iframe
                                                                 width="100%"
@@ -299,8 +312,8 @@ export default function AppDetailPage() {
                                 </div>
 
                                 {/* Desktop Grid (>= 769px) */}
-                                <div className="hidden lg:grid grid-cols-1 lg:grid-cols-[1fr_23.7%] gap-3">
-                                    <div className="rounded-lg overflow-hidden aspect-video">
+                                <div className={`hidden lg:grid gap-3 ${mediaItems.length === 1 ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-[1fr_23.7%]'}`}>
+                                    <div className="rounded-lg overflow-hidden aspect-video cursor-pointer" onClick={() => handleImageClick(0)}>
                                         {mediaItems[0] ? (
                                             mediaItems[0].type === 'video' ? (
                                                 <iframe
@@ -321,17 +334,34 @@ export default function AppDetailPage() {
                                         )}
                                     </div>
 
-                                    <div className="flex flex-col gap-3">
-                                        {mediaItems.slice(1, 4).map((m, idx) => (
-                                            <div key={idx} className="bg-gray-100 rounded-lg aspect-video overflow-hidden">
-                                                {m.type === 'video' ? (
-                                                    <iframe src={m.src} className="w-full h-full" />
-                                                ) : (
-                                                    <img src={m.src} alt={m.alt} className="w-full h-full object-cover border border-gray-200" />
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
+                                    {mediaItems.length > 1 && (
+                                        <div className="flex flex-col gap-3">
+                                            {mediaItems.slice(1, 4).map((m, idx) => {
+                                                const originalIndex = idx + 1;
+                                                const isLastVisibleThumbnail = originalIndex === 3;
+                                                const moreImagesCount = mediaItems.length - 4;
+
+                                                return (
+                                                    <div
+                                                        key={idx}
+                                                        onClick={() => handleImageClick(originalIndex)}
+                                                        className="bg-gray-100 rounded-lg aspect-video overflow-hidden relative cursor-pointer"
+                                                    >
+                                                        {m.type === 'video' ? (
+                                                            <iframe src={m.src} className="w-full h-full" />
+                                                        ) : (
+                                                            <img src={m.src} alt={m.alt} className="w-full h-full object-cover border border-gray-200" />
+                                                        )}
+                                                        {isLastVisibleThumbnail && moreImagesCount > 0 && (
+                                                            <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-bold">
+                                                                +{moreImagesCount}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -339,9 +369,10 @@ export default function AppDetailPage() {
                         {/* Description */}
                         {!isError && (
                             <div className="bg-white rounded-lg p-4 border border-gray-200">
-                                <p className="text-sm text-gray-700 leading-relaxed">
-                                    {app?.description || 'No description available for this app.'}
-                                </p>
+                                <div
+                                    className="prose space-y-4"
+                                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(app?.description || 'No description available for this app.') }}
+                                />
                             </div>
                         )}
 
@@ -363,7 +394,7 @@ export default function AppDetailPage() {
                         )}
 
                         {/* Pricing */}
-                        {!isError && billing?.plans?.length > 0 && (
+                        {!isError && shouldShowPricing() && (
                             <div ref={pricingSectionRef} className="bg-white rounded-lg p-4 border border-gray-200">
                                 <div className="flex items-center justify-between mb-4">
                                     <h2 className="text-base font-semibold text-gray-900">Pricing</h2>
@@ -491,6 +522,12 @@ export default function AppDetailPage() {
                     </>
                 )}
             </div>
+            <MediaSliderModal
+                isOpen={isSliderOpen}
+                onClose={() => setIsSliderOpen(false)}
+                mediaItems={mediaItems}
+                initialIndex={sliderInitialIndex}
+            />
         </DashboardLayout>
     );
 }

@@ -118,3 +118,19 @@ textarea {
 .animate-fadeOut {
   animation: fadeOut 0.3s ease-in;
 }
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-size: revert;
+  font-weight: revert;
+  color: revert;
+}
+
+.prose ul {
+  list-style: revert;
+  padding: revert;
+}

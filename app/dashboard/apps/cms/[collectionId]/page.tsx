@@ -10,8 +10,8 @@ import { FiCopy, FiCheck } from "react-icons/fi";
 import { MdDragIndicator } from "react-icons/md";
 import AddRecordModal from "./components/AddRecordModal";
 import ConfirmModal from "./components/ConfirmModal";
-import { useCollection } from "@/shared/hooks/cms/useCollection";
-import { useUpdateCollection } from "@/shared/hooks/cms/useUpdateCollection";
+import { useCollection } from "@/shared/hooks/apps/cms/useCollection";
+import { useUpdateCollection } from "@/shared/hooks/apps/cms/useUpdateCollection";
 import {
     DndContext,
     closestCenter,

@@ -6,7 +6,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Andorra"
     },
     {
         "code": "AE",
@@ -14,7 +15,8 @@
         "phone": "971",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Dubai"
     },
     {
         "code": "AF",
@@ -22,7 +24,8 @@
         "phone": "93",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Kabul"
     },
     {
         "code": "AG",
@@ -30,7 +33,8 @@
         "phone": "1-268",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Antigua"
     },
     {
         "code": "AI",
@@ -38,7 +42,8 @@
         "phone": "1-264",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Anguilla"
     },
     {
         "code": "AL",
@@ -46,7 +51,8 @@
         "phone": "355",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Tirane"
     },
     {
         "code": "AM",
@@ -54,7 +60,8 @@
         "phone": "374",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Yerevan"
     },
     {
         "code": "AO",
@@ -62,7 +69,8 @@
         "phone": "244",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Luanda"
     },
     {
         "code": "AQ",
@@ -70,7 +78,8 @@
         "phone": "672",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "Antarctica/McMurdo"
     },
     {
         "code": "AR",
@@ -79,7 +88,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "America/Argentina/Buenos_Aires"
     },
     {
         "code": "AS",
@@ -87,7 +97,8 @@
         "phone": "1-684",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Pacific/Pago_Pago"
     },
     {
         "code": "AT",
@@ -98,7 +109,8 @@
             11,
             12,
             13
-        ]
+        ],
+        "timezone": "Europe/Vienna"
     },
     {
         "code": "AU",
@@ -108,7 +120,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Australia/Sydney"
     },
     {
         "code": "AW",
@@ -116,7 +129,8 @@
         "phone": "297",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "America/Aruba"
     },
     {
         "code": "AX",
@@ -126,7 +140,8 @@
             9,
             10,
             12
-        ]
+        ],
+        "timezone": "Europe/Mariehamn"
     },
     {
         "code": "AZ",
@@ -134,7 +149,8 @@
         "phone": "994",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Baku"
     },
     {
         "code": "BA",
@@ -143,7 +159,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Sarajevo"
     },
     {
         "code": "BB",
@@ -151,7 +168,8 @@
         "phone": "1-246",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Barbados"
     },
     {
         "code": "BD",
@@ -159,7 +177,8 @@
         "phone": "880",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Dhaka"
     },
     {
         "code": "BE",
@@ -167,7 +186,8 @@
         "phone": "32",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Brussels"
     },
     {
         "code": "BF",
@@ -175,7 +195,8 @@
         "phone": "226",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Ouagadougou"
     },
     {
         "code": "BG",
@@ -184,7 +205,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Sofia"
     },
     {
         "code": "BH",
@@ -192,7 +214,8 @@
         "phone": "973",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Bahrain"
     },
     {
         "code": "BI",
@@ -200,7 +223,8 @@
         "phone": "257",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Bujumbura"
     },
     {
         "code": "BJ",
@@ -208,7 +232,8 @@
         "phone": "229",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Porto-Novo"
     },
     {
         "code": "BL",
@@ -216,7 +241,8 @@
         "phone": "590",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/St_Barthelemy"
     },
     {
         "code": "BM",
@@ -224,7 +250,8 @@
         "phone": "1-441",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Atlantic/Bermuda"
     },
     {
         "code": "BN",
@@ -232,7 +259,8 @@
         "phone": "673",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Asia/Brunei"
     },
     {
         "code": "BO",
@@ -240,7 +268,8 @@
         "phone": "591",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/La_Paz"
     },
     {
         "code": "BR",
@@ -249,7 +278,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "America/Sao_Paulo"
     },
     {
         "code": "BS",
@@ -257,7 +287,8 @@
         "phone": "1-242",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Nassau"
     },
     {
         "code": "BT",
@@ -265,7 +296,8 @@
         "phone": "975",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Thimphu"
     },
     {
         "code": "BV",
@@ -273,7 +305,8 @@
         "phone": "47",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Antarctica/Syowa"
     },
     {
         "code": "BW",
@@ -281,7 +314,8 @@
         "phone": "267",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Gaborone"
     },
     {
         "code": "BY",
@@ -289,7 +323,8 @@
         "phone": "375",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Minsk"
     },
     {
         "code": "BZ",
@@ -297,7 +332,8 @@
         "phone": "501",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "America/Belize"
     },
     {
         "code": "CA",
@@ -306,7 +342,8 @@
         "suggested": true,
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Toronto"
     },
     {
         "code": "CC",
@@ -315,7 +352,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Indian/Cocos"
     },
     {
         "code": "CD",
@@ -323,7 +361,8 @@
         "phone": "243",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Kinshasa"
     },
     {
         "code": "CF",
@@ -331,7 +370,8 @@
         "phone": "236",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Bangui"
     },
     {
         "code": "CG",
@@ -339,7 +379,8 @@
         "phone": "242",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Brazzaville"
     },
     {
         "code": "CH",
@@ -347,7 +388,8 @@
         "phone": "41",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Zurich"
     },
     {
         "code": "CI",
@@ -355,7 +397,8 @@
         "phone": "225",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Abidjan"
     },
     {
         "code": "CK",
@@ -363,7 +406,8 @@
         "phone": "682",
         "phoneLength": [
             5
-        ]
+        ],
+        "timezone": "Pacific/Rarotonga"
     },
     {
         "code": "CL",
@@ -372,7 +416,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "America/Santiago"
     },
     {
         "code": "CM",
@@ -380,7 +425,8 @@
         "phone": "237",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Douala"
     },
     {
         "code": "CN",
@@ -388,7 +434,8 @@
         "phone": "86",
         "phoneLength": [
             11
-        ]
+        ],
+        "timezone": "Asia/Shanghai"
     },
     {
         "code": "CO",
@@ -396,7 +443,8 @@
         "phone": "57",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Bogota"
     },
     {
         "code": "CR",
@@ -404,7 +452,8 @@
         "phone": "506",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Costa_Rica"
     },
     {
         "code": "CU",
@@ -412,7 +461,8 @@
         "phone": "53",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Havana"
     },
     {
         "code": "CV",
@@ -420,7 +470,8 @@
         "phone": "238",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Atlantic/Cape_Verde"
     },
     {
         "code": "CW",
@@ -428,7 +479,8 @@
         "phone": "599",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "America/Curacao"
     },
     {
         "code": "CX",
@@ -437,7 +489,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Indian/Christmas"
     },
     {
         "code": "CY",
@@ -445,7 +498,8 @@
         "phone": "357",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Nicosia"
     },
     {
         "code": "CZ",
@@ -453,7 +507,8 @@
         "phone": "420",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Prague"
     },
     {
         "code": "DE",
@@ -464,7 +519,8 @@
             10,
             11,
             12
-        ]
+        ],
+        "timezone": "Europe/Berlin"
     },
     {
         "code": "DJ",
@@ -472,7 +528,8 @@
         "phone": "253",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Djibouti"
     },
     {
         "code": "DK",
@@ -480,7 +537,8 @@
         "phone": "45",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Copenhagen"
     },
     {
         "code": "DM",
@@ -488,7 +546,8 @@
         "phone": "1-767",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Dominica"
     },
     {
         "code": "DO",
@@ -496,7 +555,8 @@
         "phone": "1-809",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Santo_Domingo"
     },
     {
         "code": "DZ",
@@ -504,7 +564,8 @@
         "phone": "213",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Algiers"
     },
     {
         "code": "EC",
@@ -512,7 +573,8 @@
         "phone": "593",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/Guayaquil"
     },
     {
         "code": "EE",
@@ -521,7 +583,8 @@
         "phoneLength": [
             7,
             8
-        ]
+        ],
+        "timezone": "Europe/Tallinn"
     },
     {
         "code": "EG",
@@ -530,7 +593,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "Africa/Cairo"
     },
     {
         "code": "EH",
@@ -538,7 +602,8 @@
         "phone": "212",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/El_Aaiun"
     },
     {
         "code": "ER",
@@ -546,7 +611,8 @@
         "phone": "291",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Africa/Asmara"
     },
     {
         "code": "ES",
@@ -554,7 +620,8 @@
         "phone": "34",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Madrid"
     },
     {
         "code": "ET",
@@ -562,7 +629,8 @@
         "phone": "251",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Addis_Ababa"
     },
     {
         "code": "FI",
@@ -572,7 +640,8 @@
             9,
             10,
             12
-        ]
+        ],
+        "timezone": "Europe/Helsinki"
     },
     {
         "code": "FJ",
@@ -580,22 +649,26 @@
         "phone": "679",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Pacific/Fiji"
     },
     {
         "code": "FK",
         "label": "Falkland Islands (Malvinas)",
-        "phone": "500"
+        "phone": "500",
+        "timezone": "Atlantic/Stanley"
     },
     {
         "code": "FM",
         "label": "Micronesia, Federated States of",
-        "phone": "691"
+        "phone": "691",
+        "timezone": "Pacific/Chuuk"
     },
     {
         "code": "FO",
         "label": "Faroe Islands",
-        "phone": "298"
+        "phone": "298",
+        "timezone": "Atlantic/Faroe"
     },
     {
         "code": "FR",
@@ -604,7 +677,8 @@
         "suggested": true,
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Paris"
     },
     {
         "code": "GA",
@@ -612,7 +686,8 @@
         "phone": "241",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Libreville"
     },
     {
         "code": "GB",
@@ -621,7 +696,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "Europe/London"
     },
     {
         "code": "GD",
@@ -629,7 +705,8 @@
         "phone": "1-473",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Grenada"
     },
     {
         "code": "GE",
@@ -637,7 +714,8 @@
         "phone": "995",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Tbilisi"
     },
     {
         "code": "GF",
@@ -645,7 +723,8 @@
         "phone": "594",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/Cayenne"
     },
     {
         "code": "GG",
@@ -653,7 +732,8 @@
         "phone": "44",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Guernsey"
     },
     {
         "code": "GH",
@@ -662,7 +742,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Africa/Accra"
     },
     {
         "code": "GI",
@@ -670,7 +751,8 @@
         "phone": "350",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Gibraltar"
     },
     {
         "code": "GL",
@@ -678,7 +760,8 @@
         "phone": "299",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "America/Godthab"
     },
     {
         "code": "GM",
@@ -686,7 +769,8 @@
         "phone": "220",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Africa/Banjul"
     },
     {
         "code": "GN",
@@ -694,7 +778,8 @@
         "phone": "224",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Conakry"
     },
     {
         "code": "GP",
@@ -702,7 +787,8 @@
         "phone": "590",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/Guadeloupe"
     },
     {
         "code": "GQ",
@@ -710,7 +796,8 @@
         "phone": "240",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Malabo"
     },
     {
         "code": "GR",
@@ -718,32 +805,38 @@
         "phone": "30",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Athens"
     },
     {
         "code": "GS",
         "label": "South Georgia and the South Sandwich Islands",
-        "phone": "500"
+        "phone": "500",
+        "timezone": "Atlantic/South_Georgia"
     },
     {
         "code": "GT",
         "label": "Guatemala",
-        "phone": "502"
+        "phone": "502",
+        "timezone": "America/Guatemala"
     },
     {
         "code": "GU",
         "label": "Guam",
-        "phone": "1-671"
+        "phone": "1-671",
+        "timezone": "Pacific/Guam"
     },
     {
         "code": "GW",
         "label": "Guinea-Bissau",
-        "phone": "245"
+        "phone": "245",
+        "timezone": "Africa/Bissau"
     },
     {
         "code": "GY",
         "label": "Guyana",
-        "phone": "592"
+        "phone": "592",
+        "timezone": "America/Guyana"
     },
     {
         "code": "HK",
@@ -751,7 +844,8 @@
         "phone": "852",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Hong_Kong"
     },
     {
         "code": "HM",
@@ -759,7 +853,8 @@
         "phone": "672",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "Indian/Kerguelen"
     },
     {
         "code": "HN",
@@ -767,7 +862,8 @@
         "phone": "504",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Tegucigalpa"
     },
     {
         "code": "HR",
@@ -776,7 +872,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Zagreb"
     },
     {
         "code": "HT",
@@ -784,7 +881,8 @@
         "phone": "509",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Port-au-Prince"
     },
     {
         "code": "HU",
@@ -793,7 +891,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Budapest"
     },
     {
         "code": "ID",
@@ -803,7 +902,8 @@
             10,
             11,
             12
-        ]
+        ],
+        "timezone": "Asia/Jakarta"
     },
     {
         "code": "IE",
@@ -811,7 +911,8 @@
         "phone": "353",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Dublin"
     },
     {
         "code": "IL",
@@ -820,7 +921,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Asia/Jerusalem"
     },
     {
         "code": "IM",
@@ -828,7 +930,8 @@
         "phone": "44",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Isle_of_Man"
     },
     {
         "code": "IN",
@@ -836,27 +939,32 @@
         "phone": "91",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Kolkata"
     },
     {
         "code": "IO",
         "label": "British Indian Ocean Territory",
-        "phone": "246"
+        "phone": "246",
+        "timezone": "Indian/Chagos"
     },
     {
         "code": "IQ",
         "label": "Iraq",
-        "phone": "964"
+        "phone": "964",
+        "timezone": "Asia/Baghdad"
     },
     {
         "code": "IR",
         "label": "Iran, Islamic Republic of",
-        "phone": "98"
+        "phone": "98",
+        "timezone": "Asia/Tehran"
     },
     {
         "code": "IS",
         "label": "Iceland",
-        "phone": "354"
+        "phone": "354",
+        "timezone": "Atlantic/Reykjavik"
     },
     {
         "code": "IT",
@@ -866,7 +974,8 @@
             9,
             10,
             11
-        ]
+        ],
+        "timezone": "Europe/Rome"
     },
     {
         "code": "JE",
@@ -874,7 +983,8 @@
         "phone": "44",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Jersey"
     },
     {
         "code": "JM",
@@ -882,7 +992,8 @@
         "phone": "1-876",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Jamaica"
     },
     {
         "code": "JO",
@@ -890,7 +1001,8 @@
         "phone": "962",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Amman"
     },
     {
         "code": "JP",
@@ -900,7 +1012,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "Asia/Tokyo"
     },
     {
         "code": "KE",
@@ -909,7 +1022,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Africa/Nairobi"
     },
     {
         "code": "KG",
@@ -917,7 +1031,8 @@
         "phone": "996",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Bishkek"
     },
     {
         "code": "KH",
@@ -926,7 +1041,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "Asia/Phnom_Penh"
     },
     {
         "code": "KI",
@@ -934,7 +1050,8 @@
         "phone": "686",
         "phoneLength": [
             5
-        ]
+        ],
+        "timezone": "Pacific/Kiritimati"
     },
     {
         "code": "KM",
@@ -942,7 +1059,8 @@
         "phone": "269",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Indian/Comoro"
     },
     {
         "code": "KN",
@@ -950,7 +1068,8 @@
         "phone": "1-869",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/St_Kitts"
     },
     {
         "code": "KP",
@@ -958,7 +1077,8 @@
         "phone": "850",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Pyongyang"
     },
     {
         "code": "KR",
@@ -967,7 +1087,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "Asia/Seoul"
     },
     {
         "code": "KW",
@@ -975,7 +1096,8 @@
         "phone": "965",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Kuwait"
     },
     {
         "code": "KY",
@@ -983,7 +1105,8 @@
         "phone": "1-345",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Cayman"
     },
     {
         "code": "KZ",
@@ -991,12 +1114,14 @@
         "phone": "7",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Almaty"
     },
     {
         "code": "LA",
         "label": "Lao People's Democratic Republic",
-        "phone": "856"
+        "phone": "856",
+        "timezone": "Asia/Vientiane"
     },
     {
         "code": "LB",
@@ -1005,7 +1130,8 @@
         "phoneLength": [
             7,
             8
-        ]
+        ],
+        "timezone": "Asia/Beirut"
     },
     {
         "code": "LC",
@@ -1013,7 +1139,8 @@
         "phone": "1-758",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/St_Lucia"
     },
     {
         "code": "LI",
@@ -1021,7 +1148,8 @@
         "phone": "423",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Europe/Vaduz"
     },
     {
         "code": "LK",
@@ -1029,7 +1157,8 @@
         "phone": "94",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Colombo"
     },
     {
         "code": "LR",
@@ -1038,7 +1167,8 @@
         "phoneLength": [
             7,
             8
-        ]
+        ],
+        "timezone": "Africa/Monrovia"
     },
     {
         "code": "LS",
@@ -1046,7 +1176,8 @@
         "phone": "266",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Maseru"
     },
     {
         "code": "LT",
@@ -1054,7 +1185,8 @@
         "phone": "370",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Vilnius"
     },
     {
         "code": "LU",
@@ -1062,7 +1194,8 @@
         "phone": "352",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Luxembourg"
     },
     {
         "code": "LV",
@@ -1070,7 +1203,8 @@
         "phone": "371",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Riga"
     },
     {
         "code": "LY",
@@ -1078,107 +1212,128 @@
         "phone": "218",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Tripoli"
     },
     {
         "code": "MA",
         "label": "Morocco",
-        "phone": "212"
+        "phone": "212",
+        "timezone": "Africa/Casablanca"
     },
     {
         "code": "MC",
         "label": "Monaco",
-        "phone": "377"
+        "phone": "377",
+        "timezone": "Europe/Monaco"
     },
     {
         "code": "MD",
         "label": "Moldova, Republic of",
-        "phone": "373"
+        "phone": "373",
+        "timezone": "Europe/Chisinau"
     },
     {
         "code": "ME",
         "label": "Montenegro",
-        "phone": "382"
+        "phone": "382",
+        "timezone": "Europe/Podgorica"
     },
     {
         "code": "MF",
         "label": "Saint Martin (French part)",
-        "phone": "590"
+        "phone": "590",
+        "timezone": "America/Marigot"
     },
     {
         "code": "MG",
         "label": "Madagascar",
-        "phone": "261"
+        "phone": "261",
+        "timezone": "Indian/Antananarivo"
     },
     {
         "code": "MH",
         "label": "Marshall Islands",
-        "phone": "692"
+        "phone": "692",
+        "timezone": "Pacific/Majuro"
     },
     {
         "code": "MK",
         "label": "Macedonia, the Former Yugoslav Republic of",
-        "phone": "389"
+        "phone": "389",
+        "timezone": "Europe/Skopje"
     },
     {
         "code": "ML",
         "label": "Mali",
-        "phone": "223"
+        "phone": "223",
+        "timezone": "Africa/Bamako"
     },
     {
         "code": "MM",
         "label": "Myanmar",
-        "phone": "95"
+        "phone": "95",
+        "timezone": "Asia/Yangon"
     },
     {
         "code": "MN",
         "label": "Mongolia",
-        "phone": "976"
+        "phone": "976",
+        "timezone": "Asia/Ulaanbaatar"
     },
     {
         "code": "MO",
         "label": "Macao",
-        "phone": "853"
+        "phone": "853",
+        "timezone": "Asia/Macau"
     },
     {
         "code": "MP",
         "label": "Northern Mariana Islands",
-        "phone": "1-670"
+        "phone": "1-670",
+        "timezone": "Pacific/Saipan"
     },
     {
         "code": "MQ",
         "label": "Martinique",
-        "phone": "596"
+        "phone": "596",
+        "timezone": "America/Martinique"
     },
     {
         "code": "MR",
         "label": "Mauritania",
-        "phone": "222"
+        "phone": "222",
+        "timezone": "Africa/Nouakchott"
     },
     {
         "code": "MS",
         "label": "Montserrat",
-        "phone": "1-664"
+        "phone": "1-664",
+        "timezone": "America/Montserrat"
     },
     {
         "code": "MT",
         "label": "Malta",
-        "phone": "356"
+        "phone": "356",
+        "timezone": "Europe/Malta"
     },
     {
         "code": "MU",
         "label": "Mauritius",
-        "phone": "230"
+        "phone": "230",
+        "timezone": "Indian/Mauritius"
     },
     {
         "code": "MV",
         "label": "Maldives",
-        "phone": "960"
+        "phone": "960",
+        "timezone": "Indian/Maldives"
     },
     {
         "code": "MW",
         "label": "Malawi",
-        "phone": "265"
+        "phone": "265",
+        "timezone": "Africa/Lilongwe"
     },
     {
         "code": "MX",
@@ -1186,7 +1341,8 @@
         "phone": "52",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Mexico_City"
     },
     {
         "code": "MY",
@@ -1196,7 +1352,8 @@
             9,
             10,
             11
-        ]
+        ],
+        "timezone": "Asia/Kuala_Lumpur"
     },
     {
         "code": "MZ",
@@ -1204,7 +1361,8 @@
         "phone": "258",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Maputo"
     },
     {
         "code": "NA",
@@ -1212,7 +1370,8 @@
         "phone": "264",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Africa/Windhoek"
     },
     {
         "code": "NC",
@@ -1220,7 +1379,8 @@
         "phone": "687",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "Pacific/Noumea"
     },
     {
         "code": "NE",
@@ -1228,7 +1388,8 @@
         "phone": "227",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Niamey"
     },
     {
         "code": "NF",
@@ -1236,7 +1397,8 @@
         "phone": "672",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "Pacific/Norfolk"
     },
     {
         "code": "NG",
@@ -1246,7 +1408,8 @@
             8,
             10,
             11
-        ]
+        ],
+        "timezone": "Africa/Lagos"
     },
     {
         "code": "NI",
@@ -1254,7 +1417,8 @@
         "phone": "505",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Managua"
     },
     {
         "code": "NL",
@@ -1262,7 +1426,8 @@
         "phone": "31",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Amsterdam"
     },
     {
         "code": "NO",
@@ -1270,7 +1435,8 @@
         "phone": "47",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Oslo"
     },
     {
         "code": "NP",
@@ -1278,7 +1444,8 @@
         "phone": "977",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Kathmandu"
     },
     {
         "code": "NR",
@@ -1286,7 +1453,8 @@
         "phone": "674",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Pacific/Nauru"
     },
     {
         "code": "NU",
@@ -1294,7 +1462,8 @@
         "phone": "683",
         "phoneLength": [
             4
-        ]
+        ],
+        "timezone": "Pacific/Niue"
     },
     {
         "code": "NZ",
@@ -1304,7 +1473,8 @@
             8,
             9,
             10
-        ]
+        ],
+        "timezone": "Pacific/Auckland"
     },
     {
         "code": "OM",
@@ -1312,7 +1482,8 @@
         "phone": "968",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Muscat"
     },
     {
         "code": "PA",
@@ -1320,7 +1491,8 @@
         "phone": "507",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "America/Panama"
     },
     {
         "code": "PE",
@@ -1328,7 +1500,8 @@
         "phone": "51",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/Lima"
     },
     {
         "code": "PF",
@@ -1336,7 +1509,8 @@
         "phone": "689",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Pacific/Tahiti"
     },
     {
         "code": "PG",
@@ -1344,7 +1518,8 @@
         "phone": "675",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Pacific/Port_Moresby"
     },
     {
         "code": "PH",
@@ -1352,7 +1527,8 @@
         "phone": "63",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Manila"
     },
     {
         "code": "PK",
@@ -1360,7 +1536,8 @@
         "phone": "92",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Asia/Karachi"
     },
     {
         "code": "PL",
@@ -1368,7 +1545,8 @@
         "phone": "48",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Warsaw"
     },
     {
         "code": "PM",
@@ -1376,7 +1554,8 @@
         "phone": "508",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "America/Miquelon"
     },
     {
         "code": "PN",
@@ -1384,7 +1563,8 @@
         "phone": "870",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Pacific/Pitcairn"
     },
     {
         "code": "PR",
@@ -1392,7 +1572,8 @@
         "phone": "1",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Puerto_Rico"
     },
     {
         "code": "PS",
@@ -1400,7 +1581,8 @@
         "phone": "970",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Gaza"
     },
     {
         "code": "PT",
@@ -1408,7 +1590,8 @@
         "phone": "351",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Europe/Lisbon"
     },
     {
         "code": "PW",
@@ -1416,7 +1599,8 @@
         "phone": "680",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Pacific/Palau"
     },
     {
         "code": "PY",
@@ -1424,7 +1608,8 @@
         "phone": "595",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "America/Asuncion"
     },
     {
         "code": "QA",
@@ -1432,22 +1617,26 @@
         "phone": "974",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Qatar"
     },
     {
         "code": "RE",
         "label": "Reunion",
-        "phone": "262"
+        "phone": "262",
+        "timezone": "Indian/Reunion"
     },
     {
         "code": "RO",
         "label": "Romania",
-        "phone": "40"
+        "phone": "40",
+        "timezone": "Europe/Bucharest"
     },
     {
         "code": "RS",
         "label": "Serbia",
-        "phone": "381"
+        "phone": "381",
+        "timezone": "Europe/Belgrade"
     },
     {
         "code": "RU",
@@ -1456,7 +1645,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "Europe/Moscow"
     },
     {
         "code": "RW",
@@ -1464,7 +1654,8 @@
         "phone": "250",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Kigali"
     },
     {
         "code": "SA",
@@ -1472,7 +1663,8 @@
         "phone": "966",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Riyadh"
     },
     {
         "code": "SB",
@@ -1481,7 +1673,8 @@
         "phoneLength": [
             5,
             7
-        ]
+        ],
+        "timezone": "Pacific/Guadalcanal"
     },
     {
         "code": "SC",
@@ -1489,7 +1682,8 @@
         "phone": "248",
         "phoneLength": [
             7
-        ]
+        ],
+        "timezone": "Indian/Seychelles"
     },
     {
         "code": "SD",
@@ -1497,7 +1691,8 @@
         "phone": "249",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Khartoum"
     },
     {
         "code": "SE",
@@ -1507,7 +1702,8 @@
             7,
             8,
             9
-        ]
+        ],
+        "timezone": "Europe/Stockholm"
     },
     {
         "code": "SG",
@@ -1515,7 +1711,8 @@
         "phone": "65",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Singapore"
     },
     {
         "code": "SH",
@@ -1523,7 +1720,8 @@
         "phone": "290",
         "phoneLength": [
             4
-        ]
+        ],
+        "timezone": "Atlantic/St_Helena"
     },
     {
         "code": "SI",
@@ -1531,92 +1729,110 @@
         "phone": "386",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Ljubljana"
     },
     {
         "code": "SJ",
         "label": "Svalbard and Jan Mayen",
-        "phone": "47"
+        "phone": "47",
+        "timezone": "Arctic/Longyearbyen"
     },
     {
         "code": "SK",
         "label": "Slovakia",
-        "phone": "421"
+        "phone": "421",
+        "timezone": "Europe/Bratislava"
     },
     {
         "code": "SL",
         "label": "Sierra Leone",
-        "phone": "232"
+        "phone": "232",
+        "timezone": "Africa/Freetown"
     },
     {
         "code": "SM",
         "label": "San Marino",
-        "phone": "378"
+        "phone": "378",
+        "timezone": "Europe/San_Marino"
     },
     {
         "code": "SN",
         "label": "Senegal",
-        "phone": "221"
+        "phone": "221",
+        "timezone": "Africa/Dakar"
     },
     {
         "code": "SO",
         "label": "Somalia",
-        "phone": "252"
+        "phone": "252",
+        "timezone": "Africa/Mogadishu"
     },
     {
         "code": "SR",
         "label": "Suriname",
-        "phone": "597"
+        "phone": "597",
+        "timezone": "America/Paramaribo"
     },
     {
         "code": "SS",
         "label": "South Sudan",
-        "phone": "211"
+        "phone": "211",
+        "timezone": "Africa/Juba"
     },
     {
         "code": "ST",
         "label": "Sao Tome and Principe",
-        "phone": "239"
+        "phone": "239",
+        "timezone": "Africa/Sao_Tome"
     },
     {
         "code": "SV",
         "label": "El Salvador",
-        "phone": "503"
+        "phone": "503",
+        "timezone": "America/El_Salvador"
     },
     {
         "code": "SX",
         "label": "Sint Maarten (Dutch part)",
-        "phone": "1-721"
+        "phone": "1-721",
+        "timezone": "America/Curacao"
     },
     {
         "code": "SY",
         "label": "Syrian Arab Republic",
-        "phone": "963"
+        "phone": "963",
+        "timezone": "Asia/Damascus"
     },
     {
         "code": "SZ",
         "label": "Swaziland",
-        "phone": "268"
+        "phone": "268",
+        "timezone": "Africa/Mbabane"
     },
     {
         "code": "TC",
         "label": "Turks and Caicos Islands",
-        "phone": "1-649"
+        "phone": "1-649",
+        "timezone": "America/Grand_Turk"
     },
     {
         "code": "TD",
         "label": "Chad",
-        "phone": "235"
+        "phone": "235",
+        "timezone": "Africa/Ndjamena"
     },
     {
         "code": "TF",
         "label": "French Southern Territories",
-        "phone": "262"
+        "phone": "262",
+        "timezone": "Indian/Kerguelen"
     },
     {
         "code": "TG",
         "label": "Togo",
-        "phone": "228"
+        "phone": "228",
+        "timezone": "Africa/Lome"
     },
     {
         "code": "TH",
@@ -1625,7 +1841,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Asia/Bangkok"
     },
     {
         "code": "TJ",
@@ -1633,7 +1850,8 @@
         "phone": "992",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Dushanbe"
     },
     {
         "code": "TK",
@@ -1641,7 +1859,8 @@
         "phone": "690",
         "phoneLength": [
             4
-        ]
+        ],
+        "timezone": "Pacific/Tokelau"
     },
     {
         "code": "TL",
@@ -1650,7 +1869,8 @@
         "phoneLength": [
             7,
             8
-        ]
+        ],
+        "timezone": "Asia/Dili"
     },
     {
         "code": "TM",
@@ -1658,7 +1878,8 @@
         "phone": "993",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Asia/Ashkhabad"
     },
     {
         "code": "TN",
@@ -1666,7 +1887,8 @@
         "phone": "216",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Africa/Tunis"
     },
     {
         "code": "TO",
@@ -1674,7 +1896,8 @@
         "phone": "676",
         "phoneLength": [
             5
-        ]
+        ],
+        "timezone": "Pacific/Tongatapu"
     },
     {
         "code": "TR",
@@ -1682,7 +1905,8 @@
         "phone": "90",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "Europe/Istanbul"
     },
     {
         "code": "TT",
@@ -1690,7 +1914,8 @@
         "phone": "1-868",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Trinidad"
     },
     {
         "code": "TV",
@@ -1698,7 +1923,8 @@
         "phone": "688",
         "phoneLength": [
             5
-        ]
+        ],
+        "timezone": "Pacific/Funafuti"
     },
     {
         "code": "TW",
@@ -1707,7 +1933,8 @@
         "phoneLength": [
             9,
             10
-        ]
+        ],
+        "timezone": "Asia/Taipei"
     },
     {
         "code": "TZ",
@@ -1715,17 +1942,20 @@
         "phone": "255",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Dar_es_Salaam"
     },
     {
         "code": "UA",
         "label": "Ukraine",
-        "phone": "380"
+        "phone": "380",
+        "timezone": "Europe/Kiev"
     },
     {
         "code": "UG",
         "label": "Uganda",
-        "phone": "256"
+        "phone": "256",
+        "timezone": "Africa/Kampala"
     },
     {
         "code": "US",
@@ -1734,7 +1964,8 @@
         "suggested": true,
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/New_York"
     },
     {
         "code": "UY",
@@ -1743,7 +1974,8 @@
         "phoneLength": [
             8,
             9
-        ]
+        ],
+        "timezone": "America/Montevideo"
     },
     {
         "code": "UZ",
@@ -1751,7 +1983,8 @@
         "phone": "998",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Tashkent"
     },
     {
         "code": "VA",
@@ -1759,7 +1992,8 @@
         "phone": "379",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Vatican"
     },
     {
         "code": "VC",
@@ -1767,7 +2001,8 @@
         "phone": "1-784",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/St_Vincent"
     },
     {
         "code": "VE",
@@ -1776,7 +2011,8 @@
         "phoneLength": [
             10,
             11
-        ]
+        ],
+        "timezone": "America/Caracas"
     },
     {
         "code": "VG",
@@ -1784,7 +2020,8 @@
         "phone": "1-284",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Virgin"
     },
     {
         "code": "VI",
@@ -1792,7 +2029,8 @@
         "phone": "1-340",
         "phoneLength": [
             10
-        ]
+        ],
+        "timezone": "America/Virgin"
     },
     {
         "code": "VN",
@@ -1802,7 +2040,8 @@
             9,
             10,
             11
-        ]
+        ],
+        "timezone": "Asia/Ho_Chi_Minh"
     },
     {
         "code": "VU",
@@ -1811,7 +2050,8 @@
         "phoneLength": [
             5,
             7
-        ]
+        ],
+        "timezone": "Pacific/Efate"
     },
     {
         "code": "WF",
@@ -1819,7 +2059,8 @@
         "phone": "681",
         "phoneLength": [
             6
-        ]
+        ],
+        "timezone": "Pacific/Wallis"
     },
     {
         "code": "WS",
@@ -1828,7 +2069,8 @@
         "phoneLength": [
             5,
             7
-        ]
+        ],
+        "timezone": "Pacific/Apia"
     },
     {
         "code": "XK",
@@ -1836,7 +2078,8 @@
         "phone": "383",
         "phoneLength": [
             8
-        ]
+        ],
+        "timezone": "Europe/Pristina"
     },
     {
         "code": "YE",
@@ -1844,7 +2087,8 @@
         "phone": "967",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Asia/Aden"
     },
     {
         "code": "YT",
@@ -1852,7 +2096,8 @@
         "phone": "262",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Indian/Mayotte"
     },
     {
         "code": "ZA",
@@ -1860,22 +2105,19 @@
         "phone": "27",
         "phoneLength": [
             9
-        ]
+        ],
+        "timezone": "Africa/Johannesburg"
     },
     {
         "code": "ZM",
         "label": "Zambia",
         "phone": "260",
-        "phoneLength": [
-            9
-        ]
+        "timezone": "Africa/Lusaka"
     },
     {
         "code": "ZW",
         "label": "Zimbabwe",
         "phone": "263",
-        "phoneLength": [
-            9
-        ]
+        "timezone": "Africa/Harare"
     }
 ]

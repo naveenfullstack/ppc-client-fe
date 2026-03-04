@@ -16,16 +16,11 @@ export default function AllSubscriptionsPage() {
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
     const { data: subscriptionData, isLoading: loadingSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
 
-    // Collect all billing IDs from workspace and subscription
+    // Collect all billing IDs from subscription plans only
     const billingIds = React.useMemo(() => {
         const ids: string[] = [];
 
-        // Add workspace billing ID
-        if (subscriptionData?.billing?.workspaceBilling?.billingId) {
-            ids.push(subscriptionData.billing.workspaceBilling.billingId);
-        }
-
-        // Add billing IDs from subscription plans
+        // Add billing IDs from subscription plans only (exclude workspace)
         if (subscriptionData?.billing?.subscriptionPlans) {
             subscriptionData.billing.subscriptionPlans.forEach((plan: any) => {
                 if (plan.billingId) ids.push(plan.billingId);
@@ -33,18 +28,23 @@ export default function AllSubscriptionsPage() {
             });
         }
 
-        // Add workspace billingID and planID
-        if (selectedWorkspace?.billingID) {
-            ids.push(selectedWorkspace.billingID);
-        }
-        if (selectedWorkspace?.planID) {
-            ids.push(selectedWorkspace.planID);
-        }
-
         return ids;
-    }, [subscriptionData, selectedWorkspace]);
+    }, [subscriptionData]);
 
     const { data: multipleBillingData, isLoading: loadingMultipleBilling } = useMultipleBilling(billingIds);
+
+    const displayableBillings = React.useMemo(() => {
+        if (!multipleBillingData?.billings) return [];
+        return multipleBillingData.billings.filter((billing: any) => {
+            if (billing.plans && billing.plans.length === 1) {
+                const singlePlan = billing.plans[0];
+                if (singlePlan.monthlyPrice === 0 && (singlePlan.annualPrice === 0 || !singlePlan.annualPrice) && !singlePlan.payAsYouGo) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }, [multipleBillingData]);
 
     useEffect(() => {
         const saved = Cookies.get('pepcut_selected_workspace');
@@ -80,27 +80,7 @@ export default function AllSubscriptionsPage() {
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">All Subscription Plans</h1>
                         <p className="text-sm text-gray-500 mt-1">
-                            {multipleBillingData?.billings?.filter((billing) => {
-                                // Always show workspace billing
-                                if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
-                                    return true;
-                                }
-                                // For app subscriptions, check if isActive is true
-                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                    (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                );
-                                return subscriptionPlan?.isActive === true;
-                            }).length || 0} active {(multipleBillingData?.billings?.filter((billing) => {
-                                // Always show workspace billing
-                                if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
-                                    return true;
-                                }
-                                // For app subscriptions, check if isActive is true
-                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                    (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                );
-                                return subscriptionPlan?.isActive === true;
-                            }).length || 0) === 1 ? 'subscription' : 'subscriptions'}
+                            {displayableBillings.length || 0} {displayableBillings.length === 1 ? 'subscription' : 'subscriptions'}
                         </p>
                     </div>
                 </div>
@@ -114,44 +94,24 @@ export default function AllSubscriptionsPage() {
                                 <p className="text-sm text-gray-500">Loading subscriptions...</p>
                             </div>
                         </div>
-                    ) : multipleBillingData?.billings && multipleBillingData.billings.length > 0 ? (
+                    ) : displayableBillings.length > 0 ? (
                         <div className="space-y-4">
-                            {multipleBillingData.billings
-                                .filter((billing) => {
-                                    // Always show workspace billing
-                                    if (billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId) {
-                                        return true;
-                                    }
-                                    // For app subscriptions, check if isActive is true
-                                    const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                        (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                    );
-                                    return subscriptionPlan?.isActive === true;
-                                })
+                            {displayableBillings
                                 .map((billing) => {
                                 // Find matching plan from subscription data
-                                const workspacePlan = subscriptionData?.billing?.subscriptionPlans?.find(
+                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
                                     (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
                                 );
 
                                 // Get current plan from billing.plans array
-                                // For workspace billing, use workspaceBilling.planId
-                                // For app subscriptions, use the planId from the subscriptionPlan
-                                const isWorkspaceBilling = billing.billingId === subscriptionData?.billing?.workspaceBilling?.billingId;
-                                const targetPlanId = isWorkspaceBilling 
-                                    ? subscriptionData?.billing?.workspaceBilling?.planId
-                                    : workspacePlan?.planId;
+                                const targetPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
                                 
                                 const currentPlan = billing.plans?.find?.(
                                     (plan: any) => plan.id === targetPlanId
                                 ) || billing.plans?.[0];
 
-                                // Determine if subscription is annual based on the specific subscription
-                                // For workspace billing, use workspaceBilling.annualy
-                                // For app subscriptions, use isAnnual from the subscriptionPlan
-                                const isAnnual = isWorkspaceBilling
-                                    ? subscriptionData?.billing?.workspaceBilling?.annualy || false
-                                    : workspacePlan?.isAnnual || false;
+                                // Determine if subscription is annual
+                                const isAnnual = subscriptionPlan?.isAnnual || false;
 
                                 return (
                                     <div key={billing.billingId} className="bg-white border border-gray-200 rounded-lg p-4">
@@ -159,7 +119,7 @@ export default function AllSubscriptionsPage() {
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2 mb-1">
                                                     <h3 className="text-base font-bold text-gray-900">
-                                                        {workspacePlan?.name || currentPlan?.name || billing.planName || 'Plan'}
+                                                        {subscriptionPlan?.name || currentPlan?.name || billing.planName || 'Plan'}
                                                     </h3>
                                                     <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-1 rounded">
                                                         {isAnnual ? 'Annually' : 'Monthly'}
@@ -170,9 +130,9 @@ export default function AllSubscriptionsPage() {
                                                         {billing.billingName}
                                                     </p>
                                                 )}
-                                                {(workspacePlan?.description || currentPlan?.description) && (
+                                                {(subscriptionPlan?.description || currentPlan?.description) && (
                                                     <p className="text-xs text-gray-600">
-                                                        {workspacePlan?.description || currentPlan?.description}
+                                                        {subscriptionPlan?.description || currentPlan?.description}
                                                     </p>
                                                 )}
                                             </div>
@@ -183,8 +143,8 @@ export default function AllSubscriptionsPage() {
                                                         // Try to get price from multiple sources (use isAnnual to determine which price)
                                                         const price = billing.amount ??
                                                             (isAnnual
-                                                                ? (currentPlan?.annualPrice ?? workspacePlan?.annualPrice)
-                                                                : (currentPlan?.monthlyPrice ?? workspacePlan?.monthlyPrice));
+                                                                ? (currentPlan?.annualPrice ?? subscriptionPlan?.annualPrice)
+                                                                : (currentPlan?.monthlyPrice ?? subscriptionPlan?.monthlyPrice));
 
                                                         if (price !== undefined && price !== null) {
                                                             if (price === 0) {
@@ -196,11 +156,13 @@ export default function AllSubscriptionsPage() {
                                                                             ${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                                         </p>
                                                                         <p className="text-xs text-gray-500">
-                                                                            per {isAnnual ? 'year' : 'monthly'}
+                                                                            per {isAnnual ? 'year' : 'month'}
                                                                         </p>
                                                                     </>
                                                                 );
                                                             }
+                                                        } else if (currentPlan?.payAsYouGo) {
+                                                            return <p className="text-sm font-medium text-gray-900">Pay as you go</p>;
                                                         } else {
                                                             return <p className="text-sm font-medium text-gray-900">Custom Pricing</p>;
                                                         }

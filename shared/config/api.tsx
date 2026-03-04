@@ -130,6 +130,13 @@ export const API_ENDPOINTS = {
       : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets/folder?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
 
+  // API
+  API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
+  CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api-keys/create`,
+  UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/${keyId}`,
+
+  // APPS
+
   // CMS
   COLLECTION: `${API_BASE_URLS.MAIN}/apps/cms/collections`,
   GET_COLLECTIONS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections?workspaceId=${workspaceId}`,
@@ -137,11 +144,10 @@ export const API_ENDPOINTS = {
   UPDATE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
   DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
 
-  // API
-  API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
-  CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api-keys/create`,
-  UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/${keyId}`,
-
+  // WORLD CLOCK
+  WORLD_CLOCK: `${API_BASE_URLS.MAIN}/apps/world-clock`,
+  GET_WORLD_CLOCK: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${workspaceId}`,
+  DELETE_WORLD_CLOCK: (widgetId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${widgetId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)

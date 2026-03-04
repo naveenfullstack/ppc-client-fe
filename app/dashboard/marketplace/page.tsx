@@ -95,8 +95,8 @@ export default function Marketplace() {
                     <div className="col-span-full text-center text-sm text-red-500 py-8">Failed to load apps.</div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {data?.apps?.length ? (
-                            data.apps.map((app) => {
+                        {data?.apps?.filter(app => app.isLive === true)?.length ? (
+                            data.apps.filter(app => app.isLive === true).map((app) => {
                                 const img = app.appIcon?.s3Url || '/images/icons/default-app.png';
                                 const price = typeof app.startingPrice === 'number' ? app.startingPrice : undefined;
                                 const priceLabel = price === 0
@@ -128,7 +128,7 @@ export default function Marketplace() {
                                                         </span>
                                                     )}
                                                 </div>
-                                                <p className="text-xs text-gray-600 mt-2 line-clamp-2">{app.description || 'No description available'}</p>
+                                                <p className="text-xs text-gray-600 mt-2 line-clamp-2" dangerouslySetInnerHTML={{ __html: app.description || 'No description available' }}></p>
                                             </div>
                                         </div>
                                     </div>
