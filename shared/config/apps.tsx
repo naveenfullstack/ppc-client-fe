@@ -5,6 +5,7 @@ const ENV_APP_IDS = {
     prod: {
         CMS: 'ece67550-f25b-4b49-8b03-109bd6387b07',
         WORLD_CLOCK : '3d892cf7-f6a9-4684-a082-8ccc5414b6e8',
+        PASSWORD_MANAGER : 'e92d0cda-fb17-43fc-8977-6c6eeaaa33df',
     },
     local: {
         CMS: 'ece67550-f25b-4b49-8b03-109bd6387b07',
