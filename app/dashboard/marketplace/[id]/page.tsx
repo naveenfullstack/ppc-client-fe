@@ -183,7 +183,7 @@ export default function AppDetailPage() {
         <DashboardLayout>
             {!isError && (
                 <div className={`bg-white border-b border-gray-200 transition-transform duration-300 sticky top-0 z-10 w-full`}>
-                    <div className="max-w-6xl px-6 py-3 flex items-center justify-between">
+                    <div className="max-w-5xl px-6 py-3 flex items-center justify-between">
                         <div className="flex items-center gap-3">
                             <Link
                                 href="/dashboard/marketplace"
@@ -225,7 +225,7 @@ export default function AppDetailPage() {
                 </div>
             )}
 
-            <div className="max-w-6xl space-y-6 p-6">
+            <div className="max-w-5xl space-y-6 p-6">
                 {isLoading ? (
                     <MarketplaceDetailSkeleton />
                 ) : (

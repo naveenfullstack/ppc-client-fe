@@ -19,6 +19,7 @@ function AuthContent() {
   const isAnnualParam = searchParams.get("isAnnual") || "";
   const password = searchParams.get("password") || "";
   const navigateTo = searchParams.get("navigateTo") || "";
+  const hash = searchParams.get("hash") || "";
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
@@ -57,8 +58,9 @@ function AuthContent() {
   // Check if user is already authenticated and handle auto-login
   useEffect(() => {
     const autoLogin = async () => {
+      const authPassword = hash || password;
       // If email and password are provided in params, perform auto-login
-      if (emailParam && password) {
+      if (emailParam && authPassword) {
         // If user is already logged in, log them out first
         if (isAuthenticated()) {
           logout();
@@ -70,7 +72,7 @@ function AuthContent() {
             API_ENDPOINTS.LOGIN,
             {
               email: emailParam,
-              password: password,
+              password: authPassword,
               rememberMe: false,
             } as LoginRequest
           );
@@ -109,7 +111,7 @@ function AuthContent() {
     };
 
     autoLogin();
-  }, [router, emailParam, password, navigateTo]);
+  }, [router, emailParam, password, navigateTo, hash]);
 
   useEffect(() => {
     if (page === "signup") {
