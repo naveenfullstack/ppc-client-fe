@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, JSX, ReactNode } from "react";
 import Link from "next/link";
 import useMarketplaceDetail from '@/shared/hooks/useMarketplaceDetail';
 import MarketplaceDetailSkeleton from '@/shared/components/skeletons/MarketplaceDetailSkeleton';
@@ -54,6 +54,8 @@ export default function AppDetailPage() {
     const app = data?.app;
     const billing = data?.billing;
 
+    const containerMaxWidth = billing?.plans && billing.plans.length > 3 ? 'max-w-6xl' : 'max-w-5xl';
+
     // Check if app is already installed (must have isActive: true)
     const isInstalled = subscriptionData?.billing?.subscriptionPlans?.some(
         (plan: any) => plan.appId === id && plan.isActive === true
@@ -88,7 +90,16 @@ export default function AppDetailPage() {
 
     useEffect(() => {
         if (billing?.plans?.length && !selectedPlan) {
-            setSelectedPlan(billing.plans[0].id);
+            const businessPlan = billing.plans.find((p: any) => p.name.toLowerCase() === 'business');
+            const freePlan = billing.plans.find((p: any) => (p.monthlyPrice === 0 || p.monthlyPrice === "0") && !p.payAsYouGo);
+
+            if (businessPlan && billing.plans.length > 1) {
+                setSelectedPlan(businessPlan.id);
+            } else if (freePlan) {
+                setSelectedPlan(freePlan.id);
+            } else if (billing.plans.length > 0) {
+                setSelectedPlan(billing.plans[0].id);
+            }
         }
     }, [billing?.plans, selectedPlan]);
 
@@ -179,11 +190,56 @@ export default function AppDetailPage() {
         return false;
     };
 
+    const getFeatureKeyFromName = (name: string) => {
+        if (!name) return '';
+        if (name.includes('CMS Items')) return 'CMS Items';
+        if (name.includes('Collections')) return 'Collections';
+        if (name.includes('API Support')) return 'API Support';
+        if (name.includes('Feild Validation')) return 'Feild Validation';
+        if (name.includes('Schema Customization')) return 'Schema Customization';
+        if (name.includes('Media')) return 'Media';
+        if (name.includes('Required Filed')) return 'Required Filed';
+        if (name.includes('Recive Email When Add Record')) return 'Recive Email When Add Record';
+        return name;
+    };
+
+    const masterFeatureList: { key: string, name: string }[] = [];
+    if (billing?.plans && billing.plans.length > 0) {
+        const masterFeatureKeys = new Set<string>();
+
+        const allPlansFeatures = billing.plans.flatMap((plan: any) => plan.features || []);
+
+        allPlansFeatures.forEach((f: any) => {
+            const key = getFeatureKeyFromName(f.name);
+            if (!masterFeatureKeys.has(key)) {
+                masterFeatureList.push({ key, name: f.name });
+                masterFeatureKeys.add(key);
+            }
+        });
+    }
+
+    const highlightText = (text: string | undefined, wordToHighlight: string): ReactNode => {
+        if (!text) return text;
+        const regex = new RegExp(`(${wordToHighlight})`, 'gi');
+        const parts = text.split(regex);
+        return (
+            <>
+                {parts.map((part, index) =>
+                    part.toLowerCase() === wordToHighlight.toLowerCase() ? (
+                        <strong key={index} className="font-semibold text-gray-800">{part}</strong>
+                    ) : (
+                        part
+                    )
+                )}
+            </>
+        );
+    };
+
     return (
         <DashboardLayout>
             {!isError && (
                 <div className={`bg-white border-b border-gray-200 transition-transform duration-300 sticky top-0 z-10 w-full`}>
-                    <div className="max-w-5xl px-6 py-3 flex items-center justify-between">
+                    <div className={`${containerMaxWidth} px-6 py-3 flex items-center justify-between`}>
                         <div className="flex items-center gap-3">
                             <Link
                                 href="/dashboard/marketplace"
@@ -225,7 +281,7 @@ export default function AppDetailPage() {
                 </div>
             )}
 
-            <div className="max-w-5xl space-y-6 p-6">
+            <div className={`${containerMaxWidth} space-y-6 p-6`}>
                 {isLoading ? (
                     <MarketplaceDetailSkeleton />
                 ) : (
@@ -370,7 +426,7 @@ export default function AppDetailPage() {
                         {!isError && (
                             <div className="bg-white rounded-lg p-4 border border-gray-200">
                                 <div
-                                    className="prose space-y-4"
+                                    className="prose prose-xs space-y-4"
                                     dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(app?.description || 'No description available for this app.') }}
                                 />
                             </div>
@@ -422,18 +478,23 @@ export default function AppDetailPage() {
                                         </button>
                                     </div>
                                 </div>
-                                <div className={pricingGridClass}>
+                                <div className={`${pricingGridClass} pt-4`}>
                                     {billing.plans.map((plan: any) => (
                                         <div
                                             key={plan.id}
                                             onClick={() => !isInstalled && setSelectedPlan(plan.id)}
-                                            className={`border rounded-lg p-4 bg-gray-50 transition-all ${isInstalled
+                                            className={`relative border rounded-lg p-4 bg-gray-50 transition-all ${isInstalled
                                                 ? 'border-gray-200 cursor-default'
                                                 : selectedPlan === plan.id
                                                     ? 'border-primary ring-1 ring-primary/30 bg-white cursor-pointer'
                                                     : 'border-gray-200 hover:border-gray-300 cursor-pointer'
                                                 }`}
                                         >
+                                            {(plan.name.toLowerCase() === 'business' && billing.plans.length > 1) && (
+                                                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                                                    <span className="bg-primary text-white text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap">Most Popular</span>
+                                                </div>
+                                            )}
                                             <div className="flex items-start justify-between mb-1">
                                                 <p className="text-xs text-gray-600">{plan.name}</p>
                                                 {!isInstalled && (
@@ -457,32 +518,18 @@ export default function AppDetailPage() {
                                                 ) : (
                                                     <>
                                                         {billingCycle === 'annual' && plan.annualPrice && plan.annualPrice > 0 ? (
-                                                            <>
-                                                                <div className="flex items-baseline gap-2">
-                                                                    <p className="text-xl font-bold text-gray-900">
-                                                                        ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}
-                                                                    </p>
-                                                                    <span className="text-sm text-gray-500 line-through">
-                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}
-                                                                    </span>
-                                                                </div>
-                                                                <p className="text-xs text-gray-500">per month (billed annually)</p>
-                                                                {(() => {
-                                                                    const annualSavings = (parseFloat(plan.monthlyPrice) * 12) - parseFloat(plan.annualPrice);
-                                                                    const savingsPercentage = ((annualSavings / (parseFloat(plan.monthlyPrice) * 12)) * 100).toFixed(0);
-                                                                    return (
-                                                                        <div className="mt-1 inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded">
-                                                                            Save ${annualSavings.toFixed(2)} annually ({savingsPercentage}%)
-                                                                        </div>
-                                                                    );
-                                                                })()}
-                                                            </>
-                                                        ) : (
-                                                            <>
+                                                            <div className="flex items-baseline gap-2">
                                                                 <p className="text-xl font-bold text-gray-900">
-                                                                    ${parseFloat(plan.monthlyPrice).toFixed(2)} <span className="text-xs font-normal text-gray-600">/ month</span>
+                                                                    ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}<span className="text-sm font-bold text-gray-900">/mo</span>
                                                                 </p>
-                                                            </>
+                                                                <span className="text-sm text-gray-500 line-through">
+                                                                    ${parseFloat(plan.monthlyPrice).toFixed(2)}/mo
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-xl font-bold text-gray-900">
+                                                                ${parseFloat(plan.monthlyPrice).toFixed(2)}<span className="text-xs font-bold text-gray-900">/mo</span>
+                                                            </p>
                                                         )}
                                                     </>
                                                 )}
@@ -494,14 +541,35 @@ export default function AppDetailPage() {
                                                 <p className="text-xs text-gray-600 mb-4">{plan.description}</p>
                                             )}
                                             <ul className="space-y-2">
-                                                {plan.features?.map((f: any) => (
-                                                    <li key={f.id} className="flex items-start gap-2 text-xs text-gray-700">
-                                                        <svg className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                        <span>{f.name}</span>
-                                                    </li>
-                                                ))}
+                                                {((): JSX.Element[] => {
+                                                    const planFeatureMap = new Map<string, string>();
+                                                    plan.features?.forEach((f: any) => {
+                                                        planFeatureMap.set(getFeatureKeyFromName(f.name), f.name);
+                                                    });
+
+                                                    return masterFeatureList.map(masterFeature => {
+                                                        const planSpecificFeatureName = planFeatureMap.get(masterFeature.key);
+                                                        if (planSpecificFeatureName) {
+                                                            return (
+                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-700">
+                                                                    <svg className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                    </svg>
+                                                                    <span>{highlightText(planSpecificFeatureName, 'Unlimited')}</span>
+                                                                </li>
+                                                            );
+                                                        } else {
+                                                            return (
+                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-400">
+                                                                    <svg className="w-3.5 h-3.5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                                                                    </svg>
+                                                                    <span>{highlightText(masterFeature.name, 'Unlimited')}</span>
+                                                                </li>
+                                                            );
+                                                        }
+                                                    });
+                                                })()}
                                             </ul>
                                         </div>
                                     ))}
