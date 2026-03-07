@@ -1,60 +1,43 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
+import { useSearchParams, useRouter } from "next/navigation";
 import ProtectedRoute from "@/shared/components/ProtectedRoute";
-import { IoCardOutline, IoLogoPaypal, IoWalletOutline } from "react-icons/io5";
-import { SiBitcoin } from "react-icons/si";
-import { BsBank } from "react-icons/bs";
-import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
+import { apiClient, API_ENDPOINTS, PAYPAL_CONFIG } from "@/shared/config/api";
 import { getAuthToken, setUser as updateLocalUser, getUser } from "@/shared/utils/auth";
-import creditCardType from 'credit-card-type';
 import Cookies from 'js-cookie';
+import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
+import type { OnApproveData, OnApproveActions } from "@paypal/paypal-js";
+import { HiOutlineCheckCircle } from 'react-icons/hi2';
 
 function CheckoutPageContent() {
     const searchParams = useSearchParams();
-    const router = useRouter();
-
-    // Extract query parameters
     const workspaceId = searchParams.get('workspaceId');
     const subscriptionId = searchParams.get('subscriptionId');
     const isAnnual = searchParams.get('isAnnual') === 'true';
     const billingId = searchParams.get('billingId');
     const planId = searchParams.get('planId');
     const appId = searchParams.get('appId');
-    const assetId = searchParams.get('assetId');
-    const s3Url = searchParams.get('s3Url');
-    const workspaceName = searchParams.get('workspaceName');
     const currentPlanId = searchParams.get('currentPlanId');
     const trial = searchParams.get('trial') === 'true';
 
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'card' | 'bank' | 'paypal' | 'coinbase'>(workspaceId ? 'bank' : 'card');
-    const [selectedCard, setSelectedCard] = useState<string>('');
+    const router = useRouter();
     const [selectedPaymentToken, setSelectedPaymentToken] = useState<string>('');
     const [useAccountCredits, setUseAccountCredits] = useState<boolean>(false);
     const [couponCode, setCouponCode] = useState<string>('');
     const [appliedCoupons, setAppliedCoupons] = useState<string[]>([]);
     const [couponError, setCouponError] = useState<string>('');
     const [useNewPayment, setUseNewPayment] = useState<boolean>(!workspaceId);
-    const [bankReceipt, setBankReceipt] = useState<File | null>(null);
-    const [isDragging, setIsDragging] = useState<boolean>(false);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>(isAnnual ? 'annually' : 'monthly');
     const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
     const [availableCredits, setAvailableCredits] = useState<number>(0);
     const [loadingSubscription, setLoadingSubscription] = useState<boolean>(false);
-    const [billingDetails, setBillingDetails] = useState<any>(null);
     const [selectedPlanDetails, setSelectedPlanDetails] = useState<any>(null);
-    const [loadingBilling, setLoadingBilling] = useState<boolean>(false);
     const [installing, setInstalling] = useState<boolean>(false);
     const [installError, setInstallError] = useState<string>('');
-
-    // Card form fields
-    const [cardHolderName, setCardHolderName] = useState<string>('');
-    const [cardNumber, setCardNumber] = useState<string>('');
-    const [expiryDate, setExpiryDate] = useState<string>('');
-    const [cvv, setCvv] = useState<string>('');
-    const [setAsDefault, setSetAsDefault] = useState<boolean>(true);
+    const [isCardFormVisible, setIsCardFormVisible] = useState<boolean>(false);
+    const [showRefundModal, setShowRefundModal] = useState(false);
+    const [refundDetails, setRefundDetails] = useState<{ transactionId: string; amount: string; date: Date } | null>(null);
 
     // Billing information form fields
     const [billingFirstName, setBillingFirstName] = useState<string>('');
@@ -68,6 +51,7 @@ function CheckoutPageContent() {
     const [billingInfoModified, setBillingInfoModified] = useState<boolean>(false);
     const [loadingUserData, setLoadingUserData] = useState<boolean>(true);
     const [userData, setUserData] = useState<any>(null);
+    const [paymentLoading, setPaymentLoading] = useState<boolean>(false);
 
     // Load user data from cookie first, then API if needed
     useEffect(() => {
@@ -137,68 +121,6 @@ function CheckoutPageContent() {
         setBillingInfoModified(true);
     };
 
-    // Detect card type based on card number using credit-card-type package
-    const getCardType = (number: string): string => {
-        const cleanNumber = number.replace(/\s/g, '');
-        if (!cleanNumber) return 'unknown';
-
-        const cardTypes = creditCardType(cleanNumber);
-        if (cardTypes.length === 0) return 'unknown';
-
-        // Map credit-card-type results to our icon types
-        const typeMap: Record<string, string> = {
-            'visa': 'visa',
-            'mastercard': 'mastercard',
-            'american-express': 'amex',
-            'discover': 'discover',
-            'jcb': 'jcb',
-            'diners-club': 'diners',
-            'maestro': 'maestro',
-            'unionpay': 'unionpay',
-            'mir': 'unknown',
-            'elo': 'unknown',
-            'hiper': 'unknown',
-            'hipercard': 'unknown'
-        };
-
-        return typeMap[cardTypes[0].type] || 'unknown';
-    };
-
-    // Card type icon component - using images from public/images/icons/card
-    const CardTypeIcon = ({ type }: { type: string }) => {
-        const cardImageMap: Record<string, string> = {
-            'visa': '/images/icons/card/visa.png',
-            'mastercard': '/images/icons/card/mastercard.png',
-            'amex': '/images/icons/card/american_express.png',
-            'discover': '/images/icons/card/discover.jpg',
-            'diners': '/images/icons/card/diners-club.png',
-            'jcb': '/images/icons/card/JCB.png',
-            'maestro': '/images/icons/card/maestro.png',
-            'unionpay': '/images/icons/card/UnionPay.png'
-        };
-
-        const imageSrc = cardImageMap[type];
-
-        if (imageSrc) {
-            return (
-                <Image
-                    src={imageSrc}
-                    alt={type}
-                    width={32}
-                    height={20}
-                    className="object-contain"
-                />
-            );
-        }
-
-        // Default card icon for unknown types
-        return (
-            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-            </svg>
-        );
-    };
-
     const handleAddCoupon = () => {
         if (couponCode.trim()) {
             setCouponError('Coupon not available');
@@ -210,35 +132,14 @@ function CheckoutPageContent() {
         setAppliedCoupons(appliedCoupons.filter(c => c !== code));
     };
 
-    const handleOrderReview = () => {
-        // Navigate based on selected payment method
-        if (useNewPayment) {
-            switch (selectedPaymentMethod) {
-                case 'card':
-                    window.location.href = '/checkout/card';
-                    break;
-                case 'bank':
-                    window.location.href = '/checkout/bank';
-                    break;
-                case 'paypal':
-                    window.location.href = '/checkout/paypal';
-                    break;
-                case 'coinbase':
-                    window.location.href = '/checkout/crypto';
-                    break;
-            }
-        } else {
-            window.location.href = '/checkout/review';
-        }
-    };
-
-    const handleInstallApp = async () => {
+    const handleInstallApp = async (paypalTransactionId?: string, amount?: string) => {
         if (!workspaceId || !appId || !billingId || !planId) {
             setInstallError('Missing required parameters');
             return;
         }
 
         setInstalling(true);
+        setPaymentLoading(true);
         setInstallError('');
 
         try {
@@ -278,8 +179,16 @@ function CheckoutPageContent() {
                 isPayAsYouGo: isPayAsYouGoPlan
             };
 
-            // Check if it's a free plan (no payment method needed)
-            if (!isFreePlan && !isPayAsYouGoPlan) {
+            if (useAccountCredits && !paypalTransactionId) {
+                payload.payByAccountCredits = true;
+                payload.amount = summaryAmount;
+            } else if (paypalTransactionId) {
+                payload.amount = amount ? parseFloat(amount) : undefined;
+                payload.paymentMethod = {
+                    gateway: 'paypal',
+                    transactionId: paypalTransactionId,
+                };
+            } else if (!isFreePlan && !isPayAsYouGoPlan) {
                 // Paid plan - need payment method
                 if (!useNewPayment && selectedPaymentToken) {
                     // Using existing payment method (token)
@@ -289,77 +198,32 @@ function CheckoutPageContent() {
                         default: selectedMethod?.isDefault || false,
                         secondary: !selectedMethod?.isDefault
                     };
-                } else if (useNewPayment) {
-                    // Using new card payment method (card is the only option)
-                    if (!cardHolderName || !cardNumber || !expiryDate || !cvv) {
-                        setInstallError('Please fill in all card details');
-                        setInstalling(false);
-                        return;
-                    }
-
-                    const [expMonth, expYear] = expiryDate.split('/');
-                    const cleanCardNumber = cardNumber.replace(/\s/g, '');
-
-                    // Detect card type
-                    let cardType = 'unknown';
-                    if (cleanCardNumber.startsWith('4')) cardType = 'visa';
-                    else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
-                    else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
-
-                    payload.paymentMethod = {
-                        cardHolderName,
-                        cardNumbers: cleanCardNumber,
-                        expireMonth: expMonth,
-                        expireYear: `20${expYear}`,
-                        cvv,
-                        type: cardType,
-                        default: setAsDefault,
-                        secondary: !setAsDefault
-                    };
                 }
-            } else if (useNewPayment && cardHolderName && cardNumber && expiryDate && cvv) {
-                // Free plan or pay-as-you-go, but user added a new payment method - include it
-                const [expMonth, expYear] = expiryDate.split('/');
-                const cleanCardNumber = cardNumber.replace(/\s/g, '');
-
-                // Detect card type
-                let cardType = 'unknown';
-                if (cleanCardNumber.startsWith('4')) cardType = 'visa';
-                else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
-                else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
-
-                payload.paymentMethod = {
-                    cardHolderName,
-                    cardNumbers: cleanCardNumber,
-                    expireMonth: expMonth,
-                    expireYear: `20${expYear}`,
-                    cvv,
-                    type: cardType,
-                    default: setAsDefault,
-                    secondary: !setAsDefault
-                };
             }
 
             const response = await apiClient.post(API_ENDPOINTS.INSTALL_APP, payload);
 
             if (response.data) {
                 // Success - hard refresh to dashboard
-                window.location.href = `/dashboard?installed=${appId}`;
+                window.location.href = '/dashboard';
             }
         } catch (error: any) {
             console.error('Install app error:', error);
             setInstallError(error.response?.data?.message || 'Failed to install app. Please try again.');
         } finally {
             setInstalling(false);
+            setPaymentLoading(false);
+            setIsCardFormVisible(false);
         }
     };
 
-    const handleChangePlan = async () => {
+    const handleChangePlan = async (paypalTransactionId?: string, amount?: string) => {
         if (!workspaceId || !billingId || !planId || !currentPlanId) {
             setInstallError('Missing required parameters for plan change');
             return;
         }
 
+        setPaymentLoading(true);
         setInstalling(true);
         setInstallError('');
 
@@ -407,8 +271,16 @@ function CheckoutPageContent() {
                 payload.appId = appId;
             }
 
-            // Check if it's a free plan (no payment method needed)
-            if (!isFreePlan && !isPayAsYouGoPlan) {
+            if (useAccountCredits && !paypalTransactionId) {
+                payload.payByAccountCredits = true;
+                payload.amount = summaryAmount;
+            } else if (paypalTransactionId) {
+                payload.amount = amount ? parseFloat(amount) : undefined;
+                payload.paymentMethod = {
+                    gateway: 'paypal',
+                    transactionId: paypalTransactionId,
+                };
+            } else if (!isFreePlan && !isPayAsYouGoPlan) {
                 // Paid plan - need payment method
                 if (!useNewPayment && selectedPaymentToken) {
                     // Using existing payment method (token)
@@ -418,55 +290,7 @@ function CheckoutPageContent() {
                         default: selectedMethod?.isDefault || false,
                         secondary: !selectedMethod?.isDefault
                     };
-                } else if (useNewPayment) {
-                    // Using new card payment method
-                    if (!cardHolderName || !cardNumber || !expiryDate || !cvv) {
-                        setInstallError('Please fill in all card details');
-                        setInstalling(false);
-                        return;
-                    }
-
-                    const [expMonth, expYear] = expiryDate.split('/');
-                    const cleanCardNumber = cardNumber.replace(/\s/g, '');
-
-                    // Detect card type
-                    let cardType = 'unknown';
-                    if (cleanCardNumber.startsWith('4')) cardType = 'visa';
-                    else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
-                    else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
-
-                    payload.paymentMethod = {
-                        cardHolderName,
-                        cardNumbers: cleanCardNumber,
-                        expireMonth: expMonth,
-                        expireYear: `20${expYear}`,
-                        cvv,
-                        type: cardType,
-                        default: setAsDefault,
-                        secondary: !setAsDefault
-                    };
                 }
-            } else if (useNewPayment && cardHolderName && cardNumber && expiryDate && cvv) {
-                // Free plan or pay-as-you-go, but user added a new payment method - include it
-                const [expMonth, expYear] = expiryDate.split('/');
-                const cleanCardNumber = cardNumber.replace(/\s/g, '');
-
-                // Detect card type
-                let cardType = 'unknown';
-                if (cleanCardNumber.startsWith('4')) cardType = 'visa';
-                else if (/^5[1-5]/.test(cleanCardNumber)) cardType = 'mastercard';
-                else if (/^3[47]/.test(cleanCardNumber)) cardType = 'amex';
-
-                payload.paymentMethod = {
-                    cardHolderName,
-                    cardNumbers: cleanCardNumber,
-                    expireMonth: expMonth,
-                    expireYear: `20${expYear}`,
-                    cvv,
-                    type: cardType,
-                    default: setAsDefault,
-                    secondary: !setAsDefault
-                };
             }
 
             const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, payload);
@@ -479,44 +303,15 @@ function CheckoutPageContent() {
             console.error('Change plan error:', error);
             setInstallError(error.response?.data?.message || 'Failed to change plan. Please try again.');
         } finally {
+            setPaymentLoading(false);
             setInstalling(false);
+            setIsCardFormVisible(false);
+
         }
-    };
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setBankReceipt(e.target.files[0]);
-        }
-    };
-
-    const handleDragOver = (e: React.DragEvent) => {
-        e.preventDefault();
-        setIsDragging(true);
-    };
-
-    const handleDragLeave = (e: React.DragEvent) => {
-        e.preventDefault();
-        setIsDragging(false);
-    };
-
-    const handleDrop = (e: React.DragEvent) => {
-        e.preventDefault();
-        setIsDragging(false);
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            setBankReceipt(e.dataTransfer.files[0]);
-        }
-    };
-
-    const handleRemoveReceipt = () => {
-        setBankReceipt(null);
     };
 
     const handleBack = () => {
-        if (typeof window !== 'undefined' && window.history.length > 1) {
-            router.back();
-        } else {
-            router.push('/dashboard');
-        }
+        router.back();
     };
 
     useEffect(() => {
@@ -588,11 +383,9 @@ function CheckoutPageContent() {
     useEffect(() => {
         const fetchBilling = async () => {
             if (!billingId) return;
-            setLoadingBilling(true);
             try {
                 const response = await apiClient.get(API_ENDPOINTS.BILLING_BY_ID(billingId));
                 const billing = response?.data?.billing;
-                setBillingDetails(billing || null);
 
                 if (billing?.plans && planId) {
                     const plan = billing.plans.find((p: any) => p.id === planId);
@@ -601,10 +394,7 @@ function CheckoutPageContent() {
                     setSelectedPlanDetails(null);
                 }
             } catch (error) {
-                setBillingDetails(null);
                 setSelectedPlanDetails(null);
-            } finally {
-                setLoadingBilling(false);
             }
         };
 
@@ -617,6 +407,12 @@ function CheckoutPageContent() {
     const basePrice = Number(selectedPlanDetails?.basePrice || 0);
     const isPayAsYouGoPlan = selectedPlanDetails?.payAsYouGo === true;
     const isFreePlan = !isPayAsYouGoPlan && monthlyPrice === 0 && annualPrice === 0;
+
+    // Calculate exact savings percentage
+    const savingsPercentage = monthlyPrice > 0 && annualPrice > 0
+        ? Math.round((1 - (annualPrice / (monthlyPrice * 12))) * 100)
+        : 20;
+
     const monthlyDisplay = billingCycle === 'annually' && annualPrice > 0
         ? annualPrice / 12
         : monthlyPrice;
@@ -624,6 +420,10 @@ function CheckoutPageContent() {
     const summaryAmount = isPayAsYouGoPlan
         ? basePrice
         : (billingCycle === 'annually' && annualPrice > 0 ? annualPrice : monthlyDisplay);
+
+    const subtotalForDisplay = billingCycle === 'annually' && annualPrice > 0 && !isPayAsYouGoPlan
+        ? monthlyPrice * 12
+        : summaryAmount;
 
     // Check if at least one query parameter is provided
     const hasRequiredParams = planId || subscriptionId || appId || workspaceId || billingId || isAnnual;
@@ -700,10 +500,10 @@ function CheckoutPageContent() {
                             )}
 
                             {/* Billing Cycle - only show when plan has annual pricing option and isAnnual query is not set */}
-                            {!isFreePlan && !isPayAsYouGoPlan && annualPrice > 0 && !isAnnual && (
+                            {!isFreePlan && !isPayAsYouGoPlan && annualPrice > 0 && !isAnnual && !isCardFormVisible && (
                                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                                     <h2 className="text-sm font-semibold text-gray-900 mb-2">Billing cycle</h2>
-                                    <p className="text-xs text-gray-500 mb-4">Pay annually for a 20% discount.</p>
+                                    <p className="text-xs text-gray-500 mb-4">Pay annually for a {savingsPercentage}% discount.</p>
 
                                     <div className="grid grid-cols-2 gap-3">
                                         {/* Monthly Option */}
@@ -739,7 +539,7 @@ function CheckoutPageContent() {
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-sm font-semibold text-gray-900">Pay annually</p>
                                                         {annualPrice > 0 && monthlyPrice > 0 && (
-                                                            <span className="px-2 py-0.5 bg-blue-600 text-white text-xs font-semibold rounded">Save 20%</span>
+                                                            <span className="px-2 py-0.5 bg-blue-600 text-white text-xs font-semibold rounded">Save {savingsPercentage}%</span>
                                                         )}
                                                     </div>
                                                     <p className="text-xs text-gray-500">
@@ -757,9 +557,10 @@ function CheckoutPageContent() {
                                 <div className="bg-white rounded-lg border border-gray-200 p-5">
                                     <h2 className="text-sm font-semibold text-gray-900 mb-4">Choose how to pay</h2>
 
-                                    {/* Account Credits */}
+                                    {/* Combined Grid for Payment Methods */}
                                     {workspaceId && (
-                                        <div className="mb-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            {/* Account Credits */}
                                             <label className={`flex items-center justify-between p-4 border-1 rounded-lg cursor-pointer hover:border-blue-500 hover:shadow-md transition-all ${useAccountCredits ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
                                                 <div className="flex items-center gap-3">
                                                     <input
@@ -785,177 +586,49 @@ function CheckoutPageContent() {
                                                     </div>
                                                 </div>
                                             </label>
-                                        </div>
-                                    )}
 
-                                    {/* Saved Payment Cards - 2 Column Grid */}
-                                    {workspaceId && (
-                                        <div className="grid grid-cols-2 gap-3 mb-4">
-                                            {paymentMethods.length === 0 && !loadingSubscription ? (
-                                                <div className="col-span-2 text-xs text-gray-500">
+                                            {/* Saved Payment Cards */}
+                                            {paymentMethods.map((method) => (
+                                                <label
+                                                    key={method.id}
+                                                    className={`flex items-center justify-between p-4 border-1 rounded-lg cursor-pointer hover:border-blue-500 hover:shadow-md transition-all ${selectedPaymentToken === method.token ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <input
+                                                            type="radio"
+                                                            name="savedPaymentMethod"
+                                                            checked={selectedPaymentToken === method.token}
+                                                            onChange={() => {
+                                                                setSelectedPaymentToken(method.token);
+                                                                setUseNewPayment(false);
+                                                                setUseAccountCredits(false);
+                                                            }}
+                                                            className="w-4 h-4 text-blue-600"
+                                                        />
+                                                        <div className="w-10 h-7 bg-white rounded flex items-center justify-center border border-gray-300 overflow-hidden">
+                                                            <span className="text-[10px] text-gray-700 font-semibold">
+                                                                {method.type}
+                                                            </span>
+                                                        </div>
+                                                        <div>
+                                                            <p className="text-sm font-medium text-gray-900">
+                                                                {method.type} •••• {method.last4 || '••••'}
+                                                            </p>
+                                                            <p className="text-xs text-gray-500">
+                                                                {method.expiry ? `Expires ${method.expiry}` : 'Expiry unavailable'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    {method.isDefault && (
+                                                        <span className="px-2 py-0.5 bg-gray-900 text-white text-xs font-medium rounded">Default</span>
+                                                    )}
+                                                </label>
+                                            ))}
+                                            {paymentMethods.length === 0 && !loadingSubscription && (
+                                                <div className="text-xs text-gray-500 p-4">
                                                     No saved payment methods yet.
                                                 </div>
-                                            ) : (
-                                                paymentMethods.map((method) => (
-                                                    <label
-                                                        key={method.id}
-                                                        className={`flex items-center justify-between p-4 border-1 rounded-lg cursor-pointer hover:border-blue-500 hover:shadow-md transition-all ${selectedPaymentToken === method.token ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <input
-                                                                type="radio"
-                                                                name="savedPaymentMethod"
-                                                                checked={selectedPaymentToken === method.token}
-                                                                onChange={() => {
-                                                                    setSelectedPaymentToken(method.token);
-                                                                    setUseNewPayment(false);
-                                                                    setUseAccountCredits(false);
-                                                                }}
-                                                                className="w-4 h-4 text-blue-600"
-                                                            />
-                                                            <div className="w-10 h-7 bg-white rounded flex items-center justify-center border border-gray-300 overflow-hidden">
-                                                                <span className="text-[10px] text-gray-700 font-semibold">
-                                                                    {method.type}
-                                                                </span>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-sm font-medium text-gray-900">
-                                                                    {method.type} •••• {method.last4 || '••••'}
-                                                                </p>
-                                                                <p className="text-xs text-gray-500">
-                                                                    {method.expiry ? `Expires ${method.expiry}` : 'Expiry unavailable'}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                        {method.isDefault && (
-                                                            <span className="px-2 py-0.5 bg-gray-900 text-white text-xs font-medium rounded">Default</span>
-                                                        )}
-                                                    </label>
-                                                ))
                                             )}
-                                        </div>
-                                    )}
-
-                                    {/* Add New Payment Method Button */}
-                                    {workspaceId && (
-                                        <button
-                                            onClick={() => {
-                                                setUseNewPayment(!useNewPayment);
-                                                if (!useNewPayment) {
-                                                    setUseAccountCredits(false);
-                                                    setSelectedPaymentToken('');
-                                                }
-                                            }}
-                                            className="w-full p-4 border-1 border-dashed border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:border-blue-500 hover:text-blue-600 transition-colors flex items-center justify-center gap-2"
-                                        >
-                                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                            </svg>
-                                            Add new payment method
-                                        </button>
-                                    )}
-
-                                    {/* Payment Method Options */}
-                                    {/* Card Details Form - shown when adding new payment */}
-                                    {useNewPayment && (
-                                        <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                            <p className="text-xs font-semibold text-gray-700 mb-3">Card Details</p>
-
-                                            <div className="space-y-3">
-                                                {/* Cardholder Name */}
-                                                <div>
-                                                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                        Cardholder Name
-                                                    </label>
-                                                    <input
-                                                        type="text"
-                                                        placeholder="John Doe"
-                                                        value={cardHolderName}
-                                                        onChange={(e) => setCardHolderName(e.target.value)}
-                                                        className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                                                    />
-                                                </div>
-
-                                                {/* Card Number */}
-                                                <div>
-                                                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                        Card Number
-                                                    </label>
-                                                    <div className="relative">
-                                                        <div className="absolute left-3 top-1/2 -translate-y-1/2">
-                                                            <CardTypeIcon type={getCardType(cardNumber)} />
-                                                        </div>
-                                                        <input
-                                                            type="text"
-                                                            placeholder="1234 5678 9012 3456"
-                                                            maxLength={19}
-                                                            value={cardNumber}
-                                                            onChange={(e) => {
-                                                                const value = e.target.value.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
-                                                                setCardNumber(value);
-                                                            }}
-                                                            className={`w-full ${cardNumber ? 'pl-14' : 'pl-10'} pr-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white`}
-                                                        />
-                                                    </div>
-                                                </div>
-
-                                                {/* Expiry Date and CVV */}
-                                                <div className="grid grid-cols-2 gap-3">
-                                                    <div>
-                                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                            Expiry Date
-                                                        </label>
-                                                        <input
-                                                            type="text"
-                                                            placeholder="MM/YY"
-                                                            maxLength={5}
-                                                            value={expiryDate}
-                                                            onChange={(e) => {
-                                                                let value = e.target.value.replace(/\D/g, '');
-                                                                if (value.length >= 2) {
-                                                                    value = value.slice(0, 2) + '/' + value.slice(2);
-                                                                }
-                                                                setExpiryDate(value);
-                                                            }}
-                                                            className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                            CVV
-                                                        </label>
-                                                        <input
-                                                            type="text"
-                                                            placeholder="123"
-                                                            maxLength={4}
-                                                            value={cvv}
-                                                            onChange={(e) => setCvv(e.target.value.replace(/\D/g, ''))}
-                                                            className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                                                        />
-                                                    </div>
-                                                </div>
-
-                                                {/* Security Note */}
-                                                <div className="flex items-start gap-2 mt-3 p-2 bg-blue-100 rounded-md">
-                                                    <svg className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                                        <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                                    </svg>
-                                                    <p className="text-xs text-blue-900">
-                                                        Your card information is encrypted and secure
-                                                    </p>
-                                                </div>
-
-                                                {/* Set as Default Checkbox */}
-                                                <label className="flex items-center gap-2 mt-3 cursor-pointer">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={setAsDefault}
-                                                        onChange={(e) => setSetAsDefault(e.target.checked)}
-                                                        className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
-                                                    />
-                                                    <span className="text-xs text-gray-700">Set as default payment method</span>
-                                                </label>
-                                            </div>
                                         </div>
                                     )}
                                 </div>
@@ -1077,7 +750,7 @@ function CheckoutPageContent() {
                 </div>
 
                 {/* Right */}
-                <div className="bg-gradient-to-br from-gray-900 via-gray-900 to-blue-950 h-screen sticky top-0 p-6 px-12 text-white w-full overflow-hidden">
+                <div className="bg-gradient-to-br from-gray-900 via-gray-900 to-blue-950 h-screen sticky top-0 p-6 px-12 text-white w-full overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                     <div className="text-white min-w-[350px] w-full max-w-lg">
                         <h2 className="text-lg font-bold mb-6 bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent">Payment Summary</h2>
 
@@ -1086,8 +759,8 @@ function CheckoutPageContent() {
                                 <div className="flex items-baseline justify-between mb-1">
                                     <span className="text-xs text-white/70">Order Total</span>
                                 </div>
-                                <div className="text-3xl font-bold bg-gradient-to-r from-white via-blue-100 to-white bg-clip-text text-transparent">
-                                    {isFreePlan ? 'FREE' : formatCurrency(summaryAmount)}
+                                <div className="text-4xl font-bold bg-gradient-to-r from-white via-blue-100 to-white bg-clip-text text-transparent">
+                                    {isFreePlan ? 'FREE' : formatCurrency(billingCycle === 'annually' && annualPrice > 0 && !isPayAsYouGoPlan ? subtotalForDisplay : summaryAmount)}
                                 </div>
                                 {isPayAsYouGoPlan && (
                                     <p className="text-xs text-white/60 mt-1">Base price + usage</p>
@@ -1098,7 +771,7 @@ function CheckoutPageContent() {
                                 <div className="flex justify-between">
                                     <span className="text-white/90">Subtotal</span>
                                     <span className="font-medium">
-                                        {isFreePlan ? formatCurrency(0) : formatCurrency(summaryAmount)}
+                                        {isFreePlan ? formatCurrency(0) : formatCurrency(subtotalForDisplay)}
                                     </span>
                                 </div>
                                 {billingCycle === 'annually' && annualPrice > 0 && monthlyPrice > 0 && !isPayAsYouGoPlan && (
@@ -1204,23 +877,180 @@ function CheckoutPageContent() {
                             </div>
                         )}
 
-                        <button
-                            onClick={currentPlanId ? handleChangePlan : appId ? handleInstallApp : handleOrderReview}
-                            disabled={installing}
-                            className="w-full bg-gradient-to-r from-blue-600 to-blue-500 text-white py-3 rounded-lg text-sm font-semibold hover:from-blue-500 hover:to-blue-400 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {installing ? (
-                                <>
-                                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                    </svg>
-                                    {currentPlanId ? 'Changing Plan...' : 'Installing...'}
-                                </>
-                            ) : (
-                                currentPlanId ? 'Change Plan' : appId ? 'Install App' : 'Pay Now'
-                            )}
-                        </button>
+                        {/* Payment Processing */}
+                        {paymentLoading && (
+                            <div className="flex flex-col items-center justify-center py-8 px-4 bg-white/5 border border-white/10 rounded-xl backdrop-blur-sm mb-6 animate-in fade-in slide-in-from-bottom-2">
+                                <div className="relative w-16 h-16 mb-4">
+                                    {/* Outer Spinner */}
+                                    <div className="absolute inset-0 rounded-full border-4 border-blue-500/30"></div>
+                                    <div className="absolute inset-0 rounded-full border-4 border-t-blue-500 animate-spin"></div>
+
+                                    {/* Inner Lock Icon */}
+                                    <div className="absolute inset-0 flex items-center justify-center">
+                                        <svg className="w-6 h-6 text-blue-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div className="text-center space-y-1">
+                                    <h3 className="text-lg font-semibold text-white">Processing Payment</h3>
+                                    <p className="text-sm text-blue-200/70">
+                                        Please wait while we securely process your transaction...
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+
+                        {(!currentPlanId || !isFreePlan) && (
+                            <div
+                                className={`paypal-buttons-container duration-300 ${isCardFormVisible && 'bg-white p-4 pb-0 rounded-lg'}`}
+                                style={{ display: paymentLoading ? 'none' : 'block' }}
+                            >
+                                <style>{`
+                                                    .paypal-buttons-container {
+                                                        max-width: 700px;
+                                                        margin: 0 auto;
+                                                    }
+                                                `}</style>
+                                <PayPalButtons
+                                    style={{ layout: "vertical", color: "gold", shape: "rect", label: "paypal", height: 40, tagline: false }}
+                                    disabled={summaryAmount <= 0}
+                                    onClick={(data, actions) => {
+                                        if (data.fundingSource === "card") {
+                                            setIsCardFormVisible(true);
+                                        } else {
+                                            setIsCardFormVisible(false);
+                                        }
+                                        return actions.resolve();
+                                    }}
+                                    createOrder={async (data, actions) => {
+                                        return actions.order.create({
+                                            purchase_units: [
+                                                {
+                                                    amount: {
+                                                        value: summaryAmount.toFixed(2),
+                                                        currency_code: "USD",
+                                                    },
+                                                },
+                                            ],
+                                            payer: {
+                                                name: {
+                                                    given_name: billingFirstName,
+                                                    surname: billingLastName,
+                                                },
+                                                email_address: billingEmail,
+                                            },
+                                            intent: "CAPTURE",
+                                            application_context: {
+                                                shipping_preference: 'NO_SHIPPING'
+                                            }
+                                        });
+                                    }}
+                                    onApprove={async (data: OnApproveData, actions: OnApproveActions) => {
+                                        setPaymentLoading(true);
+                                        let transactionId = '';
+                                        let amount = '';
+
+                                        try {
+                                            const order = await actions.order?.capture();
+                                            if (order && order.purchase_units && order.purchase_units.length > 0 && order.purchase_units[0].payments?.captures && order.purchase_units[0].payments.captures.length > 0) {
+                                                const capture = order.purchase_units[0].payments.captures[0];
+                                                transactionId = capture.id || '';
+                                                amount = capture.amount?.value || '';
+
+                                                const oneTimePaymentPayload: any = {
+                                                    workspaceId,
+                                                    billingId,
+                                                    planId,
+                                                    amount: amount ? parseFloat(amount) : undefined,
+                                                    paymentMethod: 'paypal',
+                                                    gateway: 'paypal',
+                                                    transactionId,
+                                                };
+
+                                                if (appId) {
+                                                    oneTimePaymentPayload.appId = appId;
+                                                }
+
+                                                await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
+
+                                                if (currentPlanId) {
+                                                    await handleChangePlan(transactionId, amount);
+                                                } else if (appId) {
+                                                    await handleInstallApp(transactionId, amount);
+                                                } else {
+                                                    // Fallback if no specific action is determined
+                                                    setPaymentLoading(false);
+                                                }
+                                            } else {
+                                                throw new Error("PayPal payment capture failed or returned empty.");
+                                            }
+                                        } catch (error: any) {
+                                            console.error('Payment approval flow error:', error);
+
+                                            // Attempt to refund if we have a transaction ID (meaning capture succeeded but our API failed)
+                                            if (transactionId && amount) {
+                                                try {
+                                                    const refundPayload = {
+                                                        transactionId,
+                                                        amount: parseFloat(amount),
+                                                        gateway: 'paypal'
+                                                    };
+                                                    await apiClient.post(API_ENDPOINTS.REFUND_PAYMENT, refundPayload);
+                                                    setRefundDetails({ transactionId, amount, date: new Date() });
+                                                    setShowRefundModal(true);
+                                                    setInstallError('');
+                                                } catch (refundError: any) {
+                                                    console.error('CRITICAL: Refund failed:', refundError);
+                                                    setInstallError(`Critical error: Payment processed but order failed and refund could not be automated. Transaction ID: ${transactionId}`);
+                                                }
+                                            } else {
+                                                setInstallError(error.response?.data?.message || error.message || "An error occurred during payment processing.");
+                                            }
+                                            setPaymentLoading(false);
+                                            setIsCardFormVisible(false);
+                                        }
+                                    }}
+                                    onCancel={() => {
+                                        setIsCardFormVisible(false);
+                                    }}
+                                    onError={(err) => {
+                                        console.error("PayPal error:", err);
+                                        setInstallError("An error occurred with PayPal. Please try again.");
+                                        setPaymentLoading(false);
+                                    }}
+                                />
+                            </div>
+                        )}
+
+
+
+                        {!isCardFormVisible && (
+                            <button
+                                onClick={() => {
+                                    if (currentPlanId) {
+                                        handleChangePlan();
+                                    } else {
+                                        handleInstallApp();
+                                    }
+                                }}
+                                disabled={installing || useNewPayment}
+                                className="w-full mt-4 bg-gradient-to-r from-blue-600 to-blue-500 text-white py-3 rounded-lg text-sm font-semibold hover:from-blue-500 hover:to-blue-400 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {installing ? (
+                                    <>
+                                        <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        {currentPlanId ? 'Changing Plan...' : 'Installing...'}
+                                    </>
+                                ) : (
+                                    currentPlanId ? 'Change Plan' : appId ? 'Install App' : 'Pay Now'
+                                )}
+                            </button>
+                        )}
 
                         <div className="mt-4 pt-4 border-t border-white/10">
                             <p className="text-xs text-white/80 text-center">
@@ -1244,6 +1074,59 @@ function CheckoutPageContent() {
                 </div>
 
             </div>
+
+            {showRefundModal && refundDetails && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                            <div className="flex items-center gap-2">
+                                <HiOutlineCheckCircle className="w-6 h-6 text-green-600" />
+                                <h3 className="text-lg font-semibold text-gray-900">Refund Processed</h3>
+                            </div>
+                            <button
+                                onClick={() => setShowRefundModal(false)}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="p-6">
+                            <p className="text-sm text-gray-600 mb-4">
+                                There was an issue completing your payment. Your payment has been successfully refunded. The funds should appear in your account within 3 business days. If not, please contact <a href="mailto:support@pepcut.com" className="text-primary hover:underline">support@pepcut.com</a>.
+                            </p>
+                            <div className="bg-gray-50 rounded-lg p-4 text-sm space-y-3">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Refund Date:</span>
+                                    <span className="font-medium text-gray-800">{refundDetails.date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Refund Amount:</span>
+                                    <span className="font-semibold text-gray-800">${parseFloat(refundDetails.amount).toFixed(2)}</span>
+                                </div>
+                                <div className="flex justify-between items-start">
+                                    <span className="text-gray-600">Transaction ID:</span>
+                                    <span className="font-mono text-gray-800 text-right">{refundDetails.transactionId}</span>
+                                </div>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-4">
+                                Please save the Transaction ID for your records.
+                            </p>
+                        </div>
+
+                        <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
+                            <button
+                                onClick={() => setShowRefundModal(false)}
+                                className="px-4 py-1 text-sm font-medium text-white bg-primary rounded hover:bg-primary/90 transition-colors"
+                            >
+                                Okay
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </ProtectedRoute>
     );
 }
@@ -1255,7 +1138,9 @@ export default function CheckoutPage() {
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             </div>
         }>
-            <CheckoutPageContent />
+            <PayPalScriptProvider options={{ clientId: PAYPAL_CONFIG.getClientId, currency: "USD", intent: "capture" }}>
+                <CheckoutPageContent />
+            </PayPalScriptProvider>
         </Suspense>
     );
 }

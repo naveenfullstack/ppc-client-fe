@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ReactNode, JSX } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useBilling } from '@/shared/hooks/useBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
@@ -124,6 +124,52 @@ export default function BillingPlansPage() {
     const plans = (billingData as any)?.billing?.plans || [];
     const currentPlanIndex = plans.findIndex((plan: any) => plan.id === currentPlanId);
 
+    const getFeatureKeyFromName = (name: string) => {
+        if (!name) return '';
+        if (name.includes('storage')) return 'Storage';
+        if (name.includes('transfer files')) return 'Transfer files';
+        if (name.includes('CMS Items')) return 'CMS Items';
+        if (name.includes('Collections')) return 'Collections';
+        if (name.includes('API Support')) return 'API Support';
+        if (name.includes('Item Validation')) return 'Item Validation';
+        if (name.includes('Authentication')) return 'Authentication';
+        if (name.includes('Private Items')) return 'Private Items';
+        return name;
+    };
+
+    const masterFeatureList: { key: string, name: string }[] = [];
+    if (plans && plans.length > 0) {
+        const masterFeatureKeys = new Set<string>();
+
+        const allPlansFeatures = plans.flatMap((plan: any) => plan.features || []);
+
+        allPlansFeatures.forEach((f: any) => {
+            const featureName = typeof f === 'string' ? f : f.name;
+            const key = getFeatureKeyFromName(featureName);
+            if (!masterFeatureKeys.has(key)) {
+                masterFeatureList.push({ key, name: featureName });
+                masterFeatureKeys.add(key);
+            }
+        });
+    }
+
+    const highlightText = (text: string | undefined, wordToHighlight: string): ReactNode => {
+        if (!text) return text;
+        const regex = new RegExp(`(${wordToHighlight})`, 'gi');
+        const parts = text.split(regex);
+        return (
+            <>
+                {parts.map((part, index) =>
+                    part.toLowerCase() === wordToHighlight.toLowerCase() ? (
+                        <strong key={index} className="font-semibold text-gray-800">{part}</strong>
+                    ) : (
+                        part
+                    )
+                )}
+            </>
+        );
+    };
+
     return (
         <DashboardLayout className="p-6 bg-gray-50">
             <div className="space-y-6">
@@ -201,7 +247,7 @@ export default function BillingPlansPage() {
                                         )}
                                         <div className="p-4">
                                             {/* Plan Header */}
-                                            <div className="flex items-center justify-between mb-2">
+                                            <div className="flex items-center justify-between mb-0">
                                                 <h3 className="text-base font-bold text-gray-900">{plan.name}</h3>
                                                 {isCurrentPlan && (
                                                     <div className="bg-primary text-white rounded-full p-1">
@@ -211,10 +257,10 @@ export default function BillingPlansPage() {
                                             </div>
 
                                             {/* Description */}
-                                            <p className="text-xs text-gray-600 mb-4">{plan.description}</p>
+                                            <p className="text-xs text-gray-600 mb-1">{plan.description}</p>
 
                                             {/* Price */}
-                                            <div className="mb-4">
+                                            <div className="mb-2">
                                                 {plan.payAsYouGo ? (
                                                     <>
                                                         <p className="text-lg font-bold text-gray-900">Pay as you go</p>
@@ -228,29 +274,20 @@ export default function BillingPlansPage() {
                                                             <>
                                                                 <div className="flex items-baseline gap-2">
                                                                     <p className="text-2xl font-bold text-gray-900">
-                                                                        ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}
+                                                                        ${(parseFloat(plan.annualPrice) / 12).toFixed(2)}<span className="text-sm font-bold text-gray-900">/mo</span>
                                                                     </p>
                                                                     <span className="text-sm text-gray-500 line-through">
-                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}
+                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}/mo
                                                                     </span>
                                                                 </div>
-                                                                <p className="text-xs text-gray-500">per month (billed annually)</p>
-                                                                {(() => {
-                                                                    const annualSavings = (parseFloat(plan.monthlyPrice) * 12) - parseFloat(plan.annualPrice);
-                                                                    const savingsPercentage = ((annualSavings / (parseFloat(plan.monthlyPrice) * 12)) * 100).toFixed(0);
-                                                                    return (
-                                                                        <div className="mt-1 inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded">
-                                                                            Save ${annualSavings.toFixed(2)} annually ({savingsPercentage}%)
-                                                                        </div>
-                                                                    );
-                                                                })()}
                                                             </>
                                                         ) : (
                                                             <>
-                                                                <p className="text-2xl font-bold text-gray-900">
-                                                                    ${parseFloat(plan.monthlyPrice).toFixed(2)}
-                                                                </p>
-                                                                <p className="text-xs text-gray-500">per month</p>
+                                                                <div className="flex items-baseline gap-2">
+                                                                    <p className="text-2xl font-bold text-gray-900">
+                                                                        ${parseFloat(plan.monthlyPrice).toFixed(2)}<span className="text-sm font-bold text-gray-900">/mo</span>
+                                                                    </p>
+                                                                </div>
                                                             </>
                                                         )}
                                                     </>
@@ -258,25 +295,38 @@ export default function BillingPlansPage() {
                                             </div>
 
                                             {/* Features */}
-                                            {plan.features && plan.features.length > 0 && (
-                                                <ul className="space-y-2 mb-4">
-                                                    {plan.features.map((feature: any, idx: number) => (
-                                                        <li key={idx} className="flex items-start gap-2">
-                                                            <CheckIcon className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
-                                                            <div className="flex-1">
-                                                                <span className="text-xs text-gray-700 block">
-                                                                    {typeof feature === 'string' ? feature : feature.name}
-                                                                </span>
-                                                                {plan.payAsYouGo && feature.price !== undefined && (
-                                                                    <span className="text-xs text-gray-500">
-                                                                        ${feature.price} per {feature.unit}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            )}
+                                            <ul className="space-y-2 mb-4">
+                                                {((): JSX.Element[] => {
+                                                    const planFeatureMap = new Map<string, string>();
+                                                    plan.features?.forEach((f: any) => {
+                                                        const featureName = typeof f === 'string' ? f : f.name;
+                                                        planFeatureMap.set(getFeatureKeyFromName(featureName), featureName);
+                                                    });
+
+                                                    return masterFeatureList.map(masterFeature => {
+                                                        const planSpecificFeatureName = planFeatureMap.get(masterFeature.key);
+                                                        if (planSpecificFeatureName) {
+                                                            return (
+                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-700">
+                                                                    <svg className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                                                    </svg>
+                                                                    <span>{highlightText(planSpecificFeatureName, 'Unlimited')}</span>
+                                                                </li>
+                                                            );
+                                                        } else {
+                                                            return (
+                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-400">
+                                                                    <svg className="w-3.5 h-3.5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                                                                    </svg>
+                                                                    <span>{highlightText(masterFeature.name, 'Unlimited')}</span>
+                                                                </li>
+                                                            );
+                                                        }
+                                                    });
+                                                })()}
+                                            </ul>
 
                                             {/* Action Button */}
                                             <div className="mt-auto">

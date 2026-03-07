@@ -5,6 +5,18 @@ import Cookies from 'js-cookie';
 type Environment = 'prod' | 'local' | 'qa';
 export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
 
+// PayPal Configuration
+export const PAYPAL_CONFIG = {
+  isProd: ACTIVE_ENV === 'prod',
+  clientId: {
+    sandbox: process.env.NEXT_PUBLIC_PAYPAL_API_KEY_SANDBOX || '',
+    prod: process.env.NEXT_PUBLIC_PAYPAL_API_KEY_LIVE || '',
+  },
+  get getClientId() {
+    return this.isProd ? this.clientId.prod : this.clientId.sandbox;
+  }
+};
+
 // API Base URLs for different environments
 const ENV_URLS = {
   prod: {
@@ -134,6 +146,10 @@ export const API_ENDPOINTS = {
   API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
   CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api-keys/create`,
   UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/${keyId}`,
+
+  // PAYMENT
+  ONE_TIME_PAYMENT: `${API_BASE_URLS.MAIN}/billing/payments/one-time`,
+  REFUND_PAYMENT: `${API_BASE_URLS.MAIN}/billing/payments/refund`,
 
   // APPS
 

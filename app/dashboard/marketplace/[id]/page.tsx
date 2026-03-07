@@ -16,6 +16,8 @@ import { getAuthToken } from '@/shared/utils/auth';
 import Cookies from 'js-cookie';
 import DOMPurify from 'dompurify';
 import MediaSliderModal from './MediaSliderModal';
+import { HiOutlineX as XIcon } from 'react-icons/hi';
+import { HiOutlineExclamationTriangle } from 'react-icons/hi2';
 
 export default function AppDetailPage() {
     const params = useParams();
@@ -29,6 +31,8 @@ export default function AppDetailPage() {
 
     const [isSliderOpen, setIsSliderOpen] = useState(false);
     const [sliderInitialIndex, setSliderInitialIndex] = useState(0);
+    const [showUninstallModal, setShowUninstallModal] = useState(false);
+    const [billingEndDate, setBillingEndDate] = useState<Date | null>(null);
 
     const { data: workspacesData } = useWorkspaces();
     const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
@@ -176,6 +180,24 @@ export default function AppDetailPage() {
         }
     };
 
+    const handleUninstallClick = () => {
+        const appPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+            (plan: any) => plan.appId === id && plan.isActive === true
+        );
+
+        if (appPlan?.nextBillingDate) {
+            const nextBilling = new Date(appPlan.nextBillingDate);
+            const now = new Date();
+            if (nextBilling > now) {
+                setBillingEndDate(nextBilling);
+                setShowUninstallModal(true);
+                return;
+            }
+        }
+
+        handleUninstall();
+    };
+
     // Determine if pricing section should be shown
     const shouldShowPricing = () => {
         if (!billing?.plans?.length) return false;
@@ -192,6 +214,9 @@ export default function AppDetailPage() {
 
     const getFeatureKeyFromName = (name: string) => {
         if (!name) return '';
+        const lowerName = name.toLowerCase();
+        if (lowerName.includes('storage')) return 'Storage';
+        if (lowerName.includes('transfer files')) return 'Transfer files';
         if (name.includes('CMS Items')) return 'CMS Items';
         if (name.includes('Collections')) return 'Collections';
         if (name.includes('API Support')) return 'API Support';
@@ -263,7 +288,7 @@ export default function AppDetailPage() {
                         </div>
                         {isInstalled ? (
                             <button
-                                onClick={handleUninstall}
+                                onClick={handleUninstallClick}
                                 disabled={uninstalling}
                                 className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
@@ -596,6 +621,55 @@ export default function AppDetailPage() {
                 mediaItems={mediaItems}
                 initialIndex={sliderInitialIndex}
             />
+
+            {/* Uninstall Confirmation Modal */}
+            {showUninstallModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                            <div className="flex items-center gap-2">
+                                <div className="p-1 bg-red-100 rounded-full">
+                                    <HiOutlineExclamationTriangle className="w-5 h-5 text-red-600" />
+                                </div>
+                                <h3 className="text-lg font-semibold text-gray-900">Uninstall App</h3>
+                            </div>
+                            <button
+                                onClick={() => setShowUninstallModal(false)}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <XIcon className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-6 py-4">
+                            <p className="text-sm text-gray-600 mb-2">
+                                Your current billing period is active until <span className="font-semibold text-gray-900">{billingEndDate?.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>.
+                            </p>
+                            <p className="text-sm text-gray-600">
+                                If you uninstall now, you will lose access immediately and won't be charged for the next cycle. Are you sure you want to proceed?
+                            </p>
+                        </div>
+
+                        <div className="bg-gray-50 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
+                            <button
+                                onClick={() => setShowUninstallModal(false)}
+                                className="px-4 py-1 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary/50 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setShowUninstallModal(false);
+                                    handleUninstall();
+                                }}
+                                className="px-4 py-1 text-sm font-medium text-white bg-red-600 rounded hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors"
+                            >
+                                Uninstall anyway
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </DashboardLayout>
     );
 }

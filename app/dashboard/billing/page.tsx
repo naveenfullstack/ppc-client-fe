@@ -232,7 +232,10 @@ export default function BillingPage() {
             try {
                 const response = await apiClient.get(API_ENDPOINTS.PAYMENT_HISTORY(selectedWorkspace.workspaceId));
                 if (response.data?.success && response.data?.payments) {
-                    setPaymentHistory(response.data.payments);
+                    const sortedPayments = response.data.payments.sort((a: any, b: any) =>
+                        new Date(b.paidOn).getTime() - new Date(a.paidOn).getTime()
+                    );
+                    setPaymentHistory(sortedPayments);
                 }
             } catch (error) {
                 console.error('Error fetching payment history:', error);
@@ -730,7 +733,7 @@ export default function BillingPage() {
                 </div>
 
                 {/* Budget Management */}
-                <div className="bg-white border border-gray-200 rounded-lg p-6">
+                {/* <div className="bg-white border border-gray-200 rounded-lg p-6">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="text-base font-semibold text-gray-900">Budget Management</h2>
                         {monthlyBudget > 0 && (
@@ -839,7 +842,7 @@ export default function BillingPage() {
                             </button>
                         </div>
                     )}
-                </div>
+                </div> */}
 
                 {/* Payment History */}
                 <div className="bg-white border border-gray-200 rounded-lg p-6">
