@@ -126,8 +126,9 @@ export default function BillingPlansPage() {
 
     const getFeatureKeyFromName = (name: string) => {
         if (!name) return '';
-        if (name.includes('storage')) return 'Storage';
-        if (name.includes('transfer files')) return 'Transfer files';
+        const lowerName = name.toLowerCase();
+        if (lowerName.includes('storage')) return 'Storage';
+        if (lowerName.includes('transfer files')) return 'Transfer files';
         if (name.includes('CMS Items')) return 'CMS Items';
         if (name.includes('Collections')) return 'Collections';
         if (name.includes('API Support')) return 'API Support';

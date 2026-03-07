@@ -1138,7 +1138,12 @@ export default function CheckoutPage() {
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             </div>
         }>
-            <PayPalScriptProvider options={{ clientId: PAYPAL_CONFIG.getClientId, currency: "USD", intent: "capture" }}>
+            <PayPalScriptProvider options={{
+                clientId: PAYPAL_CONFIG.getClientId,
+                currency: "USD",
+                intent: "capture",
+                "disable-funding": "card"  // ← ADD THIS
+            }}>
                 <CheckoutPageContent />
             </PayPalScriptProvider>
         </Suspense>
