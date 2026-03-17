@@ -2,7 +2,7 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
-type Environment = 'prod' | 'local' | 'qa';
+type Environment = 'prod' | 'qa';
 export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
 
 // PayPal Configuration
@@ -21,10 +21,6 @@ export const PAYPAL_CONFIG = {
 const ENV_URLS = {
   prod: {
     MAIN: 'https://api.pepcut.com',
-    ADMIN: 'https://api.admin.pepcut.com'
-  },
-  local: {
-    MAIN: 'http://localhost:3001',
     ADMIN: 'https://api.admin.pepcut.com'
   },
   qa: {

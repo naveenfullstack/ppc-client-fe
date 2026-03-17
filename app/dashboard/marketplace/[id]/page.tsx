@@ -212,33 +212,16 @@ export default function AppDetailPage() {
         return false;
     };
 
-    const getFeatureKeyFromName = (name: string) => {
-        if (!name) return '';
-        const lowerName = name.toLowerCase();
-        if (lowerName.includes('storage')) return 'Storage';
-        if (lowerName.includes('transfer files')) return 'Transfer files';
-        if (name.includes('CMS Items')) return 'CMS Items';
-        if (name.includes('Collections')) return 'Collections';
-        if (name.includes('API Support')) return 'API Support';
-        if (name.includes('Feild Validation')) return 'Feild Validation';
-        if (name.includes('Schema Customization')) return 'Schema Customization';
-        if (name.includes('Media')) return 'Media';
-        if (name.includes('Required Filed')) return 'Required Filed';
-        if (name.includes('Recive Email When Add Record')) return 'Recive Email When Add Record';
-        return name;
-    };
-
-    const masterFeatureList: { key: string, name: string }[] = [];
+    const masterFeatureList: { slug: string, name: string }[] = [];
     if (billing?.plans && billing.plans.length > 0) {
-        const masterFeatureKeys = new Set<string>();
+        const masterFeatureSlugs = new Set<string>();
 
         const allPlansFeatures = billing.plans.flatMap((plan: any) => plan.features || []);
 
         allPlansFeatures.forEach((f: any) => {
-            const key = getFeatureKeyFromName(f.name);
-            if (!masterFeatureKeys.has(key)) {
-                masterFeatureList.push({ key, name: f.name });
-                masterFeatureKeys.add(key);
+            if (f.slug && !masterFeatureSlugs.has(f.slug)) {
+                masterFeatureList.push({ slug: f.slug, name: f.name });
+                masterFeatureSlugs.add(f.slug);
             }
         });
     }
@@ -569,23 +552,24 @@ export default function AppDetailPage() {
                                                 {((): JSX.Element[] => {
                                                     const planFeatureMap = new Map<string, string>();
                                                     plan.features?.forEach((f: any) => {
-                                                        planFeatureMap.set(getFeatureKeyFromName(f.name), f.name);
+                                                        planFeatureMap.set(f.slug, f.name);
                                                     });
 
                                                     return masterFeatureList.map(masterFeature => {
-                                                        const planSpecificFeatureName = planFeatureMap.get(masterFeature.key);
+                                                        const planSpecificFeatureName = planFeatureMap.get(masterFeature.slug);
                                                         if (planSpecificFeatureName) {
+                                                            const featureText = planSpecificFeatureName;
                                                             return (
-                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-700">
+                                                                <li key={masterFeature.slug} className="flex items-start gap-2 text-xs text-gray-700">
                                                                     <svg className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                                                     </svg>
-                                                                    <span>{highlightText(planSpecificFeatureName, 'Unlimited')}</span>
+                                                                    <span>{highlightText(featureText, 'Unlimited')}</span>
                                                                 </li>
                                                             );
                                                         } else {
                                                             return (
-                                                                <li key={masterFeature.key} className="flex items-start gap-2 text-xs text-gray-400">
+                                                                <li key={masterFeature.slug} className="flex items-start gap-2 text-xs text-gray-400">
                                                                     <svg className="w-3.5 h-3.5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                                                                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"></path>
                                                                     </svg>

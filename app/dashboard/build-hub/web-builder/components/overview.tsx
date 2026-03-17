@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useMemo } from "react";
 import ActiveProject, { DevRequest } from "./activeProject/ActiveProject";
-import WebsiteWizard from "./WebsiteWizard";
+import WebsiteWizard from "./activeProject/WebsiteWizard";
 import Cookies from "js-cookie";
 import { useWorkRequests, WorkRequest } from "@/shared/hooks/useWorkRequests";
+import SetupTab from "./setup";
 
 interface OverviewTabProps {
     websiteId?: string;
@@ -40,7 +41,7 @@ export default function OverviewTab({ websiteId }: OverviewTabProps) {
 
         // Filter requests: only show if websiteId is provided and matches projectId
         const filteredRequests = websiteId
-            ? workRequestsData.workRequests.filter((request: WorkRequest) => 
+            ? workRequestsData.workRequests.filter((request: WorkRequest) =>
                 request.projectId && request.projectId === websiteId
             )
             : workRequestsData.workRequests.filter((request: WorkRequest) => !request.projectId);
@@ -127,11 +128,12 @@ export default function OverviewTab({ websiteId }: OverviewTabProps) {
     // Show wizard for empty state or when creating new request
     if (devRequests.length === 0) {
         return (
-            <WebsiteWizard
-                currentWorkspaceId={currentWorkspaceId}
-                projectId={websiteId}
-                onComplete={refetch}
-            />
+            <SetupTab/>
+            // <WebsiteWizard
+            //     currentWorkspaceId={currentWorkspaceId}
+            //     projectId={websiteId}
+            //     onComplete={refetch}
+            // />
         );
     }
 

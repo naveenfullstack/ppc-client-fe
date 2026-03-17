@@ -232,10 +232,6 @@ export default function WebBuilderPage() {
                             {/* Stats */}
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between text-xs">
-                                    <span className="text-gray-500">Visits</span>
-                                    <span className="text-gray-900 font-medium">{website.visits.toLocaleString()}</span>
-                                </div>
-                                <div className="flex items-center justify-between text-xs">
                                     <span className="text-gray-500">Modified</span>
                                     <span className="text-gray-900 font-medium">{website.lastModified}</span>
                                 </div>

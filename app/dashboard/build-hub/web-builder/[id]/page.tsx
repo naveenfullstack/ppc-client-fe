@@ -16,7 +16,7 @@ import { useParams } from "next/navigation";
 export default function WebsiteDetailsPage() {
     const params = useParams();
     const websiteId = params?.id as string;
-    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'custom-developments' | 'deployments' | 'env' | 'env'>('custom-developments');
+    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'deployments' | 'env' | 'env'>('overview');
 
     return (
         <DashboardLayout>
@@ -39,13 +39,13 @@ export default function WebsiteDetailsPage() {
                     <div className="border-b border-gray-200">
                         <div className="flex items-center gap-2">
                             <button
-                                onClick={() => setActiveTab('custom-developments')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'custom-developments'
+                                onClick={() => setActiveTab('overview')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overview'
                                     ? 'border-blue-600 text-blue-600'
                                     : 'border-transparent text-gray-600 hover:text-gray-900'
                                     }`}
                             >
-                                Custom Development
+                                Overview
                             </button>
                             {/* <button
                                 onClick={() => setActiveTab('deployments')}
@@ -92,12 +92,39 @@ export default function WebsiteDetailsPage() {
                             >
                                 SEO
                             </button>
+                            <button
+                                onClick={() => setActiveTab('seo')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                Blog Posts
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('seo')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                A/B Testing
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('seo')}
+                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
+                                    ? 'border-blue-600 text-blue-600'
+                                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                                    }`}
+                            >
+                                Security
+                            </button>
                         </div>
                     </div>
 
                     {/* Tab Content */}
                     <div className="py-6">
-                        {activeTab === 'custom-developments' && <OverviewTab websiteId={websiteId} />}
+                        {activeTab === 'overview' && <OverviewTab websiteId={websiteId} />}
                         {activeTab === 'analytics' && <AnalyticsTab />}
                         {activeTab === 'domain' && <DomainTab />}
                         {activeTab === 'deployments' && <DeploymentsTab />}

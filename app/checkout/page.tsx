@@ -1142,7 +1142,7 @@ export default function CheckoutPage() {
                 clientId: PAYPAL_CONFIG.getClientId,
                 currency: "USD",
                 intent: "capture",
-                "disable-funding": "card"  // ← ADD THIS
+                "disable-funding": "paylater"
             }}>
                 <CheckoutPageContent />
             </PayPalScriptProvider>

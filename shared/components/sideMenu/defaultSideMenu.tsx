@@ -195,7 +195,9 @@ export default function DefaultSideMenu() {
 
                 </div>
 
-                <p className="uppercase text-xs text-gray-400">Apps</p>
+                {subscriptionPlans.length > 0 && (
+                    <p className="uppercase text-xs text-gray-400">Apps</p>
+                )}
 
                 <div className="text-gray-700 space-y-1">
                     {hasAppAccess((APP_IDS as any).PASSWORD_MANAGER) && (
