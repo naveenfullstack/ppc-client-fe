@@ -10,18 +10,25 @@ import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import type { OnApproveData, OnApproveActions } from "@paypal/paypal-js";
 import { HiOutlineCheckCircle } from 'react-icons/hi2';
 
+import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
+
 function CheckoutPageContent() {
     const searchParams = useSearchParams();
-    const workspaceId = searchParams.get('workspaceId');
+    const router = useRouter();
+
+    const [workspaceId, setWorkspaceId] = useState<string | null>(searchParams.get('workspaceId'));
     const subscriptionId = searchParams.get('subscriptionId');
     const isAnnual = searchParams.get('isAnnual') === 'true';
     const billingId = searchParams.get('billingId');
     const planId = searchParams.get('planId');
-    const appId = searchParams.get('appId');
+    const [localAppId, setLocalAppId] = useState<string | null>(searchParams.get('appId'));
+    const projectId = searchParams.get('projectId');
+    const [localProjectId, setLocalProjectId] = useState<string | null>(projectId);
+    const [showProjectModal, setShowProjectModal] = useState<boolean>(false);
+    const [showAppConflictModal, setShowAppConflictModal] = useState<boolean>(false);
     const currentPlanId = searchParams.get('currentPlanId');
     const trial = searchParams.get('trial') === 'true';
 
-    const router = useRouter();
     const [selectedPaymentToken, setSelectedPaymentToken] = useState<string>('');
     const [useAccountCredits, setUseAccountCredits] = useState<boolean>(false);
     const [couponCode, setCouponCode] = useState<string>('');
@@ -52,6 +59,96 @@ function CheckoutPageContent() {
     const [loadingUserData, setLoadingUserData] = useState<boolean>(true);
     const [userData, setUserData] = useState<any>(null);
     const [paymentLoading, setPaymentLoading] = useState<boolean>(false);
+
+    // Workspace Selection Modal State
+    const [showWorkspaceModal, setShowWorkspaceModal] = useState<boolean>(false);
+    const { data: workspacesData, isLoading: workspacesLoading } = useWorkspaces();
+
+    // Handle missing workspaceId
+    useEffect(() => {
+        if (!workspaceId && workspacesData?.workspaces) {
+            const userWorkspaces = workspacesData.workspaces;
+
+            if (userWorkspaces.length === 1) {
+                // Auto-select if only 1 workspace
+                const singleWorkspaceId = userWorkspaces[0].workspaceId;
+                setWorkspaceId(singleWorkspaceId);
+                setUseNewPayment(false); // Trigger re-evaluation of payment methods
+
+                // Update URL params without reloading page
+                const params = new URLSearchParams(searchParams.toString());
+                params.set('workspaceId', singleWorkspaceId);
+                router.replace(`?${params.toString()}`, { scroll: false });
+            } else if (userWorkspaces.length > 1) {
+                // Show modal to select workspace
+                setShowWorkspaceModal(true);
+            } else {
+                // No workspaces - ideally redirect to create workspace
+                router.push('/dashboard/create-a-workspace');
+            }
+        }
+    }, [workspaceId, workspacesData, searchParams, router]);
+
+    const handleSelectWorkspace = (selectedId: string) => {
+        setWorkspaceId(selectedId);
+        setShowWorkspaceModal(false);
+        setUseNewPayment(false);
+
+        // Update URL params
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('workspaceId', selectedId);
+        router.replace(`?${params.toString()}`, { scroll: false });
+    };
+
+    // Handle missing projectId
+    useEffect(() => {
+        if (workspaceId && workspacesData?.workspaces && !localAppId && !localProjectId) {
+            const currentWorkspace = workspacesData.workspaces.find((w: any) => w.workspaceId === workspaceId);
+            if (currentWorkspace?.websites && currentWorkspace.websites.length > 0) {
+                if (currentWorkspace.websites.length === 1) {
+                    const singleProjectId = currentWorkspace.websites[0].id;
+                    setLocalProjectId(singleProjectId);
+                    const params = new URLSearchParams(searchParams.toString());
+                    params.set('projectId', singleProjectId);
+                    router.replace(`?${params.toString()}`, { scroll: false });
+                } else {
+                    setShowProjectModal(true);
+                }
+            }
+        }
+    }, [workspaceId, workspacesData, localAppId, localProjectId, searchParams, router]);
+
+    const handleSelectProject = (selectedId: string) => {
+        setLocalProjectId(selectedId);
+        setShowProjectModal(false);
+
+        // Update URL params
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('projectId', selectedId);
+        router.replace(`?${params.toString()}`, { scroll: false });
+    };
+
+    // Handle App vs Project conflict
+    useEffect(() => {
+        if (localAppId && localProjectId && !showAppConflictModal) {
+            setShowAppConflictModal(true);
+        }
+    }, [localAppId, localProjectId, showAppConflictModal]);
+
+    const handleAppConflictResolution = (isInstallingApp: boolean) => {
+        const params = new URLSearchParams(searchParams.toString());
+
+        if (isInstallingApp) {
+            setLocalProjectId(null);
+            params.delete('projectId');
+        } else {
+            setLocalAppId(null);
+            params.delete('appId');
+        }
+
+        setShowAppConflictModal(false);
+        router.replace(`?${params.toString()}`, { scroll: false });
+    };
 
     // Load user data from cookie first, then API if needed
     useEffect(() => {
@@ -133,7 +230,7 @@ function CheckoutPageContent() {
     };
 
     const handleInstallApp = async (paypalTransactionId?: string, amount?: string) => {
-        if (!workspaceId || !appId || !billingId || !planId) {
+        if (!workspaceId || (!localAppId && !localProjectId) || !billingId || !planId) {
             setInstallError('Missing required parameters');
             return;
         }
@@ -172,12 +269,18 @@ function CheckoutPageContent() {
             // Base payload
             const payload: any = {
                 workspaceId,
-                appId,
                 billingId,
                 planId,
                 isAnnual: billingCycle === 'annually',
                 isPayAsYouGo: isPayAsYouGoPlan
             };
+
+            if (localAppId) {
+                payload.appId = localAppId;
+            }
+            if (localProjectId) {
+                payload.projectId = localProjectId;
+            }
 
             if (useAccountCredits && !paypalTransactionId) {
                 payload.payByAccountCredits = true;
@@ -253,8 +356,8 @@ function CheckoutPageContent() {
                 }
             }
 
-            // Determine if it's workspace or app subscription
-            const isWorkspaceSubscription = !appId;
+            // Determine if it's workspace or app/project subscription
+            const isWorkspaceSubscription = !localAppId && !localProjectId;
 
             // Build payload based on subscription type
             const payload: any = {
@@ -266,9 +369,11 @@ function CheckoutPageContent() {
                 isPayAsYouGo: isPayAsYouGoPlan
             };
 
-            // Add appId for app subscriptions
-            if (!isWorkspaceSubscription && appId) {
-                payload.appId = appId;
+            if (localAppId) {
+                payload.appId = localAppId;
+            }
+            if (localProjectId) {
+                payload.projectId = localProjectId;
             }
 
             if (useAccountCredits && !paypalTransactionId) {
@@ -401,7 +506,7 @@ function CheckoutPageContent() {
         fetchBilling();
     }, [billingId, planId]);
 
-    const formatCurrency = (value: number) => `$${value.toFixed(2)}`;
+    const formatCurrency = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const monthlyPrice = Number(selectedPlanDetails?.monthlyPrice || 0);
     const annualPrice = Number(selectedPlanDetails?.annualPrice || 0);
     const basePrice = Number(selectedPlanDetails?.basePrice || 0);
@@ -426,7 +531,7 @@ function CheckoutPageContent() {
         : summaryAmount;
 
     // Check if at least one query parameter is provided
-    const hasRequiredParams = planId || subscriptionId || appId || workspaceId || billingId || isAnnual;
+    const hasRequiredParams = planId || subscriptionId || localAppId || localProjectId || billingId || isAnnual;
 
     if (!hasRequiredParams) {
         return (
@@ -582,7 +687,7 @@ function CheckoutPageContent() {
                                                     </div>
                                                     <div>
                                                         <p className="text-sm font-semibold text-gray-900">Account Credits</p>
-                                                        <p className="text-xs text-gray-500">${availableCredits.toFixed(2)} available</p>
+                                                        <p className="text-xs text-gray-500">${availableCredits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} available</p>
                                                     </div>
                                                 </div>
                                             </label>
@@ -969,15 +1074,18 @@ function CheckoutPageContent() {
                                                     transactionId,
                                                 };
 
-                                                if (appId) {
-                                                    oneTimePaymentPayload.appId = appId;
+                                                if (localAppId) {
+                                                    oneTimePaymentPayload.appId = localAppId;
+                                                }
+                                                if (localProjectId) {
+                                                    oneTimePaymentPayload.projectId = localProjectId;
                                                 }
 
                                                 await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
 
                                                 if (currentPlanId) {
                                                     await handleChangePlan(transactionId, amount);
-                                                } else if (appId) {
+                                                } else if (localAppId || localProjectId) {
                                                     await handleInstallApp(transactionId, amount);
                                                 } else {
                                                     // Fallback if no specific action is determined
@@ -1047,7 +1155,7 @@ function CheckoutPageContent() {
                                         {currentPlanId ? 'Changing Plan...' : 'Installing...'}
                                     </>
                                 ) : (
-                                    currentPlanId ? 'Change Plan' : appId ? 'Install App' : 'Pay Now'
+                                    currentPlanId ? 'Change Plan' : (localAppId || localProjectId) ? 'Install App' : 'Pay Now'
                                 )}
                             </button>
                         )}
@@ -1104,7 +1212,7 @@ function CheckoutPageContent() {
                                 </div>
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Refund Amount:</span>
-                                    <span className="font-semibold text-gray-800">${parseFloat(refundDetails.amount).toFixed(2)}</span>
+                                    <span className="font-semibold text-gray-800">${parseFloat(refundDetails.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                 </div>
                                 <div className="flex justify-between items-start">
                                     <span className="text-gray-600">Transaction ID:</span>
@@ -1123,6 +1231,155 @@ function CheckoutPageContent() {
                             >
                                 Okay
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Workspace Selection Modal */}
+            {showWorkspaceModal && !workspaceId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-gray-100">
+                        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                            <h3 className="text-sm font-semibold text-gray-900">Select Workspace</h3>
+                            <button
+                                onClick={() => router.push('/dashboard')}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="p-3 max-h-[60vh] overflow-y-auto">
+                            {workspacesLoading ? (
+                                <div className="space-y-2">
+                                    {[1, 2, 3].map(i => (
+                                        <div key={i} className="h-14 bg-gray-100 rounded-lg animate-pulse" />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="space-y-1.5">
+                                    {workspacesData?.workspaces?.map((workspace: any) => (
+                                        <button
+                                            key={workspace.workspaceId}
+                                            onClick={() => handleSelectWorkspace(workspace.workspaceId)}
+                                            className="w-full flex items-center justify-between p-3 rounded-lg border border-gray-100 hover:border-blue-500 hover:bg-blue-50/50 transition-all group text-left bg-white"
+                                        >
+                                            <div className="flex items-center gap-3 truncate">
+                                                {workspace.s3Url ? (
+                                                    <img src={workspace.s3Url} alt="Workspace Logo" className="w-8 h-8 rounded object-cover flex-shrink-0" />
+                                                ) : (
+                                                    <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-gray-600 font-semibold text-xs uppercase flex-shrink-0 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors">
+                                                        {workspace.companyName?.substring(0, 2)}
+                                                    </div>
+                                                )}
+                                                <span className="text-sm font-medium text-gray-800 truncate z-10 block">
+                                                    {workspace.companyName || "Unnamed Workspace"}
+                                                </span>
+                                            </div>
+                                            <svg className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 text-center">
+                            <p className="text-[11px] text-gray-500">Please select a workspace to continue with your checkout</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Project Selection Modal */}
+            {showProjectModal && workspaceId && !localProjectId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-white rounded-md shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-gray-100">
+                        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                            <h3 className="text-sm font-semibold text-gray-900">Select Project</h3>
+                            <button
+                                onClick={() => router.push('/dashboard')}
+                                className="text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="p-3 max-h-[60vh] overflow-y-auto">
+                            {workspacesLoading ? (
+                                <div className="space-y-2">
+                                    {[1, 2, 3].map(i => (
+                                        <div key={i} className="h-14 bg-gray-100 rounded-lg animate-pulse" />
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="space-y-1.5">
+                                    {workspacesData?.workspaces?.find((w: any) => w.workspaceId === workspaceId)?.websites?.map((website: any) => (
+                                        <button
+                                            key={website.id}
+                                            onClick={() => handleSelectProject(website.id)}
+                                            className="w-full flex items-center justify-between p-3 rounded-lg border border-gray-100 hover:border-blue-500 hover:bg-blue-50/50 transition-all group text-left bg-white"
+                                        >
+                                            <div className="flex items-center gap-3 truncate">
+                                                <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-gray-600 font-semibold text-xs uppercase flex-shrink-0 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors">
+                                                    {website.name?.substring(0, 2) || "PR"}
+                                                </div>
+                                                <span className="text-sm font-medium text-gray-800 truncate z-10 block">
+                                                    {website.name || "Unnamed Project"}
+                                                </span>
+                                            </div>
+                                            <svg className="w-4 h-4 text-gray-400 group-hover:text-blue-500 transition-colors opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </button>
+                                    ))}
+                                    {(!workspacesData?.workspaces?.find((w: any) => w.workspaceId === workspaceId)?.websites || workspacesData?.workspaces?.find((w: any) => w.workspaceId === workspaceId)?.websites.length === 0) && (
+                                        <div className="text-center p-4 text-sm text-gray-500">
+                                            No projects found in this workspace.
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        <div className="px-5 py-3 border-t border-gray-100 bg-gray-50/50 text-center">
+                            <p className="text-[11px] text-gray-500">Please select a project to continue with your checkout</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* App vs Project Conflict Modal */}
+            {showAppConflictModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="bg-white rounded-md shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-gray-100">
+                        <div className="px-5 py-4 border-b border-gray-100 bg-gray-50/50">
+                            <h3 className="text-sm font-semibold text-gray-900 text-center">Checkout Type</h3>
+                        </div>
+
+                        <div className="p-5 text-center">
+                            <p className="text-sm text-gray-600 mb-6">
+                                We noticed both an App and a Project selected. Are you trying to install an App?
+                            </p>
+
+                            <div className="flex flex-col gap-3">
+                                <button
+                                    onClick={() => handleAppConflictResolution(true)}
+                                    className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+                                >
+                                    Yes, I'm installing an App
+                                </button>
+                                <button
+                                    onClick={() => handleAppConflictResolution(false)}
+                                    className="w-full py-2.5 px-4 bg-white text-gray-700 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                                >
+                                    No, continue with Project
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

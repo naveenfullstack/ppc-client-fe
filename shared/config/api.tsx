@@ -9,11 +9,18 @@ export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev
 export const PAYPAL_CONFIG = {
   isProd: ACTIVE_ENV === 'prod',
   clientId: {
+    sandbox: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID_SANDBOX || '',
+    prod: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID_LIVE || '',
+  },
+  apiKey: {
     sandbox: process.env.NEXT_PUBLIC_PAYPAL_API_KEY_SANDBOX || '',
     prod: process.env.NEXT_PUBLIC_PAYPAL_API_KEY_LIVE || '',
   },
   get getClientId() {
     return this.isProd ? this.clientId.prod : this.clientId.sandbox;
+  },
+  get getApiKey() {
+    return this.isProd ? this.apiKey.prod : this.apiKey.sandbox;
   }
 };
 

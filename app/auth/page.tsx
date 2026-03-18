@@ -81,6 +81,9 @@ function AuthContent() {
           if (response.data.twoStepEnabled && response.data.tempToken) {
             sessionStorage.setItem('tempToken', response.data.tempToken);
             sessionStorage.setItem('rememberMe', 'false');
+            if (navigateTo) {
+              sessionStorage.setItem('navigateTo', navigateTo);
+            }
             router.push('/auth/two-step');
             return;
           }
@@ -90,6 +93,7 @@ function AuthContent() {
           if (decoded) {
             setAuthToken(response.data.token);
             setUser(response.data.user);
+            sessionStorage.removeItem('navigateTo');
 
             // Navigate to specified path or default
             const destination = navigateTo || "/dashboard/build-hub/web-builder";
@@ -104,7 +108,8 @@ function AuthContent() {
         }
       } else if (isAuthenticated()) {
         // Normal authentication check
-        router.push("/dashboard");
+        sessionStorage.removeItem('navigateTo');
+        router.push(navigateTo || "/dashboard");
       } else {
         setChecking(false);
       }
@@ -141,6 +146,9 @@ function AuthContent() {
         // Store tempToken and rememberMe for two-step verification
         sessionStorage.setItem('tempToken', response.data.tempToken);
         sessionStorage.setItem('rememberMe', rememberMe.toString());
+        if (navigateTo) {
+          sessionStorage.setItem('navigateTo', navigateTo);
+        }
         // Navigate to two-step verification page
         router.push('/auth/two-step');
         return;
@@ -156,11 +164,11 @@ function AuthContent() {
 
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
-          // Navigate to create workspace if no workspaces
-          router.push("/dashboard/create-a-workspace");
+          // Navigate to navigateTo or create workspace if no workspaces
+          router.push(navigateTo || "/dashboard/create-a-workspace");
         } else {
-          // Navigate to dashboard
-          router.push("/dashboard");
+          // Navigate to navigateTo or dashboard
+          router.push(navigateTo || "/dashboard");
         }
       } else {
         setError("Token is expired");
@@ -193,20 +201,21 @@ function AuthContent() {
       if (decoded) {
         // Store token and user data
         setAuthToken(response.data.token);
-        setUser(response.data.user);
-
+        setUser(response.data.user);        sessionStorage.removeItem('navigateTo');
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          const workspaceUrl = planIdParam && isAnnualParam
-            ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
-            : planIdParam
-              ? `/dashboard/create-a-workspace?planId=${planIdParam}`
-              : "/dashboard/create-a-workspace";
+          const workspaceUrl = navigateTo
+            ? navigateTo
+            : planIdParam && isAnnualParam
+              ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
+              : planIdParam
+                ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+                : "/dashboard/create-a-workspace";
           router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
-          router.push("/dashboard");
+          router.push(navigateTo || "/dashboard");
         }
       } else {
         setError("Token is expired");
@@ -250,6 +259,9 @@ function AuthContent() {
         // Store tempToken and rememberMe for two-step verification
         sessionStorage.setItem('tempToken', response.data.tempToken);
         sessionStorage.setItem('rememberMe', rememberMe.toString());
+        if (navigateTo) {
+          sessionStorage.setItem('navigateTo', navigateTo);
+        }
         // Navigate to two-step verification page
         router.push('/auth/two-step');
         return;
@@ -261,20 +273,21 @@ function AuthContent() {
       if (decoded) {
         // Store token and user data
         setAuthToken(response.data.token);
-        setUser(response.data.user);
-
+        setUser(response.data.user);        sessionStorage.removeItem('navigateTo');
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
-          const workspaceUrl = planIdParam && isAnnualParam
-            ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
-            : planIdParam
-              ? `/dashboard/create-a-workspace?planId=${planIdParam}`
-              : "/dashboard/create-a-workspace";
+          const workspaceUrl = navigateTo
+            ? navigateTo
+            : planIdParam && isAnnualParam
+              ? `/dashboard/create-a-workspace?planId=${planIdParam}&isAnnual=${isAnnualParam}`
+              : planIdParam
+                ? `/dashboard/create-a-workspace?planId=${planIdParam}`
+                : "/dashboard/create-a-workspace";
           router.push(workspaceUrl);
         } else {
           // Navigate to dashboard
-          router.push("/dashboard");
+          router.push(navigateTo || "/dashboard");
         }
       } else {
         setError("Token is expired");
