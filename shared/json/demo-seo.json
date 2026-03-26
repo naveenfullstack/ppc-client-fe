@@ -1,0 +1,297 @@
+[
+  {
+    "id": "seo-1",
+    "url": "https://pepcut-demo.com/",
+    "path": "/",
+    "score": 96,
+    "scannedAt": "2026-03-23T10:00:00.000Z",
+    "issues": {
+      "missingAlt": 0,
+      "warnings": 1
+    },
+    "basicInfo": {
+      "title": "Pepcut - Modern Web Building",
+      "titleLength": 28,
+      "description": "The ultimate platform for modern web development. Build, test, and deploy seamlessly with our comprehensive suite of tools.",
+      "descriptionLength": 125,
+      "charset": "utf-8",
+      "language": "en"
+    },
+    "performance": {
+      "performanceScore": 98,
+      "seoScore": 96,
+      "firstContentfulPaint": "0.8s",
+      "fcp": "0.8s",
+      "speedIndex": "1.2s"
+    },
+    "mobile": {
+      "isMobileFriendly": true
+    },
+    "seo": {
+      "h1Count": 1,
+      "h2Count": 4,
+      "h3Count": 6,
+      "h1Text": ["Build Your Dream Website"]
+    },
+    "content": {
+      "h1MatchesTitle": true,
+      "wordCount": 1240
+    },
+    "scoringBreakdown": {
+      "seo": {
+        "score": 96,
+        "maxScore": 100,
+        "percentage": "96%",
+        "categories": [
+          {
+            "name": "Meta Tags",
+            "status": "good",
+            "pointsEarned": 30,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Indexability",
+            "status": "good",
+            "pointsEarned": 40,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Links",
+            "status": "warning",
+            "pointsEarned": 26,
+            "pointsPossible": 30,
+            "issues": ["Some external links missing rel=\"noopener\""]
+          }
+        ]
+      },
+      "performance": {
+        "score": 98,
+        "maxScore": 100,
+        "percentage": "98%",
+        "categories": [
+          {
+            "name": "Loading Time",
+            "status": "good",
+            "pointsEarned": 40,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Interactivity",
+            "status": "good",
+            "pointsEarned": 30,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Visual Stability",
+            "status": "good",
+            "pointsEarned": 28,
+            "pointsPossible": 30
+          }
+        ]
+      },
+      "content": {
+        "score": 95,
+        "maxScore": 100,
+        "percentage": "95%",
+        "issues": [],
+        "recommendations": ["Consider adding more rich media (images/videos) to improve engagement time."]
+      }
+    }
+  },
+  {
+    "id": "seo-2",
+    "url": "https://pepcut-demo.com/about",
+    "path": "/about",
+    "score": 92,
+    "scannedAt": "2026-03-23T10:05:00.000Z",
+    "issues": {
+      "missingAlt": 0,
+      "warnings": 0
+    },
+    "basicInfo": {
+      "title": "About Us | Pepcut",
+      "titleLength": 17,
+      "description": "Learn about Pepcut's mission, our team, and how we are revolutionizing the web building experience for developers and designers alike.",
+      "descriptionLength": 133,
+      "charset": "utf-8",
+      "language": "en"
+    },
+    "performance": {
+      "performanceScore": 95,
+      "seoScore": 92,
+      "firstContentfulPaint": "1.0s",
+      "fcp": "1.0s",
+      "speedIndex": "1.4s"
+    },
+    "mobile": {
+      "isMobileFriendly": true
+    },
+    "seo": {
+      "h1Count": 1,
+      "h2Count": 3,
+      "h3Count": 4,
+      "h1Text": ["Our Mission at Pepcut"]
+    },
+    "content": {
+      "h1MatchesTitle": false,
+      "wordCount": 850
+    },
+    "scoringBreakdown": {
+      "seo": {
+        "score": 92,
+        "maxScore": 100,
+        "percentage": "92%",
+        "categories": [
+          {
+            "name": "Meta Tags",
+            "status": "good",
+            "pointsEarned": 30,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Indexability",
+            "status": "good",
+            "pointsEarned": 40,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Links",
+            "status": "good",
+            "pointsEarned": 22,
+            "pointsPossible": 30
+          }
+        ]
+      },
+      "performance": {
+        "score": 95,
+        "maxScore": 100,
+        "percentage": "95%",
+        "categories": [
+          {
+            "name": "Loading Time",
+            "status": "good",
+            "pointsEarned": 38,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Interactivity",
+            "status": "good",
+            "pointsEarned": 29,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Visual Stability",
+            "status": "good",
+            "pointsEarned": 28,
+            "pointsPossible": 30
+          }
+        ]
+      },
+      "content": {
+        "score": 90,
+        "maxScore": 100,
+        "percentage": "90%",
+        "issues": [],
+        "recommendations": ["Make sure H1 directly matches or contains the meta title for optimal targeting."]
+      }
+    }
+  },
+  {
+    "id": "seo-3",
+    "url": "https://pepcut-demo.com/pricing",
+    "path": "/pricing",
+    "score": 98,
+    "scannedAt": "2026-03-23T10:10:00.000Z",
+    "issues": {
+      "missingAlt": 0,
+      "warnings": 0
+    },
+    "basicInfo": {
+      "title": "Pricing Plans | Pepcut",
+      "titleLength": 22,
+      "description": "Choose the perfect Pepcut plan for your needs. We offer flexible pricing for individuals, startups, and enterprise companies.",
+      "descriptionLength": 125,
+      "charset": "utf-8",
+      "language": "en"
+    },
+    "performance": {
+      "performanceScore": 99,
+      "seoScore": 98,
+      "firstContentfulPaint": "0.7s",
+      "fcp": "0.7s",
+      "speedIndex": "1.0s"
+    },
+    "mobile": {
+      "isMobileFriendly": true
+    },
+    "seo": {
+      "h1Count": 1,
+      "h2Count": 2,
+      "h3Count": 0,
+      "h1Text": ["Transparent Pricing Plans"]
+    },
+    "content": {
+      "h1MatchesTitle": true,
+      "wordCount": 620
+    },
+    "scoringBreakdown": {
+      "seo": {
+        "score": 98,
+        "maxScore": 100,
+        "percentage": "98%",
+        "categories": [
+          {
+            "name": "Meta Tags",
+            "status": "good",
+            "pointsEarned": 30,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Indexability",
+            "status": "good",
+            "pointsEarned": 40,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Links",
+            "status": "good",
+            "pointsEarned": 28,
+            "pointsPossible": 30
+          }
+        ]
+      },
+      "performance": {
+        "score": 99,
+        "maxScore": 100,
+        "percentage": "99%",
+        "categories": [
+          {
+            "name": "Loading Time",
+            "status": "good",
+            "pointsEarned": 40,
+            "pointsPossible": 40
+          },
+          {
+            "name": "Interactivity",
+            "status": "good",
+            "pointsEarned": 30,
+            "pointsPossible": 30
+          },
+          {
+            "name": "Visual Stability",
+            "status": "good",
+            "pointsEarned": 29,
+            "pointsPossible": 30
+          }
+        ]
+      },
+      "content": {
+        "score": 96,
+        "maxScore": 100,
+        "percentage": "96%",
+        "issues": [],
+        "recommendations": []
+      }
+    }
+  }
+]

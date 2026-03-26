@@ -1,0 +1,57 @@
+{
+    "totalWebsiteVisitors": 2456789,
+    "totalWebsiteVisitorsLastMonth": 1987654,
+    "paidWebsiteVisitors": 850000,
+    "paidWebsiteVisitorsLastMonth": 650000,
+    "repeatVisitorRate": 34.5,
+    "repeatVisitorRateLastMonth": 31.2,
+    "visitorsOverTime": {
+        "today": [15000, 12000, 8000, 5000, 3000, 2000, 3000, 10000, 25000, 45000, 60000, 75000, 80000, 78000, 72000, 65000, 55000, 48000, 40000, 35000, 30000, 25000, 20000, 18000],
+        "yesterday": [14000, 11000, 7500, 4500, 2500, 1500, 2500, 8000, 20000, 40000, 55000, 70000, 75000, 72000, 68000, 60000, 50000, 45000, 38000, 32000, 28000, 22000, 18000, 15000],
+        "annual": [1200000, 1350000, 1500000, 1450000, 1600000, 1800000, 2100000, 2300000, 2400000, 2200000, 1987654, 2456789]
+    },
+    "trafficSource": [
+        {"source": "Direct", "yesterdayVisitors": 250000, "todayVisitors": 285000},
+        {"source": "Organic Search", "yesterdayVisitors": 450000, "todayVisitors": 520000},
+        {"source": "Social", "yesterdayVisitors": 150000, "todayVisitors": 180000},
+        {"source": "Referral", "yesterdayVisitors": 80000, "todayVisitors": 95000}
+    ],
+    "browserType": [
+        {"browser": "Chrome", "yesterdayVisitors": 650000, "todayVisitors": 720000},
+        {"browser": "Safari", "yesterdayVisitors": 250000, "todayVisitors": 280000},
+        {"browser": "Firefox", "yesterdayVisitors": 80000, "todayVisitors": 90000},
+        {"browser": "Edge", "yesterdayVisitors": 65000, "todayVisitors": 75000}
+    ],
+    "operatingSystem": [
+        {"os": "Windows", "yesterdayVisitors": 450000, "todayVisitors": 510000},
+        {"os": "iOS", "yesterdayVisitors": 350000, "todayVisitors": 400000},
+        {"os": "Android", "yesterdayVisitors": 320000, "todayVisitors": 360000},
+        {"os": "macOS", "yesterdayVisitors": 150000, "todayVisitors": 170000}
+    ],
+    "social": [
+        {"platform": "Facebook", "yesterdayVisitors": 60000, "todayVisitors": 75000},
+        {"platform": "Twitter", "yesterdayVisitors": 45000, "todayVisitors": 50000},
+        {"platform": "Instagram", "yesterdayVisitors": 35000, "todayVisitors": 42000},
+        {"platform": "LinkedIn", "yesterdayVisitors": 20000, "todayVisitors": 25000}
+    ],
+    "byPage": [
+        {"page": "/", "yesterdayVisitors": 400000, "todayVisitors": 450000},
+        {"page": "/products", "yesterdayVisitors": 150000, "todayVisitors": 180000},
+        {"page": "/about", "yesterdayVisitors": 80000, "todayVisitors": 95000},
+        {"page": "/contact", "yesterdayVisitors": 50000, "todayVisitors": 60000}
+    ],
+    "byCountry": [
+        {"country": "United States", "yesterdayVisitors": 450000, "todayVisitors": 520000},
+        {"country": "United Kingdom", "yesterdayVisitors": 120000, "todayVisitors": 140000},
+        {"country": "India", "yesterdayVisitors": 95000, "todayVisitors": 110000},
+        {"country": "Canada", "yesterdayVisitors": 80000, "todayVisitors": 90000}
+    ],
+    "byMetrix": {
+        "uniqueVisitors": 1850000,
+        "requests": 15600000
+    },
+    "byCampaign": [
+        {"campaign": "Summer Sale", "yesterdayVisitors": 45000, "todayVisitors": 55000},
+        {"campaign": "New Launch", "yesterdayVisitors": 25000, "todayVisitors": 30000}
+    ]
+}

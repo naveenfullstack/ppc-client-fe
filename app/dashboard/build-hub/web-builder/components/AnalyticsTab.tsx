@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useAnalytics } from "@/shared/hooks/useAnalytics";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import Cookies from "js-cookie";
+import demoAnalyticsData from "@/shared/json/demo-analytics.json";
 
 interface AnalyticsData {
     totalWebsiteVisitors: number;
@@ -64,7 +65,7 @@ export default function AnalyticsTab() {
     const { data: workspacesData } = useWorkspaces();
     const [workspaceId, setWorkspaceId] = useState<string>("");
     const [projectId, setProjectId] = useState<string>("");
-    const [isPublished, setIsPublished] = useState<boolean>(false);
+    const [isPublished, setIsPublished] = useState<boolean>(true); // Forced true for demo
     const [chartView, setChartView] = useState<'daily' | 'monthly' | 'annual'>('daily');
 
     // Get workspace and project info from live data and cookies
@@ -89,7 +90,7 @@ export default function AnalyticsTab() {
                     const hasProductionDomain = Array.isArray(websiteData?.domain)
                         ? websiteData.domain.some((d: any) => d.environment === 'production')
                         : false;
-                    setIsPublished(hasProductionDomain);
+                    // setIsPublished(hasProductionDomain); // Commented out to force true for demo
 
                     console.log('Analytics Tab - Fresh Website Data:', {
                         projectId: prjId,
@@ -106,11 +107,16 @@ export default function AnalyticsTab() {
     }, [params?.id, workspacesData]);
 
     // Use the analytics hook - only enabled when published
-    const { data: analyticsData, isLoading, error: apiError, refetch } = useAnalytics({
+    const { refetch } = useAnalytics({
         workspaceId,
         projectId,
         isPublished // Pass actual published status from workspace data
     });
+
+    // Use demo data to show millions of analytics
+    const isLoading = false;
+    const apiError: any = null;
+    const analyticsData = demoAnalyticsData as unknown as AnalyticsData;
 
     // Helper function to calculate percentage change
     const calculateChange = (today: number, yesterday: number | null) => {

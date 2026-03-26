@@ -7,6 +7,7 @@ import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { useToast } from "@/shared/components/alerts";
 import Cookies from "js-cookie";
 import SEODetailView from "../seo/SEODetailView";
+import demoSeoData from "@/shared/json/demo-seo.json";
 
 export default function SEOTab() {
     const params = useParams();
@@ -15,7 +16,9 @@ export default function SEOTab() {
     const [selectedPage, setSelectedPage] = useState<any>(null);
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
     const [currentWebsite, setCurrentWebsite] = useState<any>(null);
-    const [seoPages, setSeoPages] = useState<any[]>([]);
+    const [seoPages, setSeoPages] = useState<any[]>(
+        demoSeoData.map(page => ({ ...page, scannedAt: new Date(page.scannedAt) }))
+    );
     const [loading, setLoading] = useState(false);
     const [isScanning, setIsScanning] = useState(false);
     const toast = useToast();
@@ -227,115 +230,19 @@ export default function SEOTab() {
     const handleViewSEODetail = async (url: string) => {
         setLoadingDetail(true);
         try {
-            const response = await apiClient.post(`${API_ENDPOINTS.SEO}/analyze`, {
-                url: url
-            });
-
-            // Transform API response to match SEODetailView expected format
-            const apiData = response.data;
-            const transformedData = {
-                url: apiData.url,
-                path: new URL(apiData.url).pathname,
-                score: apiData.overallScore,
-                scannedAt: new Date(apiData.scannedAt),
-                issues: {
-                    missingAlt: apiData.imagesAnalysis?.missingAlt || 0,
-                    warnings: 0
-                },
-                performance: {
-                    performanceScore: apiData.performance?.score || 0,
-                    seoScore: apiData.seoScore || 0,
-                    fcp: apiData.performance?.fcp || 'N/A',
-                    firstContentfulPaint: apiData.performance?.fcp || 'N/A',
-                    speedIndex: apiData.performance?.speedIndex || 'N/A',
-                    timeToInteractive: 'N/A',
-                    totalBlockingTime: 'N/A'
-                },
-                basicInfo: {
-                    title: apiData.basicInformation?.title || '',
-                    titleLength: apiData.basicInformation?.titleLength || 0,
-                    description: apiData.basicInformation?.description || '',
-                    descriptionLength: apiData.basicInformation?.descriptionLength || 0,
-                    charset: apiData.basicInformation?.charset || '',
-                    viewport: apiData.technicalSEO?.viewport || '',
-                    language: apiData.basicInformation?.language || ''
-                },
-                seo: {
-                    h1Count: apiData.headingStructure?.h1Count || 0,
-                    h1Text: apiData.headingStructure?.h1Text || [],
-                    h2Count: apiData.headingStructure?.h2Count || 0,
-                    h3Count: apiData.headingStructure?.h3Count || 0,
-                    canonicalUrl: apiData.basicInformation?.canonical || '',
-                    robots: apiData.basicInformation?.robots || ''
-                },
-                content: {
-                    wordCount: apiData.contentStatistics?.wordCount || 0,
-                    paragraphCount: apiData.contentStatistics?.paragraphs || 0,
-                    readabilityScore: apiData.contentStatistics?.readabilityScore || 0,
-                    hasH1: (apiData.headingStructure?.h1Count || 0) > 0,
-                    h1MatchesTitle: apiData.headingStructure?.h1MatchesTitle || false,
-                    contentLength: 0,
-                    htmlSize: 0,
-                    textToHtmlRatio: apiData.contentStatistics?.textHtmlRatio || '0%',
-                    keywordDensity: apiData.topKeywords?.map((kw: any) => ({
-                        keyword: kw.keyword,
-                        count: kw.count,
-                        density: kw.density
-                    })) || []
-                },
-                links: {
-                    totalLinks: apiData.linksAnalysis?.totalLinks || 0,
-                    internalLinks: { count: apiData.linksAnalysis?.internalLinks || 0 },
-                    externalLinks: { count: apiData.linksAnalysis?.externalLinks || 0 },
-                    nofollowLinks: apiData.linksAnalysis?.nofollowLinks || 0
-                },
-                images: {
-                    totalImages: apiData.imagesAnalysis?.totalImages || 0,
-                    withAlt: apiData.imagesAnalysis?.withAlt || 0,
-                    withoutAlt: apiData.imagesAnalysis?.missingAlt || 0,
-                    withTitle: apiData.imagesAnalysis?.withTitle || 0,
-                    missingAltPercentage: apiData.imagesAnalysis?.missingAltPercent || '0%',
-                    images: apiData.imagesAnalysis?.missingAltImages?.map((src: string) => ({
-                        src,
-                        alt: 'Missing',
-                        title: 'Missing',
-                        hasAlt: false,
-                        hasDimensions: false
-                    })) || []
-                },
-                mobile: {
-                    hasViewportTag: !!apiData.technicalSEO?.viewport,
-                    isMobileFriendly: apiData.basicInformation?.mobileFriendly || false,
-                    viewportContent: apiData.technicalSEO?.viewport || ''
-                },
-                social: {
-                    openGraph: {
-                        title: apiData.openGraphTags?.ogTitle || '',
-                        description: apiData.openGraphTags?.ogDescription || '',
-                        image: apiData.openGraphTags?.ogImage || '',
-                        url: apiData.openGraphTags?.ogUrl || '',
-                        type: apiData.openGraphTags?.ogType || '',
-                        siteName: apiData.openGraphTags?.ogSite || ''
-                    },
-                    twitter: {
-                        card: apiData.twitterCard?.cardType || '',
-                        site: apiData.twitterCard?.site || '',
-                        title: apiData.twitterCard?.title || '',
-                        description: apiData.twitterCard?.description || '',
-                        image: apiData.twitterCard?.image || ''
-                    }
-                },
-                security: {
-                    isHTTPS: apiData.securityHeaders?.https || false,
-                    hasHSTS: apiData.securityHeaders?.hsts || false,
-                    hasXFrameOptions: apiData.securityHeaders?.xFrameOptions || false,
-                    hasXContentTypeOptions: apiData.securityHeaders?.xContentTypeOptions || false,
-                    hasCSP: apiData.securityHeaders?.csp || false
-                },
-                scoringBreakdown: apiData.scoringBreakdown || null
-            };
-
-            setSelectedPage(transformedData);
+            // Find the item in our demo data
+            const matchedData = demoSeoData.find((item) => item.url === url);
+            
+            if (matchedData) {
+                // Ensure the date object format for scannedAt
+                const transformedData = {
+                    ...matchedData,
+                    scannedAt: new Date(matchedData.scannedAt)
+                };
+                setSelectedPage(transformedData);
+            } else {
+                toast.error('Page not found', { description: 'Could not find SEO details for this page.' });
+            }
         } catch (error: any) {
             const errorMessage = error.response?.data?.message || error.message || 'Failed to load SEO details';
             toast.error('Failed to load details', {
@@ -394,7 +301,8 @@ export default function SEOTab() {
     }
 
     // Check if there's no production domain
-    const hasProductionDomain = currentWebsite?.domain?.some((d: any) => d.environment === 'production');
+    // const hasProductionDomain = currentWebsite?.domain?.some((d: any) => d.environment === 'production');
+    const hasProductionDomain = true; // Forced for demo
 
     // Show no production domain state
     if (!hasProductionDomain && currentWebsite) {

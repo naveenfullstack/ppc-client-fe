@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'prod' | 'local' | 'qa';
-export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
+export const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
 
 // PayPal Configuration
 export const PAYPAL_CONFIG = {

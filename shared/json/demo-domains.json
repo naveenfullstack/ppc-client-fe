@@ -1,0 +1,33 @@
+[
+  {
+    "id": "domain-1",
+    "name": "pepcut-demo.com",
+    "environment": "production",
+    "zoneId": "zone-123",
+    "records": [
+      { "id": "rec-1", "type": "A", "name": "@", "value": "76.76.21.21", "ttl": 3600 },
+      { "id": "rec-2", "type": "CNAME", "name": "www", "value": "cname.vercel-dns.com", "ttl": 3600 },
+      { "id": "rec-3", "type": "TXT", "name": "@", "value": "v=spf1 include:_spf.google.com ~all", "ttl": 3600 },
+      { "id": "rec-4", "type": "MX", "name": "@", "value": "10 aspmx.l.google.com.", "ttl": 3600 }
+    ]
+  },
+  {
+    "id": "domain-2",
+    "name": "staging.pepcut-demo.com",
+    "environment": "staging",
+    "zoneId": "zone-124",
+    "records": [
+      { "id": "rec-5", "type": "CNAME", "name": "staging", "value": "cname.vercel-dns.com", "ttl": 3600 }
+    ]
+  },
+  {
+    "id": "domain-3",
+    "name": "blog.pepcut-demo.com",
+    "environment": "production",
+    "zoneId": "zone-125",
+    "records": [
+      { "id": "rec-6", "type": "CNAME", "name": "blog", "value": "cname.vercel-dns.com", "ttl": 3600 },
+      { "id": "rec-7", "type": "TXT", "name": "_vercel", "value": "vc-domain-verify=blog.pepcut-demo.com", "ttl": 3600 }
+    ]
+  }
+]

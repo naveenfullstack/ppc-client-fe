@@ -11,6 +11,7 @@ import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { useToast } from "@/shared/components/alerts";
 import Cookies from "js-cookie";
 import { useParams } from "next/navigation";
+import demoDomains from "@/shared/json/demo-domains.json";
 
 export default function DomainTab() {
     const params = useParams();
@@ -29,6 +30,7 @@ export default function DomainTab() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deletingDomain, setDeletingDomain] = useState<any>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [expandedDomainIds, setExpandedDomainIds] = useState<string[]>([]);
     const toast = useToast();
     const [newDomain, setNewDomain] = useState({
         domain: "",
@@ -75,7 +77,8 @@ export default function DomainTab() {
     }, [workspacesData, websiteId]);
 
     // Get domains from current website
-    const domains = currentWebsite?.domain || [];
+    // const domains = currentWebsite?.domain || [];
+    const domains = demoDomains; // using demo data
 
     // Available domains from useDomains hook - show all domains
     const availableDomains = availableDomainsData || [];
@@ -100,6 +103,14 @@ export default function DomainTab() {
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
+
+    const toggleDomainExpand = (domainId: string) => {
+        setExpandedDomainIds(prev =>
+            prev.includes(domainId)
+                ? prev.filter(id => id !== domainId)
+                : [...prev, domainId]
+        );
+    };
 
     const handleDomainSelect = (domainData: any) => {
         setNewDomain({
@@ -304,42 +315,79 @@ export default function DomainTab() {
 
                 {/* Domains List */}
                 <div className="space-y-3">
-                    {filteredDomains.map((domain: any) => (
-                        <div key={domain.id} className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-                            {/* Domain Header */}
-                            <div className="p-3 flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <HiOutlineCheckCircle className="text-blue-500 text-xl flex-shrink-0" />
-                                    <div>
+                    {filteredDomains.map((domain: any) => {
+                        const isExpanded = expandedDomainIds.includes(domain.id);
+                        return (
+                            <div key={domain.id} className="bg-white border border-gray-200 rounded-lg overflow-hidden transition-all duration-200">
+                                {/* Domain Header */}
+                                <div
+                                    className={`p-4 flex items-center justify-between ${domain.records?.length > 0 ? 'cursor-pointer hover:bg-gray-50' : ''}`}
+                                    onClick={() => domain.records?.length > 0 && toggleDomainExpand(domain.id)}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <HiOutlineCheckCircle className="text-blue-500 text-[22px] flex-shrink-0" />
+                                        <div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-[15px] font-semibold text-gray-900">{domain.name}</span>
+                                            </div>
+                                            <div className="flex items-center gap-2 mt-0.5">
+                                                <span className="text-xs text-gray-500">Valid Configuration</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4" onClick={(e) => e.stopPropagation()}>
+                                        <div className="flex items-center gap-1.5 text-xs text-gray-600 capitalize">
+                                            <span className={`w-1.5 h-1.5 rounded-full ${domain.environment === 'production' ? 'bg-green-500' : 'bg-green-400'}`}></span>
+                                            {domain.environment}
+                                        </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-sm font-medium text-gray-900">{domain.name}</span>
-                                        </div>
-                                        <div className="flex items-center gap-2 mt-0.5">
-                                            <span className="text-xs text-gray-500">Valid Configuration</span>
+                                            <button
+                                                onClick={() => handleEdit(domain)}
+                                                className="px-3 py-1 text-xs font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 duration-300 transition-colors"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                onClick={() => handleDeleteClick(domain)}
+                                                className="px-3 py-1 text-xs font-medium text-red-500 border border-red-200 rounded hover:bg-red-50 duration-300 transition-colors"
+                                            >
+                                                Delete
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="flex items-center gap-1.5 px-2 py-1 bg-gray-50 rounded text-xs text-gray-600 capitalize">
-                                        <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
-                                        {domain.environment}
+
+                                {/* DNS Records (Collapsible) */}
+                                {domain.records && domain.records.length > 0 && isExpanded && (
+                                    <div className="border-t border-gray-100 p-4 pt-3 bg-white animate-in slide-in-from-top-2 duration-200">
+                                        <h4 className="text-[13px] font-semibold text-gray-800 mb-3">DNS Records</h4>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left text-xs">
+                                                <thead>
+                                                    <tr className="border-b border-gray-200 text-gray-500">
+                                                        <th className="pb-2 font-medium w-24">Type</th>
+                                                        <th className="pb-2 font-medium w-32">Name</th>
+                                                        <th className="pb-2 font-medium">Value</th>
+                                                        <th className="pb-2 font-medium w-24">TTL</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="text-gray-700">
+                                                    {domain.records.map((record: any) => (
+                                                        <tr key={record.id} className="border-b border-gray-100 last:border-0">
+                                                            <td className="py-2.5 font-medium">{record.type}</td>
+                                                            <td className="py-2.5">{record.name}</td>
+                                                            <td className="py-2.5 font-mono truncate max-w-[200px]">{record.value}</td>
+                                                            <td className="py-2.5 text-gray-500">{record.ttl}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
-                                    <button
-                                        onClick={() => handleEdit(domain)}
-                                        className="px-2.5 py-1 text-xs font-medium text-gray-700 border border-gray-300 rounded hover:bg-gray-50 duration-300 transition-colors"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        onClick={() => handleDeleteClick(domain)}
-                                        className="px-2.5 py-1 text-xs font-medium text-red-600 border border-red-300 rounded hover:bg-red-50 duration-300 transition-colors"
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                                )}
                             </div>
-                        </div>
-                    ))}
+                        )
+                    })}
                 </div>
 
                 {/* Empty State */}
