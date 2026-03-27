@@ -24,10 +24,10 @@ type BuildType = "new" | "maintain" | "analytics" | null;
 export default function SetupTab() {
     const router = useRouter();
     const pathname = usePathname();
-    
+
     // Extract websiteId from URL (e.g., /dashboard/build-hub/web-builder/[id])
     const websiteId = pathname.split('/').pop();
-    
+
     const [buildType, setBuildType] = useState<BuildType>(null);
     const [currentStep, setCurrentStep] = useState(1);
     const [selectedPlan, setSelectedPlan] = useState<string>('');
@@ -77,10 +77,10 @@ export default function SetupTab() {
             buildType === 'new'
                 ? websiteBilling
                 : buildType === 'maintain'
-                ? maintenanceBilling
-                : buildType === 'analytics'
-                ? analyticsBilling
-                : undefined;
+                    ? maintenanceBilling
+                    : buildType === 'analytics'
+                        ? analyticsBilling
+                        : undefined;
 
         return sourceBilling?.plans?.find((plan: Plan) => plan.id === selectedPlan);
     })();
@@ -203,7 +203,7 @@ export default function SetupTab() {
             }
 
             // Build navigate-to URL with websiteId from current URL
-            const navigateToUrl = websiteId 
+            const navigateToUrl = websiteId
                 ? `/dashboard/build-hub/web-builder/${websiteId}`
                 : '/dashboard/build-hub/web-builder';
 
@@ -213,6 +213,7 @@ export default function SetupTab() {
                 billingId: analyticsBillingId,
                 planId,
                 isAnnual: (billingCycle === 'annual').toString(),
+                ...(websiteId && { projectId: websiteId }),
                 navigateTo: navigateToUrl
             });
 

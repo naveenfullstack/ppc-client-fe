@@ -28,6 +28,9 @@ function CheckoutPageContent() {
     const [showAppConflictModal, setShowAppConflictModal] = useState<boolean>(false);
     const currentPlanId = searchParams.get('currentPlanId');
     const trial = searchParams.get('trial') === 'true';
+    const navigateTo = searchParams.get('navigateTo');
+
+    const resolveNavigateTo = (defaultTarget: string) => navigateTo || defaultTarget;
 
     const [selectedPaymentToken, setSelectedPaymentToken] = useState<string>('');
     const [useAccountCredits, setUseAccountCredits] = useState<boolean>(false);
