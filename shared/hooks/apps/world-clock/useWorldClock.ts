@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { apiClient, API_ENDPOINTS } from '@/shared/config/api'
+import { apiClient, API_CACHE_ENABLED, API_ENDPOINTS } from '@/shared/config/api'
 import { useToast } from '@/shared/components/alerts'
 
 interface TimezonePayload {
@@ -38,6 +38,8 @@ export const useWorldClock = (workspaceId: string | null) => {
         queryKey: ['world-clock', workspaceId],
         queryFn: () => fetchTimezones(workspaceId!),
         enabled: !!workspaceId,
+        staleTime: API_CACHE_ENABLED ? 5 * 60 * 1000 : 0,
+        gcTime: API_CACHE_ENABLED ? 10 * 60 * 1000 : 0,
     });
 
     const addTimezoneMutation = useMutation({

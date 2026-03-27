@@ -18,8 +18,11 @@ function CheckoutPageContent() {
     const billingId = searchParams.get('billingId');
     const planId = searchParams.get('planId');
     const appId = searchParams.get('appId');
+    const navigateTo = searchParams.get('navigateTo');
     const currentPlanId = searchParams.get('currentPlanId');
     const trial = searchParams.get('trial') === 'true';
+
+    const resolveNavigateTo = (defaultTarget: string) => navigateTo || defaultTarget;
 
     const router = useRouter();
     const [selectedPaymentToken, setSelectedPaymentToken] = useState<string>('');
@@ -204,8 +207,8 @@ function CheckoutPageContent() {
             const response = await apiClient.post(API_ENDPOINTS.INSTALL_APP, payload);
 
             if (response.data) {
-                // Success - hard refresh to dashboard
-                window.location.href = '/dashboard';
+                // Success - navigate to configured URL if present
+                window.location.href = resolveNavigateTo('/dashboard');
             }
         } catch (error: any) {
             console.error('Install app error:', error);
@@ -296,8 +299,8 @@ function CheckoutPageContent() {
             const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, payload);
 
             if (response.data) {
-                // Success - hard refresh to billing page
-                window.location.href = '/dashboard/billing';
+                // Success - navigate to configured URL if present
+                window.location.href = resolveNavigateTo('/dashboard/billing');
             }
         } catch (error: any) {
             console.error('Change plan error:', error);
@@ -311,7 +314,11 @@ function CheckoutPageContent() {
     };
 
     const handleBack = () => {
-        router.back();
+        if (navigateTo) {
+            window.location.href = navigateTo;
+        } else {
+            router.back();
+        }
     };
 
     useEffect(() => {
@@ -449,7 +456,7 @@ function CheckoutPageContent() {
 
                             {/* Action Button */}
                             <button
-                                onClick={() => window.location.href = '/dashboard'}
+                                onClick={() => window.location.href = resolveNavigateTo('/dashboard')}
                                 className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
                             >
                                 Go to Dashboard

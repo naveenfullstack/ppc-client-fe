@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
+import { apiClient, API_CACHE_ENABLED, API_ENDPOINTS } from '@/shared/config/api';
 
 interface Feature {
     name: string;
@@ -13,10 +13,11 @@ interface Plan {
     features: Feature[];
     annualPrice: number;
     payAsYouGo: boolean;
+    oneTime?: boolean;
     name: string;
     description: string;
     id: string;
-    monthlyPrice: number;
+    monthlyPrice: number | string;
 }
 
 interface Billing {
@@ -59,8 +60,8 @@ export const useMultipleBilling = (billingIds?: string[]) => {
             return response.data;
         },
         enabled: !!billingIds && billingIds.length > 0,
-        staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
-        gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+        staleTime: API_CACHE_ENABLED ? 5 * 60 * 1000 : 0,
+        gcTime: API_CACHE_ENABLED ? 10 * 60 * 1000 : 0,
         retry: 2,
     });
 };

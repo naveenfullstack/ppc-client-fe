@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'prod' | 'qa';
-export const ACTIVE_ENV: Environment = 'prod'; // Change this to 'local' or 'dev' as needed
+export const ACTIVE_ENV: Environment = 'qa'; // Change this to 'local' or 'dev' as needed
 
 // PayPal Configuration
 export const PAYPAL_CONFIG = {
@@ -16,6 +16,9 @@ export const PAYPAL_CONFIG = {
     return this.isProd ? this.clientId.prod : this.clientId.sandbox;
   }
 };
+
+// Enable or disable cache for all hooks (react-query) via env var
+export const API_CACHE_ENABLED = process.env.NEXT_PUBLIC_API_CACHE_ENABLED !== 'false';
 
 // API Base URLs for different environments
 const ENV_URLS = {

@@ -5,7 +5,7 @@ import ActiveProject, { DevRequest } from "./activeProject/ActiveProject";
 import WebsiteWizard from "./activeProject/WebsiteWizard";
 import Cookies from "js-cookie";
 import { useWorkRequests, WorkRequest } from "@/shared/hooks/useWorkRequests";
-import SetupTab from "./setup";
+import SetupTab from "./setup/setup";
 
 interface OverviewTabProps {
     websiteId?: string;

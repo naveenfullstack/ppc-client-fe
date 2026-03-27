@@ -126,7 +126,7 @@ export default function DefaultSideMenu() {
 
     return (
         <div className="relative border-r h-screen border-black/15 max-w-[250px] w-full bg-white">
-            <div className="p-4 h-full space-y-4 overflow-y-auto scrollbar-hide">
+            <div className="p-4 h-full space-y-2 overflow-y-auto scrollbar-hide">
 
                 {!mounted || isLoading ? (
                     <div className="flex gap-3 w-full border p-2 rounded border-black/15">
@@ -171,78 +171,88 @@ export default function DefaultSideMenu() {
                     </button>
                 ) : null}
 
-                <div className="text-gray-700 space-y-1">
-                    {/* Dashboard - No dropdown */}
-                    <MenuItem
-                        icon={<GoHome className={IconSize} />}
-                        label="Dashboard"
-                        href="/dashboard"
-                    />
+                {/* Main Navigation */}
+                <div className="border-t border-gray-200 pt-2 mt-2">
+                    <div className="text-gray-700 space-y-0.5">
+                        {/* Dashboard - No dropdown */}
+                        <MenuItem
+                            icon={<GoHome className={IconSize} />}
+                            label="Dashboard"
+                            href="/dashboard"
+                        />
 
-                    <MenuItem
-                        icon={<LuAppWindow className={IconSize} />}
-                        label="Marketplace"
-                        href="/dashboard/marketplace"
-                    />
+                        <MenuItem
+                            icon={<LuAppWindow className={IconSize} />}
+                            label="Tools"
+                            href="/dashboard/marketplace"
+                        />
 
-                    <MenuItem
-                        icon={<LuHammer className={IconSize} />}
-                        label="Build Hub"
-                        subItems={[
-                            { id: "1", label: "Web Builder", href: "/dashboard/build-hub/web-builder" },
-                        ]}
-                    />
+                        {/* Build Hub - 3 Level Menu */}
+                        <MenuItem
+                            icon={<LuHammer className={IconSize} />}
+                            label="Build Hub"
+                            subItems={[
+                                {
+                                    id: "website-management",
+                                    label: "Website Management",
+                                    href: "/dashboard/build-hub/web-builder",
+                                }
+                            ]}
+                        />
 
+                    </div>
                 </div>
 
+                {/* Apps Section */}
                 {subscriptionPlans.length > 0 && (
-                    <p className="uppercase text-xs text-gray-400">Apps</p>
+                    <div className="border-t border-gray-200 pt-2 mt-2">
+                        <p className="uppercase text-xs text-gray-400 px-2 mb-2">Apps</p>
+                        <div className="text-gray-700 space-y-0.5">
+                            {hasAppAccess((APP_IDS as any).PASSWORD_MANAGER) && (
+                                <MenuItem
+                                    icon={<MdLockOutline className={IconSize} />}
+                                    label="Password Manager"
+                                    href="/dashboard/password-manager"
+                                />
+                            )}
+
+                            {hasAppAccess((APP_IDS as any).DOMAIN) && (
+                                <MenuItem
+                                    icon={<TbWorldWww className={IconSize} />}
+                                    label="Domain"
+                                    href="/dashboard/domain"
+                                />
+                            )}
+
+                            {hasAppAccess((APP_IDS as any).MEDIA_MANAGER) && (
+                                <MenuItem
+                                    icon={<FiImage className={IconSize} />}
+                                    label="Media"
+                                    href="/dashboard/media"
+                                />
+                            )}
+
+                            {/* CMS App - Only show if user has subscribed */}
+                            {hasAppAccess(APP_IDS.CMS) && (
+                                <MenuItem
+                                    icon={<FiDatabase className={IconSize} />}
+                                    label="CMS"
+                                    href="/dashboard/apps/cms"
+                                />
+                            )}
+
+                            {hasAppAccess((APP_IDS as any).WORLD_CLOCK) && (
+                                <MenuItem
+                                    icon={<FaRegClock className={IconSize} />}
+                                    label="World Clock"
+                                    href="/dashboard/apps/world-clock"
+                                />
+                            )}
+                        </div>
+                    </div>
                 )}
-
-                <div className="text-gray-700 space-y-1">
-                    {hasAppAccess((APP_IDS as any).PASSWORD_MANAGER) && (
-                        <MenuItem
-                            icon={<MdLockOutline className={IconSize} />}
-                            label="Password Manager"
-                            href="/dashboard/password-manager"
-                        />
-                    )}
-
-                    {hasAppAccess((APP_IDS as any).DOMAIN) && (
-                        <MenuItem
-                            icon={<TbWorldWww className={IconSize} />}
-                            label="Domain"
-                            href="/dashboard/domain"
-                        />
-                    )}
-
-                    {hasAppAccess((APP_IDS as any).MEDIA_MANAGER) && (
-                        <MenuItem
-                            icon={<FiImage className={IconSize} />}
-                            label="Media"
-                            href="/dashboard/media"
-                        />
-                    )}
-
-                    {/* CMS App - Only show if user has subscribed */}
-                    {hasAppAccess(APP_IDS.CMS) && (
-                        <MenuItem
-                            icon={<FiDatabase className={IconSize} />}
-                            label="CMS"
-                            href="/dashboard/apps/cms"
-                        />
-                    )}
-
-                    {hasAppAccess((APP_IDS as any).WORLD_CLOCK) && (
-                        <MenuItem
-                            icon={<FaRegClock className={IconSize} />}
-                            label="World Clock"
-                            href="/dashboard/apps/world-clock"
-                        />
-                    )}
-                </div>
 
             </div>
         </div>
-    )
+    );
 };
