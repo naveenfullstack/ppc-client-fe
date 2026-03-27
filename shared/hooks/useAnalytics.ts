@@ -11,6 +11,7 @@ interface AnalyticsData {
     repeatVisitorRate: number;
     repeatVisitorRateLastMonth: number | null;
     visitorsOverTime: {
+        annual: any[];
         today: number[];
         yesterday: number[];
     };

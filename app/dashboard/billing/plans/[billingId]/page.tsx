@@ -97,24 +97,31 @@ export default function BillingPlansPage() {
             queryParams.set('currentPlanId', currentPlanId);
         }
 
-        // For app subscriptions, add appId
+        // For app/project subscriptions, add appId or projectId
         if (!isWorkspaceSubscription) {
             let appIdToSend = appId;
+            let projectIdToSend = null;
 
             if (!appIdToSend && subscriptionData?.billing?.subscriptionPlans) {
                 const matchingPlan = subscriptionData.billing.subscriptionPlans.find(
                     (plan: any) => plan.billingId === billingId
                 );
                 appIdToSend = matchingPlan?.appId;
+                projectIdToSend = matchingPlan?.projectId;
             }
 
-            if (!appIdToSend) {
-                toast.error('App ID missing', {
-                    description: 'App ID not found for this subscription.'
+            if (!appIdToSend && !projectIdToSend) {
+                toast.error('App/Project ID missing', {
+                    description: 'App or Project ID not found for this subscription.'
                 });
                 return;
             }
-            queryParams.set('appId', appIdToSend);
+            
+            if (projectIdToSend) {
+                queryParams.set('projectId', projectIdToSend);
+            } else if (appIdToSend) {
+                queryParams.set('appId', appIdToSend);
+            }
         }
 
         // Navigate to checkout page

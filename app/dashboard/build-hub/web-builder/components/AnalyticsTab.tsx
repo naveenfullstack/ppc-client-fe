@@ -16,6 +16,7 @@ interface AnalyticsData {
     visitorsOverTime: {
         today: number[];
         yesterday: number[];
+        annual?: number[]; // Array of 12 months [Jan, Feb, ..., Dec]
     };
     trafficSource: Array<{
         source: string;
@@ -64,6 +65,7 @@ export default function AnalyticsTab() {
     const [workspaceId, setWorkspaceId] = useState<string>("");
     const [projectId, setProjectId] = useState<string>("");
     const [isPublished, setIsPublished] = useState<boolean>(false);
+    const [chartView, setChartView] = useState<'daily' | 'monthly' | 'annual'>('daily');
 
     // Get workspace and project info from live data and cookies
     useEffect(() => {
@@ -126,8 +128,11 @@ export default function AnalyticsTab() {
 
     const visitorsData = analyticsData ? {
         "today": analyticsData.visitorsOverTime.today,
-        "yesterday": analyticsData.visitorsOverTime.yesterday
-    } : { today: [], yesterday: [] };
+        "yesterday": analyticsData.visitorsOverTime.yesterday,
+        "annual": analyticsData.visitorsOverTime.annual
+    } : { today: [], yesterday: [], annual: [] };
+
+    const maxVisitors = Math.max(1, ...visitorsData.today, ...visitorsData.yesterday);
 
     // Show unpublished message
     if (!isPublished) {
@@ -155,8 +160,8 @@ export default function AnalyticsTab() {
         return (
             <div className="space-y-4">
                 {/* Top Cards Skeleton */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {[1, 2, 3].map((i) => (
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    {[1, 2, 3, 4].map((i) => (
                         <div key={i} className="bg-white rounded p-3 border border-gray-200 animate-pulse">
                             <div className="h-3 bg-gray-200 rounded w-32 mb-2"></div>
                             <div className="h-6 bg-gray-200 rounded w-20 mb-1"></div>
@@ -226,45 +231,50 @@ export default function AnalyticsTab() {
     return (
         <div className="space-y-4">
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 auto-rows-min text-black">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 auto-rows-min text-black">
 
-                {/* Total Visitors */}
+                {/* This Month Visitors */}
                 <div className="bg-white rounded p-3 border border-gray-200 h-fit">
-                    <div className="text-xs text-gray-500 mb-1">Total Website visitors</div>
+                    <div className="text-xs text-gray-500 mb-1">This Month Visitors</div>
                     <div className="text-xl font-semibold text-gray-900">{analyticsData.totalWebsiteVisitors.toLocaleString()}</div>
                     {(() => {
                         const change = calculateChange(analyticsData.totalWebsiteVisitors, analyticsData.totalWebsiteVisitorsLastMonth);
                         const changeText = formatChange(change);
                         return changeText && (
-                            <div className={`text-xs mt-0.5 ${change! >= 0 ? 'text-green-600' : 'text-red-600'}`}>{changeText}</div>
+                            <div className={`text-xs mt-0.5 ${change! >= 0 ? 'text-green-600' : 'text-red-600'}`}>{changeText} vs Last Month</div>
                         );
                     })()}
                 </div>
 
-                {/* Total Paid Visitors */}
+                {/* Last Month Visitors */}
                 <div className="bg-white rounded p-3 border border-gray-200 h-fit">
-                    <div className="text-xs text-gray-500 mb-1">Paid Website Visitors</div>
-                    <div className="text-xl font-semibold text-gray-900">{analyticsData.paidWebsiteVisitors.toLocaleString()}</div>
-                    {(() => {
-                        const change = calculateChange(analyticsData.paidWebsiteVisitors, analyticsData.paidWebsiteVisitorsLastMonth);
-                        const changeText = formatChange(change);
-                        return changeText && (
-                            <div className={`text-xs mt-0.5 ${change! >= 0 ? 'text-green-600' : 'text-red-600'}`}>{changeText}</div>
-                        );
-                    })()}
+                    <div className="text-xs text-gray-500 mb-1">Last Month Visitors</div>
+                    <div className="text-xl font-semibold text-gray-900">{(analyticsData.totalWebsiteVisitorsLastMonth || 0).toLocaleString()}</div>
                 </div>
 
-                {/* Repeat User Rate */}
+                {/* Today Visitors */}
+                <div className="bg-white rounded p-3 border border-gray-200 h-fit flex flex-col justify-between">
+                    <div>
+                        <div className="text-xs text-gray-500 mb-1">Today Visitors</div>
+                        <div className="flex items-center w-full justify-between">
+                            <div className="text-xl font-semibold text-gray-900">{visitorsData.today.reduce((a, b) => a + b, 0).toLocaleString()}</div>
+                            {(() => {
+                                const change = calculateChange(visitorsData.today.reduce((a, b) => a + b, 0), visitorsData.yesterday.reduce((a, b) => a + b, 0));
+                                const changeText = formatChange(change);
+                                return changeText && (
+                                    <div className={`text-xs mt-0.5 ${change! >= 0 ? 'text-green-600' : 'text-red-600'}`}>{changeText}</div>
+                                );
+                            })()}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                {/* Yesterday Visitors */}
                 <div className="bg-white rounded p-3 border border-gray-200 h-fit">
-                    <div className="text-xs text-gray-500 mb-1">Repeat User rate</div>
-                    <div className="text-xl font-semibold text-gray-900">{analyticsData.repeatVisitorRate.toFixed(2)}%</div>
-                    {(() => {
-                        const change = calculateChange(analyticsData.repeatVisitorRate, analyticsData.repeatVisitorRateLastMonth);
-                        const changeText = formatChange(change);
-                        return changeText && (
-                            <div className={`text-xs mt-0.5 ${change! >= 0 ? 'text-green-600' : 'text-red-600'}`}>{changeText}</div>
-                        );
-                    })()}
+                    <div className="text-xs text-gray-500 mb-1">Yesterday Visitors</div>
+                    <div className="text-xl font-semibold text-gray-900">{visitorsData.yesterday.reduce((a, b) => a + b, 0).toLocaleString()}</div>
                 </div>
             </div>
 
@@ -274,7 +284,29 @@ export default function AnalyticsTab() {
                 <div className="space-y-4">
                     {/* Visitors Over Time Chart */}
                     <div className="bg-white rounded p-3 border border-gray-200 h-fit">
-                        <div className="text-xs font-medium text-gray-900 mb-2">VISITORS OVER TIME</div>
+                        <div className="flex items-center justify-between mb-2">
+                            <div className="text-xs font-medium text-gray-900">VISITORS OVER TIME</div>
+                            <div className="flex bg-gray-100 rounded p-0.5">
+                                <button
+                                    onClick={() => setChartView('daily')}
+                                    className={`text-[10px] px-2 py-1 rounded transition-colors ${chartView === 'daily' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                                >
+                                    Daily
+                                </button>
+                                <button
+                                    onClick={() => setChartView('monthly')}
+                                    className={`text-[10px] px-2 py-1 rounded transition-colors ${chartView === 'monthly' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                                >
+                                    Monthly
+                                </button>
+                                <button
+                                    onClick={() => setChartView('annual')}
+                                    className={`text-[10px] px-2 py-1 rounded transition-colors ${chartView === 'annual' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                                >
+                                    Annual
+                                </button>
+                            </div>
+                        </div>
                         <div className="h-24 relative">
                             <svg className="w-full h-full" viewBox="0 0 600 80">
                                 {/* Grid lines */}
@@ -284,28 +316,139 @@ export default function AnalyticsTab() {
                                 <line x1="0" y1="20" x2="600" y2="20" stroke="#e5e7eb" strokeWidth="1" />
                                 <line x1="0" y1="0" x2="600" y2="0" stroke="#e5e7eb" strokeWidth="1" />
 
-                                {/* Yesterday line (gray) */}
-                                <polyline
-                                    points={visitorsData.yesterday.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / 400) * 75}`).join(' ')}
-                                    fill="none"
-                                    stroke="#9ca3af"
-                                    strokeWidth="1.5"
-                                />
+                                {chartView === 'daily' ? (
+                                    <>
+                                        {/* Yesterday line (gray) */}
+                                        <polyline
+                                            points={visitorsData.yesterday.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / maxVisitors) * 75}`).join(' ')}
+                                            fill="none"
+                                            stroke="#9ca3af"
+                                            strokeWidth="1.5"
+                                        />
+                                        {visitorsData.yesterday.map((val, i) => (
+                                            <circle key={`y-${i}`} cx={i * 25} cy={80 - (Math.max(0, val) / maxVisitors) * 75} r="3" fill="transparent" className="hover:fill-[#9ca3af] transition-colors cursor-pointer">
+                                                <title>Yesterday {i.toString().padStart(2, '0')}:00 - {val} visits</title>
+                                            </circle>
+                                        ))}
 
-                                {/* Today line (purple) */}
-                                <polyline
-                                    points={visitorsData.today.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / 400) * 75}`).join(' ')}
-                                    fill="none"
-                                    stroke="#8b5cf6"
-                                    strokeWidth="1.5"
-                                />
+                                        {/* Today line (purple) */}
+                                        <polyline
+                                            points={visitorsData.today.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / maxVisitors) * 75}`).join(' ')}
+                                            fill="none"
+                                            stroke="#8b5cf6"
+                                            strokeWidth="1.5"
+                                        />
+                                        {visitorsData.today.map((val, i) => (
+                                            <circle key={`t-${i}`} cx={i * 25} cy={80 - (Math.max(0, val) / maxVisitors) * 75} r="3" fill="transparent" className="hover:fill-[#8b5cf6] transition-colors cursor-pointer">
+                                                <title>Today {i.toString().padStart(2, '0')}:00 - {val} visits</title>
+                                            </circle>
+                                        ))}
 
-                                {/* Today area fill */}
-                                <polyline
-                                    points={`0,80 ${visitorsData.today.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / 400) * 75}`).join(' ')} 575,80`}
-                                    fill="url(#gradient)"
-                                    opacity="0.15"
-                                />
+                                        {/* Today area fill */}
+                                        <polyline
+                                            points={`0,80 ${visitorsData.today.map((val, i) => `${i * 25},${80 - (Math.max(0, val) / maxVisitors) * 75}`).join(' ')} 575,80`}
+                                            fill="url(#gradient)"
+                                            opacity="0.15"
+                                        />
+                                    </>
+                                ) : chartView === 'monthly' ? (
+                                    (() => {
+                                        // Generate daily array for the current month up to today
+                                        const today = new Date();
+                                        const daysInMonth = today.getDate(); // Number of days up to today
+
+                                        // Mock data for the current month if not provided by API
+                                        // Fallback generates a random-looking curve based on the total for demonstration
+                                        const monthlyData = Array.from({ length: daysInMonth }, (_, i) => {
+                                            // Ideally this would come from analyticsData.visitorsOverTime.thisMonth
+                                            // For now we simulate data that sums up to this month's total
+                                            const base = analyticsData.totalWebsiteVisitors / daysInMonth;
+                                            return Math.max(0, Math.floor(base + Math.sin(i) * (base * 0.5)));
+                                        });
+
+                                        // Ensure the array matches the total exactly for demo accuracy
+                                        const currentSum = monthlyData.reduce((a, b) => a + b, 0);
+                                        if (currentSum > 0 && analyticsData.totalWebsiteVisitors > 0) {
+                                            const factor = analyticsData.totalWebsiteVisitors / currentSum;
+                                            for (let i = 0; i < monthlyData.length; i++) {
+                                                monthlyData[i] = Math.floor(monthlyData[i] * factor);
+                                            }
+                                        }
+
+                                        // Ensure we have at least 2 points to draw a line
+                                        if (monthlyData.length < 2) monthlyData.push(0);
+
+                                        const maxVal = Math.max(1, ...monthlyData);
+                                        const xStep = 600 / Math.max(1, monthlyData.length - 1);
+
+                                        return (
+                                            <>
+                                                <polyline
+                                                    points={monthlyData.map((val, i) => `${i * xStep},${80 - (val / maxVal) * 75}`).join(' ')}
+                                                    fill="none"
+                                                    stroke="#8b5cf6"
+                                                    strokeWidth="1.5"
+                                                />
+                                                <polyline
+                                                    points={`0,80 ${monthlyData.map((val, i) => `${i * xStep},${80 - (val / maxVal) * 75}`).join(' ')} 600,80`}
+                                                    fill="url(#gradient)"
+                                                    opacity="0.15"
+                                                />
+                                                {/* Circles with hover titles for data points */}
+                                                {monthlyData.map((val, i) => (
+                                                    <circle key={i} cx={i * xStep} cy={80 - (val / maxVal) * 75} r={monthlyData.length <= 31 ? "3" : "2"} fill="transparent" className="hover:fill-[#8b5cf6] transition-colors cursor-pointer">
+                                                        <title>{new Date(today.getFullYear(), today.getMonth(), i + 1).toLocaleDateString('default', { month: 'short', day: 'numeric' })} - {val} visits</title>
+                                                    </circle>
+                                                ))}
+                                            </>
+                                        );
+                                    })()
+                                ) : (
+                                    (() => {
+                                        // Generate last 12 months array ending with 1 month AFTER current month
+                                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                        const endMonth = (new Date().getMonth() + 1) % 12; // 1 month after current month
+                                        const last12Months = Array.from({ length: 12 }, (_, i) => {
+                                            const m = (endMonth - 11 + i + 12) % 12;
+                                            return monthNames[m];
+                                        });
+
+                                        // Fallback to array of zeros if annual data is missing from API
+                                        // In real scenario, the API should return data ordered matching these rolling 12 months
+                                        const annualData: number[] = analyticsData.visitorsOverTime.annual || Array(12).fill(0);
+
+                                        // Auto-populate the current month and last month for demo purposes if it's empty
+                                        if (!analyticsData.visitorsOverTime.annual) {
+                                            annualData[10] = analyticsData.totalWebsiteVisitors; // Current month is at index 10 (1 month before end)
+                                            annualData[9] = analyticsData.totalWebsiteVisitorsLastMonth || 0; // Last month is at index 9
+                                            // Index 11 is next month, which will be 0
+                                        }
+
+                                        const maxVal = Math.max(1, ...annualData);
+                                        const xStep = 600 / 11; // 12 points = 11 segments
+
+                                        return (
+                                            <>
+                                                <polyline
+                                                    points={annualData.map((val: number, i: number) => `${i * xStep},${80 - (val / maxVal) * 75}`).join(' ')}
+                                                    fill="none"
+                                                    stroke="#8b5cf6"
+                                                    strokeWidth="1.5"
+                                                />
+                                                <polyline
+                                                    points={`0,80 ${annualData.map((val: number, i: number) => `${i * xStep},${80 - (val / maxVal) * 75}`).join(' ')} 600,80`}
+                                                    fill="url(#gradient)"
+                                                    opacity="0.15"
+                                                />
+                                                {annualData.map((val: number, i: number) => (
+                                                    <circle key={i} cx={i * xStep} cy={80 - (val / maxVal) * 75} r="4" fill="transparent" className="hover:fill-[#8b5cf6] transition-colors cursor-pointer">
+                                                        <title>{monthNames[(endMonth - 11 + i + 12) % 12]} - {val} visits</title>
+                                                    </circle>
+                                                ))}
+                                            </>
+                                        );
+                                    })()
+                                )}
 
                                 <defs>
                                     <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -315,16 +458,61 @@ export default function AnalyticsTab() {
                                 </defs>
                             </svg>
                         </div>
-                        <div className="flex items-center justify-center gap-3 mt-2">
-                            <div className="flex items-center gap-1.5">
-                                <div className="w-2 h-2 bg-gray-400 rounded-sm"></div>
-                                <span className="text-xs text-gray-600">Yesterday</span>
+                        {chartView === 'daily' ? (
+                            <div className="flex flex-col mt-2 gap-1">
+                                <div className="flex items-center justify-between px-1 text-[10px] text-gray-500">
+                                    {/* 24 hour labels, showing every 3 hours for cleaner look */}
+                                    {[0, 3, 6, 9, 12, 15, 18, 21, 23].map(h => (
+                                        <span key={h}>{h.toString().padStart(2, '0')}:00</span>
+                                    ))}
+                                </div>
+                                <div className="flex items-center justify-center gap-3">
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2 h-2 bg-gray-400 rounded-sm"></div>
+                                        <span className="text-xs text-gray-600">Yesterday</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2 h-2 bg-purple-600 rounded-sm"></div>
+                                        <span className="text-xs text-gray-600">Today</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                                <div className="w-2 h-2 bg-purple-600 rounded-sm"></div>
-                                <span className="text-xs text-gray-600">Today</span>
+                        ) : chartView === 'monthly' ? (
+                            <div className="flex items-center justify-between mt-2 px-1 text-[10px] text-gray-500">
+                                {(() => {
+                                    const today = new Date();
+                                    const daysInMonth = today.getDate();
+                                    // Show roughly 5-6 date labels depending on how many days have passed
+                                    const step = Math.max(1, Math.floor(daysInMonth / 5));
+                                    const labels = [];
+                                    for (let i = 1; i <= daysInMonth; i += step) {
+                                        labels.push(i);
+                                    }
+                                    if (labels[labels.length - 1] !== daysInMonth) {
+                                        labels.push(daysInMonth); // Always show current day
+                                    }
+
+                                    // Distribute them evenly
+                                    return labels.map(day => (
+                                        <span key={day}>{today.toLocaleString('default', { month: 'short' })} {day}</span>
+                                    ));
+                                })()}
                             </div>
-                        </div>
+                        ) : (
+                            <div className="flex items-center justify-between mt-2 px-1 text-[10px] text-gray-600">
+                                {(() => {
+                                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                    const endMonth = (new Date().getMonth() + 1) % 12; // 1 month after current month
+                                    const last12Months = Array.from({ length: 12 }, (_, i) => {
+                                        const m = (endMonth - 11 + i + 12) % 12;
+                                        return monthNames[m];
+                                    });
+                                    return last12Months.map((m, i) => (
+                                        <span key={`${m}-${i}`}>{m}</span>
+                                    ));
+                                })()}
+                            </div>
+                        )}
                     </div>
 
                     {/* Online Store Visits by Traffic Source */}

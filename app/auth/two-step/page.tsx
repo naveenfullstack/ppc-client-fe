@@ -167,14 +167,17 @@ export default function TwoStepVerification() {
                 // Clear session storage
                 sessionStorage.removeItem('tempToken');
                 sessionStorage.removeItem('rememberMe');
+                
+                const navigateTo = sessionStorage.getItem('navigateTo');
+                sessionStorage.removeItem('navigateTo');
 
                 setSuccess("Code verified successfully! Redirecting...");
                 setTimeout(() => {
                     // Check if user has workspaces
                     if (!loginResponse.data.user.workspaces || loginResponse.data.user.workspaces.length === 0) {
-                        router.push("/dashboard/create-a-workspace");
+                        router.push(navigateTo || "/dashboard/create-a-workspace");
                     } else {
-                        router.push("/dashboard");
+                        router.push(navigateTo || "/dashboard");
                     }
                 }, 1500);
             } else {
