@@ -6,6 +6,8 @@ import { useBilling } from '@/shared/hooks/useBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon, HiOutlineCheck as CheckIcon } from 'react-icons/hi2';
 import { BILLING_IDS } from '@/shared/config/billing';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
+import { getAuthToken } from '@/shared/utils/auth';
 import Cookies from 'js-cookie';
 import { useToast } from '@/shared/components/alerts';
 import { useWorkspaces } from '@/shared/hooks/useWorkspaces';
@@ -25,6 +27,9 @@ export default function BillingPlansPage() {
     const { data: subscriptionData } = useSubscription(selectedWorkspace?.subscriptionId);
     const [isChangingPlan, setIsChangingPlan] = useState(false);
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+    const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
+    const [isCanceling, setIsCanceling] = useState(false);
+    const [currentSubscriptionPlan, setCurrentSubscriptionPlan] = useState<any>(null);
     const toast = useToast();
 
     useEffect(() => {
@@ -116,7 +121,7 @@ export default function BillingPlansPage() {
                 });
                 return;
             }
-            
+
             if (projectIdToSend) {
                 queryParams.set('projectId', projectIdToSend);
             } else if (appIdToSend) {
@@ -128,8 +133,105 @@ export default function BillingPlansPage() {
         router.push(`/checkout?${queryParams.toString()}`);
     };
 
+    const handleCancelClick = () => {
+        const workspaceCookie = Cookies.get('pepcut_selected_workspace');
+        if (!workspaceCookie) {
+            toast.error('Workspace required', {
+                description: 'Please select a workspace first.'
+            });
+            return;
+        }
+
+        // Find the matching subscription plan for this billing ID
+        const matchingPlan = subscriptionData?.billing?.subscriptionPlans?.find(
+            (plan: any) => plan.billingId === billingId
+        );
+
+        if (!matchingPlan) {
+            toast.error('Plan not found', {
+                description: 'Could not find the subscription plan to cancel.'
+            });
+            return;
+        }
+
+        setCurrentSubscriptionPlan(matchingPlan);
+        setIsCancelConfirmOpen(true);
+    };
+
+    const handleConfirmCancel = async () => {
+        setIsCanceling(true);
+
+        try {
+            const workspaceCookie = Cookies.get('pepcut_selected_workspace');
+            if (!workspaceCookie) {
+                toast.error('Invalid workspace', {
+                    description: 'Workspace ID not found.'
+                });
+                setIsCanceling(false);
+                return;
+            }
+
+            const workspaceData = JSON.parse(workspaceCookie) as { workspaceId: string };
+            const workspaceId = workspaceData.workspaceId;
+
+            if (!workspaceId) {
+                toast.error('Invalid workspace', {
+                    description: 'Workspace ID not found.'
+                });
+                setIsCanceling(false);
+                return;
+            }
+
+            // Prepare request body based on available ID (appId or projectId)
+            let requestBody: any = {
+                workspaceId
+            };
+
+            if (currentSubscriptionPlan?.appId) {
+                requestBody.appId = currentSubscriptionPlan.appId;
+            } else if (currentSubscriptionPlan?.projectId) {
+                requestBody.projectId = currentSubscriptionPlan.projectId;
+            } else {
+                toast.error('Invalid plan', {
+                    description: 'App or Project ID not found for this subscription.'
+                });
+                setIsCanceling(false);
+                return;
+            }
+
+            // Call UNINSTALL_APP API
+            const token = getAuthToken();
+            const response = await apiClient.post(API_ENDPOINTS.UNINSTALL_APP, requestBody, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            if (response.data.success) {
+                toast.success('Plan canceled', {
+                    description: 'Your subscription has been successfully canceled.'
+                });
+                setIsCancelConfirmOpen(false);
+                setCurrentSubscriptionPlan(null);
+                // Navigate to billing page after a short delay
+                setTimeout(() => {
+                    router.push('/dashboard/billing');
+                }, 1000);
+            }
+        } catch (error: any) {
+            toast.error('Cancellation failed', {
+                description: error.response?.data?.message || error.message || 'Failed to cancel subscription.'
+            });
+        } finally {
+            setIsCanceling(false);
+        }
+    };
+
     const plans = (billingData as any)?.billing?.plans || [];
     const currentPlanIndex = plans.findIndex((plan: any) => plan.id === currentPlanId);
+
+    // Check if there's a free plan (exclude pay-as-you-go)
+    const hasFreePlan = plans.some((plan: any) => !plan.payAsYouGo && (Number(plan.monthlyPrice) === 0));
 
     const getFeatureKeyFromName = (name: string) => {
         if (!name) return '';
@@ -415,6 +517,76 @@ export default function BillingPlansPage() {
                         </div>
                     )}
                 </div>
+
+                {/* Cancel Button - Only show if no free plan exists */}
+                {!hasFreePlan && (
+                    <div className={plans.length > 3 ? 'max-w-6xl' : 'max-w-4xl'}>
+                        <div className="bg-white rounded-lg border-2 border-gray-200 p-4 flex items-center justify-between">
+                            <div className="flex-1">
+                                <h3 className="text-base font-bold text-gray-900">Cancel Plan</h3>
+                                <p className="text-xs text-gray-600 mt-1">Remove your current subscription and stop payments</p>
+                            </div>
+                            <button
+                                onClick={handleCancelClick}
+                                disabled={isCanceling}
+                                className="px-6 py-2 ml-4 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {isCanceling ? 'Canceling...' : 'Cancel'}
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* Cancel Confirmation Modal */}
+                {isCancelConfirmOpen && currentSubscriptionPlan && (
+                    <div className="fixed inset-0 bg-black/40 bg-opacity-50 flex items-center justify-center z-50 p-4">
+                        <div className="bg-white rounded-lg shadow-lg max-w-md w-full p-6">
+                            <h2 className="text-lg font-bold text-gray-900 mb-2">Cancel Subscription?</h2>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Are you sure you want to cancel this subscription?
+                                {currentSubscriptionPlan?.nextBillingDate && (
+                                    <span className="block mt-2 font-medium text-gray-900">
+                                        Your access will remain until {new Date(currentSubscriptionPlan.nextBillingDate).toLocaleDateString()}
+                                    </span>
+                                )}
+                                {currentSubscriptionPlan?.oldPlanBillingDateEnd && !currentSubscriptionPlan?.nextBillingDate && (
+                                    <span className="block mt-2 font-medium text-gray-900">
+                                        Your access will remain until {new Date(currentSubscriptionPlan.oldPlanBillingDateEnd).toLocaleDateString()}
+                                    </span>
+                                )}
+                            </p>
+                            <div className="flex gap-3 justify-end">
+                                <button
+                                    onClick={() => {
+                                        setIsCancelConfirmOpen(false);
+                                        setCurrentSubscriptionPlan(null);
+                                    }}
+                                    disabled={isCanceling}
+                                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    Keep Plan
+                                </button>
+                                <button
+                                    onClick={handleConfirmCancel}
+                                    disabled={isCanceling}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                >
+                                    {isCanceling ? (
+                                        <>
+                                            <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                            <span>Canceling...</span>
+                                        </>
+                                    ) : (
+                                        'Yes, Cancel Plan'
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </DashboardLayout>
     );

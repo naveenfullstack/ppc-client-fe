@@ -49,8 +49,9 @@ export interface DevRequest {
     budget: number;
     requirement: Requirement;
     process: ProcessStep[];
-    status?: "pending" | "in-progress" | "completed" | "cancelled";
+    status: boolean;
     createdAt?: string;
+    
 }
 
 interface ActiveProjectProps {
@@ -286,12 +287,15 @@ export default function ActiveProject({
 
     const selectedRequest = devRequests.find(req => req.id === selectedRequestId);
 
-    const getStatusColor = (status: string) => {
-        switch (status) {
+    const getStatusText = (status: boolean): string => {
+        return status ? "completed" : "pending";
+    };
+
+    const getStatusColor = (status: boolean) => {
+        const statusText = getStatusText(status);
+        switch (statusText) {
             case "completed": return "bg-green-100 text-green-700 border-green-200";
-            case "in-progress": return "bg-blue-100 text-blue-700 border-blue-200";
             case "pending": return "bg-yellow-100 text-yellow-700 border-yellow-200";
-            case "cancelled": return "bg-red-100 text-red-700 border-red-200";
             default: return "bg-gray-100 text-gray-700 border-gray-200";
         }
     };
@@ -317,8 +321,8 @@ export default function ActiveProject({
                         <div>
                             <div className="flex items-center gap-3 mb-2">
                                 <h2 className="text-lg font-semibold text-gray-900">{selectedRequest.projectName || selectedRequest.id || 'Untitled Project'}</h2>
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${getStatusColor(selectedRequest.status || 'pending')}`}>
-                                    {(selectedRequest.status || 'pending').replace('-', ' ').toUpperCase()}
+                                <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${getStatusColor(selectedRequest.status)}`}>
+                                    {getStatusText(selectedRequest.status).replace('-', ' ').toUpperCase()}
                                 </span>
                             </div>
                             <p className="text-sm text-gray-600 mb-1">{selectedRequest.type}</p>
@@ -830,8 +834,8 @@ export default function ActiveProject({
                                             <h4 className="font-semibold text-sm text-gray-900 group-hover:text-blue-600">
                                                 {request.projectName || request.id}
                                             </h4>
-                                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(request.status || 'pending')}`}>
-                                                {(request.status || 'pending').replace('-', ' ').toUpperCase()}
+                                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(request.status)}`}>
+                                                {getStatusText(request.status).replace('-', ' ').toUpperCase()}
                                             </span>
                                         </div>
                                         <p className="text-sm text-gray-700 mb-1">{request.type}</p>

@@ -124,15 +124,25 @@ export default function AllSubscriptionsPage() {
                                                     <span className="text-xs font-medium text-primary bg-blue-50 px-2 py-1 rounded">
                                                         {isAnnual ? 'Annually' : 'Monthly'}
                                                     </span>
+                                                    {subscriptionPlan && !subscriptionPlan.isActive && (
+                                                        <span className="text-xs font-medium px-2 py-1 rounded bg-red-100 text-red-700">
+                                                            Cancelled
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 {billing.billingName && (
                                                     <p className="text-xs text-gray-500 mb-1">
                                                         {billing.billingName}
                                                     </p>
                                                 )}
-                                                {(subscriptionPlan?.description || currentPlan?.description) && (
-                                                    <p className="text-xs text-gray-600">
-                                                        {subscriptionPlan?.description || currentPlan?.description}
+                                                {subscriptionPlan && !subscriptionPlan.isActive && subscriptionPlan.oldPlanBillingDateEnd && (
+                                                    <p className="text-xs text-red-600 mt-1 font-medium">
+                                                        Valid until {new Date(subscriptionPlan.oldPlanBillingDateEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                    </p>
+                                                )}
+                                                {subscriptionPlan && !subscriptionPlan.isActive && subscriptionPlan.nextBillingDate && !subscriptionPlan.oldPlanBillingDateEnd && (
+                                                    <p className="text-xs text-red-600 mt-1 font-medium">
+                                                        Valid until {new Date(subscriptionPlan.nextBillingDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                                                     </p>
                                                 )}
                                             </div>
@@ -170,9 +180,10 @@ export default function AllSubscriptionsPage() {
                                                 </div>
                                                 <button
                                                     onClick={() => handleUpgrade(billing.billingId, currentPlan?.id || '')}
-                                                    className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity"
+                                                    disabled={subscriptionPlan && !subscriptionPlan.isActive}
+                                                    className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                                                 >
-                                                    Upgrade
+                                                    {subscriptionPlan && !subscriptionPlan.isActive ? 'Cancelled' : 'Upgrade'}
                                                 </button>
                                             </div>
                                         </div>

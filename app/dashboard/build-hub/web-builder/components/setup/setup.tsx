@@ -17,6 +17,8 @@ import {
     WebsiteProjectInfo,
     WebsiteRequirements,
     NavigationButtons,
+    MaintainFrameworkStep,
+    MaintainCredentialsStep
 } from "./components";
 
 type BuildType = "new" | "maintain" | "analytics" | null;
@@ -42,6 +44,15 @@ export default function SetupTab() {
     const [functionalities, setFunctionalities] = useState<string[]>([]);
     const [functionalityInput, setFunctionalityInput] = useState("");
     const [attachments, setAttachments] = useState<File[]>([]);
+
+    // Maintain website form state
+    const [framework, setFramework] = useState("");
+    const [customFramework, setCustomFramework] = useState("");
+    const [loginUrl, setLoginUrl] = useState("");
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
+    const [noCredentials, setNoCredentials] = useState(false);
+    const [otherInfo, setOtherInfo] = useState("");
 
     const maintenanceBillingId = buildType === 'maintain' && 'MAINTANANCE' in BILLING_IDS
         ? BILLING_IDS.MAINTANANCE.billingId
@@ -150,6 +161,16 @@ export default function SetupTab() {
         if (currentStep === 3 && buildType === 'new') {
             return websiteType !== '';
         }
+        if (currentStep === 3 && buildType === 'maintain') {
+            if (framework === 'Other') return customFramework.trim() !== '';
+            return framework !== '';
+        }
+        if (currentStep === 4 && buildType === 'maintain') {
+            if (!noCredentials) {
+                return loginUrl.trim() !== '' && username.trim() !== '' && password.trim() !== '';
+            }
+            return true;
+        }
         return true;
     };
 
@@ -223,6 +244,111 @@ export default function SetupTab() {
         }
     };
 
+    const handleSubmitMaintenance = async () => {
+        setIsSubmitting(true);
+        setError("");
+
+        try {
+            const currentWorkspaceId = Cookies.get('pepcut_selected_workspace')
+                ? JSON.parse(Cookies.get('pepcut_selected_workspace') as string).workspaceId
+                : "";
+
+            const formattedAttachments = [];
+            for (const file of attachments) {
+                const uploadResult = await uploadToS3(file);
+                if (uploadResult.success && uploadResult.assetId && uploadResult.s3Url) {
+                    formattedAttachments.push({
+                        assetId: uploadResult.assetId,
+                        s3Url: uploadResult.s3Url,
+                        fileName: file.name,
+                        fileType: file.type || "document"
+                    });
+                }
+            }
+
+            const selectedPlanBudget = selectedPlanInfo
+                ? selectedPlanInfo.oneTime
+                    ? Number(selectedPlanInfo.monthlyPrice)
+                    : billingCycle === 'annual' && selectedPlanInfo.annualPrice
+                        ? Number(selectedPlanInfo.annualPrice)
+                        : Number(selectedPlanInfo.monthlyPrice)
+                : 0;
+
+            const finalFramework = framework === 'Other' ? customFramework : framework;
+
+            const credentialsNote = noCredentials 
+                ? 'Credentials Provided: No' 
+                : `Login URL: ${loginUrl}\nUsername: ${username}\nPassword: Provided`;
+
+            const notes = `
+Framework/CMS: ${finalFramework}
+${credentialsNote}
+Other Information: ${otherInfo || 'N/A'}
+`;
+            const requestData = {
+                projectName: `Maintenance for ${websiteId}`,
+                type: 'maintain-site',
+                projectId: websiteId,
+                description: `Website maintenance package: ${selectedPlanInfo?.name || 'Custom'}`,
+                workspaceId: currentWorkspaceId,
+                isCompleted: false,
+                amount: Number.isFinite(selectedPlanBudget) ? selectedPlanBudget : 0,
+                noBudget: false,
+                paymentInfo: [],
+                requirement: {
+                    notes,
+                    attachments: formattedAttachments,
+                    designURL: '',
+                    priority: "Normal",
+                    expectedFunctionalities: []
+                },
+                process: [
+                    {
+                        name: "Analysing Current Website",
+                        isCompleted: false,
+                        attachments: [],
+                        approvelRequired: false,
+                        userApprovelResponce: null,
+                        userInputRequred: false,
+                        userComment: ""
+                    }
+                ]
+            };
+
+            localStorage.setItem('workRequest', JSON.stringify(requestData));
+
+            const maintenanceBillingId = 'MAINTANANCE' in BILLING_IDS
+                ? BILLING_IDS.MAINTANANCE.billingId
+                : "";
+
+            if (!maintenanceBillingId) {
+                setError("Maintenance billing is not configured");
+                setIsSubmitting(false);
+                return;
+            }
+
+            const navigateToUrl = websiteId
+                ? `/dashboard/build-hub/web-builder/${websiteId}`
+                : '/dashboard/build-hub/web-builder';
+
+            const checkoutParams = new URLSearchParams({
+                workspaceId: currentWorkspaceId,
+                billingId: maintenanceBillingId,
+                planId: selectedPlan,
+                isAnnual: (billingCycle === 'annual').toString(),
+                isWorkRequest: 'true',
+                ...(websiteId && { projectId: websiteId }),
+                navigateTo: navigateToUrl
+            });
+
+            router.push(`/checkout?${checkoutParams.toString()}`);
+
+        } catch (error: any) {
+            setError(error.response?.data?.message || error.message || 'Oops! Something went wrong. Let\'s try again! 🔄');
+            setIsSubmitting(false);
+        }
+    };
+
     const handleSubmitWebsite = async () => {
         setIsSubmitting(true);
         setError("");
@@ -239,7 +365,7 @@ export default function SetupTab() {
                     formattedAttachments.push({
                         assetId: uploadResult.assetId,
                         s3Url: uploadResult.s3Url,
-                        FileName: file.name,
+                        fileName: file.name,
                         fileType: file.type || "document"
                     });
                 }
@@ -254,40 +380,68 @@ export default function SetupTab() {
                 : 0;
 
             const requestData = {
-                projectName: websiteType,
-                type: websiteType,
+                projectName: `${websiteType}`,
+                type: "new-website",
+                projectId: websiteId,
                 description: `Website package: ${selectedPlanInfo?.name || 'Custom'}`,
                 workspaceId: currentWorkspaceId,
-                budget: Number.isFinite(selectedPlanBudget) ? selectedPlanBudget : 0,
+                isCompleted: false,
+                amount: Number.isFinite(selectedPlanBudget) ? selectedPlanBudget : 0,
                 noBudget: false,
+                paymentInfo: [],
                 requirement: {
-                    notes: requirements || "Let's build something great!",
-                    designURL,
-                    priority: "medium",
+                    notes: requirements || "",
                     attachments: formattedAttachments,
+                    designURL,
+                    priority: "Normal",
                     expectedFunctionalities: functionalities
                 },
                 process: [
                     {
-                        name: "Development Requested",
-                        domain: ""
+                        name: "Analysing Competitors",
+                        isCompleted: false,
+                        attachments: [],
+                        approvelRequired: false,
+                        userApprovelResponce: null,
+                        userInputRequred: false,
+                        userComment: ""
                     }
                 ]
             };
 
-            const token = getAuthToken();
-            await apiClient.post(API_ENDPOINTS.WORK_REQ, requestData, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+            localStorage.setItem('workRequest', JSON.stringify(requestData));
+
+            // After successful work request creation, navigate to checkout
+            const websiteBillingId = 'WEBSITE' in BILLING_IDS
+                ? BILLING_IDS.WEBSITE.billingId
+                : "";
+
+            if (!websiteBillingId) {
+                setError("Website billing is not configured");
+                setIsSubmitting(false);
+                return;
+            }
+
+            // Build navigate-to URL with websiteId from current URL
+            const navigateToUrl = websiteId
+                ? `/dashboard/build-hub/web-builder/${websiteId}`
+                : '/dashboard/build-hub/web-builder';
+
+            // Build checkout URL
+            const checkoutParams = new URLSearchParams({
+                workspaceId: currentWorkspaceId,
+                billingId: websiteBillingId,
+                planId: selectedPlan,
+                isOneTime: 'true',
+                isWorkRequest: 'true',
+                ...(websiteId && { projectId: websiteId }),
+                navigateTo: navigateToUrl
             });
 
-            // Success - show completion or redirect
-            alert("Website request submitted successfully! 🎉");
+            router.push(`/checkout?${checkoutParams.toString()}`);
 
         } catch (error: any) {
             setError(error.response?.data?.message || error.message || 'Oops! Something went wrong. Let\'s try again! 🔄');
-        } finally {
             setIsSubmitting(false);
         }
     };
@@ -402,6 +556,33 @@ export default function SetupTab() {
                 />
             )}
 
+            {buildType === 'maintain' && currentStep === 3 && (
+                <MaintainFrameworkStep 
+                    framework={framework}
+                    setFramework={setFramework}
+                    customFramework={customFramework}
+                    setCustomFramework={setCustomFramework}
+                />
+            )}
+
+            {buildType === 'maintain' && currentStep === 4 && (
+                <MaintainCredentialsStep 
+                    loginUrl={loginUrl}
+                    setLoginUrl={setLoginUrl}
+                    username={username}
+                    setUsername={setUsername}
+                    password={password}
+                    setPassword={setPassword}
+                    noCredentials={noCredentials}
+                    setNoCredentials={setNoCredentials}
+                    otherInfo={otherInfo}
+                    setOtherInfo={setOtherInfo}
+                    attachments={attachments}
+                    handleFileChange={handleFileChange}
+                    handleRemoveAttachment={handleRemoveAttachment}
+                />
+            )}
+
             {/* Navigation Buttons */}
             <div className="flex justify-between pt-4">
                 <button
@@ -421,7 +602,7 @@ export default function SetupTab() {
                     </button>
                 ) : (
                     <button
-                        onClick={buildType === 'new' ? handleSubmitWebsite : buildType === 'analytics' ? () => handleAnalyticsCheckout(selectedPlan) : handleNext}
+                        onClick={buildType === 'new' ? handleSubmitWebsite : buildType === 'maintain' ? handleSubmitMaintenance : buildType === 'analytics' ? () => handleAnalyticsCheckout(selectedPlan) : handleNext}
                         disabled={isSubmitting || !canProceedToNextStep()}
                         className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-600/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                     >

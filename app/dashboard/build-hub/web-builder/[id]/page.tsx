@@ -4,7 +4,7 @@
 export const dynamic = 'force-dynamic';
 
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import AnalyticsTab from "../components/AnalyticsTab";
 import DeploymentsTab from "../components/DeploymentsTab";
 import SEOTab from "../components/seo/SEOTab";
@@ -12,11 +12,58 @@ import DomainTab from "../components/domainTab";
 import Link from "next/link";
 import OverviewTab from "../components/overview";
 import { useParams } from "next/navigation";
+import { useSubscription } from "@/shared/hooks/useSubscription";
+import Cookies from "js-cookie";
+import { BILLING_IDS } from "@/shared/config/billing";
 
 export default function WebsiteDetailsPage() {
     const params = useParams();
     const websiteId = params?.id as string;
     const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'deployments' | 'env' | 'env'>('overview');
+
+    // Get current subscription ID from cookie
+    const saved = Cookies.get('pepcut_selected_workspace');
+    const currentSubscriptionId = useMemo(() => {
+        if (saved) {
+            try {
+                const workspaceData = JSON.parse(saved);
+                return workspaceData.subscriptionId || "";
+            } catch (e) {
+                return "";
+            }
+        }
+        return "";
+    }, []);
+
+    const { data: subscriptionData } = useSubscription(currentSubscriptionId);
+
+    // Check if user has access to specific features
+    const hasAnalyticsBilling = useMemo(() => {
+        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
+            plan.billingId === (BILLING_IDS as any)?.ANALYTICS?.billingId && plan.isActive === true
+        ) || false;
+    }, [subscriptionData]);
+
+    const hasMaintenanceBilling = useMemo(() => {
+        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
+            plan.billingId === (BILLING_IDS as any)?.MAINTANANCE?.billingId && plan.isActive === true
+        ) || false;
+    }, [subscriptionData]);
+
+    // Helper function to generate tab button className
+    const getTabButtonClass = (isDisabled: boolean, isActive: boolean) => {
+        const baseClasses = 'px-4 py-3 text-sm font-medium border-b-2 transition-colors';
+        
+        if (isDisabled) {
+            return `${baseClasses} border-transparent text-gray-400 cursor-not-allowed opacity-50`;
+        }
+        
+        if (isActive) {
+            return `${baseClasses} border-blue-600 text-blue-600`;
+        }
+        
+        return `${baseClasses} border-transparent text-gray-600 hover:text-gray-900`;
+    };
 
     return (
         <DashboardLayout>
@@ -40,10 +87,7 @@ export default function WebsiteDetailsPage() {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => setActiveTab('overview')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'overview'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                className={getTabButtonClass(false, activeTab === 'overview')}
                             >
                                 Overview
                             </button>
@@ -67,55 +111,49 @@ export default function WebsiteDetailsPage() {
                             </button> */}
                             <button
                                 onClick={() => setActiveTab('analytics')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'analytics'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasAnalyticsBilling}
+                                title={!hasAnalyticsBilling ? "Analytics requires Analytics billing" : ""}
+                                className={getTabButtonClass(!hasAnalyticsBilling, activeTab === 'analytics')}
                             >
                                 Analytics
                             </button>
                             <button
                                 onClick={() => setActiveTab('domain')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'domain'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasMaintenanceBilling}
+                                title={!hasMaintenanceBilling ? "Domain requires Maintenance billing" : ""}
+                                className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'domain')}
                             >
                                 Domain
                             </button>
                             <button
                                 onClick={() => setActiveTab('seo')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasMaintenanceBilling}
+                                title={!hasMaintenanceBilling ? "SEO requires Maintenance billing" : ""}
+                                className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'seo')}
                             >
                                 SEO
                             </button>
                             <button
                                 onClick={() => setActiveTab('seo')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasMaintenanceBilling}
+                                title={!hasMaintenanceBilling ? "Blog Posts requires Maintenance billing" : ""}
+                                className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'seo')}
                             >
                                 Blog Posts
                             </button>
                             <button
                                 onClick={() => setActiveTab('seo')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasMaintenanceBilling}
+                                title={!hasMaintenanceBilling ? "A/B Testing requires Maintenance billing" : ""}
+                                className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'seo')}
                             >
                                 A/B Testing
                             </button>
                             <button
                                 onClick={() => setActiveTab('seo')}
-                                className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'seo'
-                                    ? 'border-blue-600 text-blue-600'
-                                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
+                                disabled={!hasMaintenanceBilling}
+                                title={!hasMaintenanceBilling ? "Security requires Maintenance billing" : ""}
+                                className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'seo')}
                             >
                                 Security
                             </button>

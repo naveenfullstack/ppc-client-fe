@@ -622,10 +622,25 @@ export default function BillingPage() {
                                                                     }`}>
                                                                     {isAnnual ? 'Annually' : 'Monthly'}
                                                                 </span>
+                                                                {subscriptionPlan && !subscriptionPlan.isActive && (
+                                                                    <span className="text-xs font-medium px-2 py-0.5 rounded bg-red-100 text-red-700">
+                                                                        Cancelled
+                                                                    </span>
+                                                                )}
                                                             </div>
-                                                            <p className="text-xs text-gray-600">{activePlan.description} - <strong>{billing.billingName}</strong></p>
+                                                            <p className="text-xs text-gray-600"><strong>{billing.billingName}</strong></p>
                                                             {activePlan.payAsYouGo && (
                                                                 <p className="text-xs text-amber-600 mt-1 font-medium">Pay as you go</p>
+                                                            )}
+                                                            {subscriptionPlan && !subscriptionPlan.isActive && subscriptionPlan.oldPlanBillingDateEnd && (
+                                                                <p className="text-xs text-red-600 mt-1 font-medium">
+                                                                    Valid until {new Date(subscriptionPlan.oldPlanBillingDateEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                                </p>
+                                                            )}
+                                                            {subscriptionPlan && !subscriptionPlan.isActive && subscriptionPlan.nextBillingDate && !subscriptionPlan.oldPlanBillingDateEnd && (
+                                                                <p className="text-xs text-red-600 mt-1 font-medium">
+                                                                    Valid until {new Date(subscriptionPlan.nextBillingDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                                </p>
                                                             )}
                                                         </div>
                                                         <div className="text-right mr-4">
@@ -650,9 +665,10 @@ export default function BillingPage() {
                                                         </div>
                                                         <button
                                                             onClick={() => handleUpgrade(billing.billingId, activePlan.id)}
-                                                            className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity"
+                                                            disabled={subscriptionPlan && !subscriptionPlan.isActive}
+                                                            className="px-4 py-2 text-xs font-medium bg-primary text-white rounded hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                                                         >
-                                                            Upgrade
+                                                            {subscriptionPlan && !subscriptionPlan.isActive ? 'Cancelled' : 'Change Plan'}
                                                         </button>
                                                     </div>
                                                 </div>

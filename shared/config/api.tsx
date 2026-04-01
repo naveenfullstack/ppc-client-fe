@@ -85,6 +85,7 @@ export const API_ENDPOINTS = {
   WORK_REQ: `${API_BASE_URLS.MAIN}/main/workplaces/work-requests`,
   WORK_REQ_PROCESS_APPROVE: (requestId: string, processId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/work-requests/${requestId}/process/${processId}/approve`,
   USER_ANALYTICS: (workspaceId: string, projectId: string) => `${API_BASE_URLS.MAIN}/v1/analytics/overall?workspaceId=${workspaceId}&projectId=${projectId}`,
+  WORK_REQ_UPDATE: (requestId: string, processId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/work-requests/${requestId}/process/${processId}`,
 
   WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
@@ -170,6 +171,10 @@ export const API_ENDPOINTS = {
   WORLD_CLOCK: `${API_BASE_URLS.MAIN}/apps/world-clock`,
   GET_WORLD_CLOCK: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${workspaceId}`,
   DELETE_WORLD_CLOCK: (widgetId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${widgetId}`,
+
+
+  // WebHooks
+  WORK_REQUEST_WEBHOOKS: (workspaceId: string, reqId: string) => `wss://n4zak5vsgl.execute-api.us-east-1.amazonaws.com/qa?connectionType=workRequest&workspaceId=${workspaceId}&reqId=${reqId}`,
 };
 
 // Create axios instance with default configuration (no baseURL since endpoints are full URLs)
@@ -197,6 +202,18 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+      // Clear token and workspace data from cookies
+      Cookies.remove('pepcut_auth_token');
+      Cookies.remove('pepcut_user');
+      Cookies.remove('pepcut_selected_workspace');
+
+      // Redirect to login page only if not already on the auth page
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
+        window.location.href = '/auth';
+      }
+    }
+
     if (error.code === 'ERR_NETWORK') {
       console.error('Network error - possible CORS issue');
       error.message = 'Network error. Please check your connection or contact support.';

@@ -12,3 +12,5 @@ export { default as WebsiteBasicInfo } from "./WebsiteBasicInfo";
 export { default as WebsiteTimeline } from "./WebsiteTimeline";
 export { default as WebsiteProjectInfo } from "./WebsiteProjectInfo";
 export { default as WebsiteRequirements } from "./WebsiteRequirements";
+export * from "./MaintainFrameworkStep";
+export * from "./MaintainCredentialsStep";

@@ -29,6 +29,7 @@ function CheckoutPageContent() {
     const currentPlanId = searchParams.get('currentPlanId');
     const trial = searchParams.get('trial') === 'true';
     const navigateTo = searchParams.get('navigateTo');
+    const isWorkRequest = searchParams.get('isWorkRequest') === 'true';
 
     const resolveNavigateTo = (defaultTarget: string) => navigateTo || defaultTarget;
 
@@ -232,6 +233,23 @@ function CheckoutPageContent() {
         setAppliedCoupons(appliedCoupons.filter(c => c !== code));
     };
 
+    const handleRefund = async (transactionId: string, amount: string) => {
+        try {
+            const refundPayload = {
+                transactionId,
+                amount: parseFloat(amount),
+                gateway: 'paypal'
+            };
+            await apiClient.post(API_ENDPOINTS.REFUND_PAYMENT, refundPayload);
+            setRefundDetails({ transactionId, amount, date: new Date() });
+            setShowRefundModal(true);
+            setInstallError('');
+        } catch (refundError: any) {
+            console.error('CRITICAL: Refund failed:', refundError);
+            setInstallError(`Critical error: Payment processed but order failed and refund could not be automated. Transaction ID: ${transactionId}`);
+        }
+    };
+
     const handleInstallApp = async (paypalTransactionId?: string, amount?: string) => {
         if (!workspaceId || (!localAppId && !localProjectId) || !billingId || !planId) {
             setInstallError('Missing required parameters');
@@ -315,7 +333,11 @@ function CheckoutPageContent() {
             }
         } catch (error: any) {
             console.error('Install app error:', error);
-            setInstallError(error.response?.data?.message || 'Failed to install app. Please try again.');
+            if (paypalTransactionId && amount) {
+                await handleRefund(paypalTransactionId, amount);
+            } else {
+                setInstallError(error.response?.data?.message || 'Failed to install app. Please try again.');
+            }
         } finally {
             setInstalling(false);
             setPaymentLoading(false);
@@ -409,12 +431,89 @@ function CheckoutPageContent() {
             }
         } catch (error: any) {
             console.error('Change plan error:', error);
-            setInstallError(error.response?.data?.message || 'Failed to change plan. Please try again.');
+            if (paypalTransactionId && amount) {
+                await handleRefund(paypalTransactionId, amount);
+            } else {
+                setInstallError(error.response?.data?.message || 'Failed to change plan. Please try again.');
+            }
         } finally {
             setPaymentLoading(false);
             setInstalling(false);
             setIsCardFormVisible(false);
 
+        }
+    };
+
+    const handleWorkRequestCheckout = async () => {
+        setInstalling(true);
+        setPaymentLoading(true);
+        setInstallError('');
+
+        try {
+            // Update billing information in user profile if modified
+            if (billingInfoModified) {
+                try {
+                    const updateData: any = {};
+                    if (billingFirstName !== userData?.firstName) updateData.firstName = billingFirstName;
+                    if (billingLastName !== userData?.lastName) updateData.lastName = billingLastName;
+                    if (billingPhone !== userData?.contactNumber) updateData.contactNumber = billingPhone;
+                    if (billingAddress !== userData?.address) updateData.address = billingAddress;
+                    if (billingCity !== userData?.city) updateData.city = billingCity;
+                    if (billingCountry !== userData?.country) updateData.country = billingCountry;
+                    if (billingZipCode !== userData?.zipCode) updateData.zipCode = billingZipCode;
+
+                    if (Object.keys(updateData).length > 0) {
+                        await apiClient.put(API_ENDPOINTS.USER_DATA_UPDATE, updateData, {
+                            headers: { 'Authorization': `Bearer ${getAuthToken() || ''}` }
+                        });
+                        const updatedUser = { ...getUser(), ...updateData };
+                        updateLocalUser(updatedUser);
+                    }
+                } catch (profileError: any) {
+                    console.error('Failed to update billing information:', profileError);
+                }
+            }
+
+            const oneTimePaymentPayload: any = {
+                workspaceId,
+                billingId,
+                planId,
+                amount: summaryAmount,
+            };
+
+            if (useAccountCredits) {
+                oneTimePaymentPayload.payByAccountCredits = true;
+            } else if (selectedPaymentToken) {
+                const selectedMethod = paymentMethods.find(pm => pm.token === selectedPaymentToken);
+                oneTimePaymentPayload.paymentMethod = {
+                    token: selectedPaymentToken,
+                    default: selectedMethod?.isDefault || false,
+                    secondary: !selectedMethod?.isDefault
+                };
+            } else if (!isFreePlan) {
+                throw new Error("No payment method selected.");
+            }
+
+            const oneTimePaymentRes = await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
+
+            const workRequestDataString = localStorage.getItem('workRequest');
+            if (workRequestDataString) {
+                const workRequestData = JSON.parse(workRequestDataString);
+                workRequestData.paymentInfo = [{
+                    id: oneTimePaymentRes.data?.paymentHistoryId,
+                    amount: summaryAmount,
+                }];
+                await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
+                localStorage.removeItem('workRequest');
+            }
+
+            window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+
+        } catch (error: any) {
+            console.error('Work request submission error:', error);
+            setInstallError(error.response?.data?.message || 'Failed to process work request.');
+            setPaymentLoading(false);
+            setInstalling(false);
         }
     };
 
@@ -869,7 +968,7 @@ function CheckoutPageContent() {
                         <div className="space-y-4 mb-6">
                             <div className="pb-4 border-b border-white/10">
                                 <div className="flex items-baseline justify-between mb-1">
-                                    <span className="text-xs text-white/70">Order Total</span>
+                                    <span className="text-xs text-white/70">Order Amount</span>
                                 </div>
                                 <div className="text-4xl font-bold bg-gradient-to-r from-white via-blue-100 to-white bg-clip-text text-transparent">
                                     {isFreePlan ? 'FREE' : formatCurrency(billingCycle === 'annually' && annualPrice > 0 && !isPayAsYouGoPlan ? subtotalForDisplay : summaryAmount)}
@@ -1088,15 +1187,29 @@ function CheckoutPageContent() {
                                                     oneTimePaymentPayload.projectId = localProjectId;
                                                 }
 
-                                                await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
+                                                const oneTimePaymentRes = await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
+
+                                                if (isWorkRequest) {
+                                                    const workRequestDataString = localStorage.getItem('workRequest');
+                                                    if (workRequestDataString) {
+                                                        const workRequestData = JSON.parse(workRequestDataString);
+                                                        workRequestData.paymentInfo = [{
+                                                            id: oneTimePaymentRes.data?.paymentHistoryId || transactionId,
+                                                            amount: parseFloat(amount)
+                                                        }];
+                                                        await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
+                                                        localStorage.removeItem('workRequest');
+                                                    }
+                                                    window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+                                                    return;
+                                                }
 
                                                 if (currentPlanId) {
                                                     await handleChangePlan(transactionId, amount);
                                                 } else if (localAppId || localProjectId) {
                                                     await handleInstallApp(transactionId, amount);
                                                 } else {
-                                                    // Fallback if no specific action is determined
-                                                    setPaymentLoading(false);
+                                                    window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
                                                 }
                                             } else {
                                                 throw new Error("PayPal payment capture failed or returned empty.");
@@ -1106,20 +1219,7 @@ function CheckoutPageContent() {
 
                                             // Attempt to refund if we have a transaction ID (meaning capture succeeded but our API failed)
                                             if (transactionId && amount) {
-                                                try {
-                                                    const refundPayload = {
-                                                        transactionId,
-                                                        amount: parseFloat(amount),
-                                                        gateway: 'paypal'
-                                                    };
-                                                    await apiClient.post(API_ENDPOINTS.REFUND_PAYMENT, refundPayload);
-                                                    setRefundDetails({ transactionId, amount, date: new Date() });
-                                                    setShowRefundModal(true);
-                                                    setInstallError('');
-                                                } catch (refundError: any) {
-                                                    console.error('CRITICAL: Refund failed:', refundError);
-                                                    setInstallError(`Critical error: Payment processed but order failed and refund could not be automated. Transaction ID: ${transactionId}`);
-                                                }
+                                                await handleRefund(transactionId, amount);
                                             } else {
                                                 setInstallError(error.response?.data?.message || error.message || "An error occurred during payment processing.");
                                             }
@@ -1144,7 +1244,9 @@ function CheckoutPageContent() {
                         {!isCardFormVisible && (
                             <button
                                 onClick={() => {
-                                    if (currentPlanId) {
+                                    if (isWorkRequest) {
+                                        handleWorkRequestCheckout();
+                                    } else if (currentPlanId) {
                                         handleChangePlan();
                                     } else {
                                         handleInstallApp();
@@ -1159,10 +1261,10 @@ function CheckoutPageContent() {
                                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                         </svg>
-                                        {currentPlanId ? 'Changing Plan...' : 'Installing...'}
+                                        {isWorkRequest ? 'Processing...' : currentPlanId ? 'Changing Plan...' : 'Installing...'}
                                     </>
                                 ) : (
-                                    currentPlanId ? 'Change Plan' : (localAppId || localProjectId) ? 'Install App' : 'Pay Now'
+                                    isWorkRequest ? 'Pay Now' : currentPlanId ? 'Change Plan' : (localAppId || localProjectId) ? 'Install App' : 'Pay Now'
                                 )}
                             </button>
                         )}
