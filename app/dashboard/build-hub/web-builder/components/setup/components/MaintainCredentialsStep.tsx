@@ -1,6 +1,8 @@
 import React from "react";
 
 interface MaintainCredentialsStepProps {
+    websiteUrl: string;
+    setWebsiteUrl: (val: string) => void;
     loginUrl: string;
     setLoginUrl: (val: string) => void;
     username: string;
@@ -17,6 +19,8 @@ interface MaintainCredentialsStepProps {
 }
 
 export function MaintainCredentialsStep({
+    websiteUrl,
+    setWebsiteUrl,
     loginUrl,
     setLoginUrl,
     username,
@@ -38,7 +42,7 @@ export function MaintainCredentialsStep({
                 <p className="text-sm text-gray-500 mt-1">Provide necessary credentials or upload configuration files (like .env) for us to access and maintain your site.</p>
             </div>
 
-            <div className="bg-blue-50/50 p-5 rounded-xl border border-blue-100 space-y-4">
+            <div className="space-y-4">
                 <div className={`flex items-center justify-between ${!noCredentials ? 'border-b border-blue-200 pb-2' : ''}`}>
                     <h4 className="text-sm font-semibold text-blue-900">Login Details</h4>
                     <div className="flex items-center gap-2">
@@ -94,6 +98,21 @@ export function MaintainCredentialsStep({
                         </div>
                     </div>
                 )}
+            </div>
+
+            <div className="rounded-xl">
+                <label htmlFor="websiteUrl" className="block text-sm font-medium text-gray-700 mb-2">Website URL</label>
+                <div className="flex items-center border border-gray-300 rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                    <span className="px-3 py-2 bg-gray-100 text-sm text-gray-600 font-medium border-r border-gray-300">https://</span>
+                    <input
+                        id="websiteUrl"
+                        type="text"
+                        value={websiteUrl}
+                        onChange={(e) => setWebsiteUrl(e.target.value)}
+                        placeholder="example.com"
+                        className="flex-1 px-3 py-2 text-sm border-0 focus:outline-none"
+                    />
+                </div>
             </div>
 
             <div className="space-y-4">

@@ -40,15 +40,19 @@ export default function WebsiteDetailsPage() {
     // Check if user has access to specific features
     const hasAnalyticsBilling = useMemo(() => {
         return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
-            plan.billingId === (BILLING_IDS as any)?.ANALYTICS?.billingId && plan.isActive === true
+            plan.billingId === (BILLING_IDS as any)?.ANALYTICS?.billingId && 
+            plan.isActive === true &&
+            (!plan.projectId || plan.projectId === websiteId)
         ) || false;
-    }, [subscriptionData]);
+    }, [subscriptionData, websiteId]);
 
     const hasMaintenanceBilling = useMemo(() => {
         return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
-            plan.billingId === (BILLING_IDS as any)?.MAINTANANCE?.billingId && plan.isActive === true
+            plan.billingId === (BILLING_IDS as any)?.MAINTANANCE?.billingId && 
+            plan.isActive === true &&
+            (!plan.projectId || plan.projectId === websiteId)
         ) || false;
-    }, [subscriptionData]);
+    }, [subscriptionData, websiteId]);
 
     // Helper function to generate tab button className
     const getTabButtonClass = (isDisabled: boolean, isActive: boolean) => {
@@ -111,9 +115,9 @@ export default function WebsiteDetailsPage() {
                             </button> */}
                             <button
                                 onClick={() => setActiveTab('analytics')}
-                                disabled={!hasAnalyticsBilling}
-                                title={!hasAnalyticsBilling ? "Analytics requires Analytics billing" : ""}
-                                className={getTabButtonClass(!hasAnalyticsBilling, activeTab === 'analytics')}
+                                disabled={!(hasAnalyticsBilling || hasMaintenanceBilling)}
+                                title={!(hasAnalyticsBilling || hasMaintenanceBilling) ? "Analytics requires Analytics or Maintenance billing" : ""}
+                                className={getTabButtonClass(!(hasAnalyticsBilling || hasMaintenanceBilling), activeTab === 'analytics')}
                             >
                                 Analytics
                             </button>
@@ -161,7 +165,7 @@ export default function WebsiteDetailsPage() {
                     </div>
 
                     {/* Tab Content */}
-                    <div className="py-6">
+                    <div className="py-6 pb-0">
                         {activeTab === 'overview' && <OverviewTab websiteId={websiteId} />}
                         {activeTab === 'analytics' && <AnalyticsTab />}
                         {activeTab === 'domain' && <DomainTab />}

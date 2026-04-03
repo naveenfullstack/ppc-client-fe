@@ -48,6 +48,7 @@ export default function SetupTab() {
     // Maintain website form state
     const [framework, setFramework] = useState("");
     const [customFramework, setCustomFramework] = useState("");
+    const [websiteUrl, setWebsiteUrl] = useState("");
     const [loginUrl, setLoginUrl] = useState("");
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
@@ -166,6 +167,7 @@ export default function SetupTab() {
             return framework !== '';
         }
         if (currentStep === 4 && buildType === 'maintain') {
+            if (!websiteUrl.trim()) return false;
             if (!noCredentials) {
                 return loginUrl.trim() !== '' && username.trim() !== '' && password.trim() !== '';
             }
@@ -276,9 +278,9 @@ export default function SetupTab() {
 
             const finalFramework = framework === 'Other' ? customFramework : framework;
 
-            const credentialsNote = noCredentials 
-                ? 'Credentials Provided: No' 
-                : `Login URL: ${loginUrl}\nUsername: ${username}\nPassword: Provided`;
+            const credentialsNote = noCredentials
+                ? 'Credentials Provided: No'
+                : `Website URL: https://${websiteUrl}\nLogin URL: ${loginUrl}\nUsername: ${username}\nPassword: Provided`;
 
             const notes = `
 Framework/CMS: ${finalFramework}
@@ -304,7 +306,7 @@ Other Information: ${otherInfo || 'N/A'}
                 },
                 process: [
                     {
-                        name: "Analysing Current Website",
+                        name: "Generating Work Plan",
                         isCompleted: false,
                         attachments: [],
                         approvelRequired: false,
@@ -557,7 +559,7 @@ Other Information: ${otherInfo || 'N/A'}
             )}
 
             {buildType === 'maintain' && currentStep === 3 && (
-                <MaintainFrameworkStep 
+                <MaintainFrameworkStep
                     framework={framework}
                     setFramework={setFramework}
                     customFramework={customFramework}
@@ -566,7 +568,9 @@ Other Information: ${otherInfo || 'N/A'}
             )}
 
             {buildType === 'maintain' && currentStep === 4 && (
-                <MaintainCredentialsStep 
+                <MaintainCredentialsStep
+                    websiteUrl={websiteUrl}
+                    setWebsiteUrl={setWebsiteUrl}
                     loginUrl={loginUrl}
                     setLoginUrl={setLoginUrl}
                     username={username}

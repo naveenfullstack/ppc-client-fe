@@ -9,12 +9,16 @@ import { useMultipleBilling } from '@/shared/hooks/useMultipleBilling';
 import DashboardLayout from '@/shared/layouts/DashboardLayout';
 import { HiOutlineArrowLeft as ArrowLeftIcon } from 'react-icons/hi2';
 import React from 'react';
+import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
+import { useToast } from '@/shared/components/alerts';
 
 export default function AllSubscriptionsPage() {
     const router = useRouter();
+    const { success, error } = useToast();
     const { data: workspacesData } = useWorkspaces();
     const [selectedWorkspace, setSelectedWorkspace] = useState<any>(null);
-    const { data: subscriptionData, isLoading: loadingSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
+    const { data: subscriptionData, isLoading: loadingSubscription, refetch: refetchSubscription } = useSubscription(selectedWorkspace?.subscriptionId);
+    const [isReactivating, setIsReactivating] = useState<string | null>(null);
 
     // Collect all billing IDs from subscription plans only
     const billingIds = React.useMemo(() => {
@@ -46,6 +50,17 @@ export default function AllSubscriptionsPage() {
         });
     }, [multipleBillingData]);
 
+    const validSubscriptionPlans = React.useMemo(() => {
+        if (!subscriptionData?.billing?.subscriptionPlans) return [];
+        return subscriptionData.billing.subscriptionPlans.filter((subscriptionPlan: any) => {
+            const billing = displayableBillings.find((b: any) => b.billingId === subscriptionPlan.billingId || b.billingId === subscriptionPlan.planId);
+            if (!billing) return false;
+            const currentPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
+            const activePlan = billing.plans.find((plan: any) => plan.id === currentPlanId) || billing.plans[0];
+            return !!activePlan;
+        });
+    }, [subscriptionData?.billing?.subscriptionPlans, displayableBillings]);
+
     useEffect(() => {
         const saved = Cookies.get('pepcut_selected_workspace');
         if (saved && workspacesData?.workspaces) {
@@ -66,6 +81,33 @@ export default function AllSubscriptionsPage() {
         router.push(`/dashboard/billing/plans/${billingId}?planId=${planId}`);
     };
 
+    const handleReactivate = async (plan: any) => {
+        if (!selectedWorkspace?.workspaceId) return;
+
+        setIsReactivating(plan.billingId);
+        try {
+            const payload: any = {
+                workspaceId: selectedWorkspace.workspaceId,
+                billingId: plan.billingId
+            };
+            
+            if (plan.appId) payload.appId = plan.appId;
+            if (plan.projectId) payload.projectId = plan.projectId;
+
+            const response = await apiClient.post(API_ENDPOINTS.REACTIVATE_APP, payload);
+
+            if (response.data.success) {
+                success('Subscription reactivated successfully');
+                refetchSubscription();
+            }
+        } catch (err: any) {
+            console.error('Failed to reactivate subscription:', err);
+            error(err.response?.data?.message || 'Failed to reactivate subscription');
+        } finally {
+            setIsReactivating(null);
+        }
+    };
+
     return (
         <DashboardLayout className="p-6 bg-gray-50">
             <div className="space-y-6">
@@ -80,7 +122,7 @@ export default function AllSubscriptionsPage() {
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">All Subscription Plans</h1>
                         <p className="text-sm text-gray-500 mt-1">
-                            {displayableBillings.length || 0} {displayableBillings.length === 1 ? 'subscription' : 'subscriptions'}
+                            {validSubscriptionPlans.length || 0} {validSubscriptionPlans.length === 1 ? 'subscription' : 'subscriptions'}
                         </p>
                     </div>
                 </div>
@@ -94,14 +136,12 @@ export default function AllSubscriptionsPage() {
                                 <p className="text-sm text-gray-500">Loading subscriptions...</p>
                             </div>
                         </div>
-                    ) : displayableBillings.length > 0 ? (
+                    ) : validSubscriptionPlans.length > 0 ? (
                         <div className="space-y-4">
-                            {displayableBillings
-                                .map((billing) => {
-                                // Find matching plan from subscription data
-                                const subscriptionPlan = subscriptionData?.billing?.subscriptionPlans?.find(
-                                    (plan: any) => plan.billingId === billing.billingId || plan.planId === billing.billingId
-                                );
+                            {validSubscriptionPlans.map((subscriptionPlan: any, index: number) => {
+                                // Find matching plan from multipleBillingData
+                                const billing = displayableBillings.find((b: any) => b.billingId === subscriptionPlan.billingId || b.billingId === subscriptionPlan.planId);
+                                if (!billing) return null;
 
                                 // Get current plan from billing.plans array
                                 const targetPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
@@ -113,8 +153,27 @@ export default function AllSubscriptionsPage() {
                                 // Determine if subscription is annual
                                 const isAnnual = subscriptionPlan?.isAnnual || false;
 
+                                // Determine if it can be reactivated
+                                const validUntil = subscriptionPlan?.oldPlanBillingDateEnd || subscriptionPlan?.nextBillingDate;
+                                const canReactivate = subscriptionPlan && !subscriptionPlan.isActive && validUntil && new Date(validUntil) > new Date();
+
+                                // Check if there are multiple subscriptions with this billingId
+                                const hasMultiple = (subscriptionData?.billing?.subscriptionPlans?.filter((p: any) => p.billingId === subscriptionPlan.billingId) ?? []).length > 1;
+
+                                // Find project or app name if applicable
+                                let projectName = null;
+                                if (hasMultiple && selectedWorkspace) {
+                                    if (subscriptionPlan.projectId) {
+                                        const project = selectedWorkspace.websites?.find((w: any) => w.id === subscriptionPlan.projectId);
+                                        if (project?.name) projectName = project.name;
+                                    } else if (subscriptionPlan.appId) {
+                                        const app = selectedWorkspace.apps?.find((a: any) => a.id === subscriptionPlan.appId);
+                                        if (app?.name) projectName = app.name;
+                                    }
+                                }
+
                                 return (
-                                    <div key={billing.billingId} className="bg-white border border-gray-200 rounded-lg p-4">
+                                    <div key={`${billing.billingId}-${currentPlan?.id}-${subscriptionPlan.projectId || subscriptionPlan.appId || index}`} className="bg-white border border-gray-200 rounded-lg p-4">
                                         <div className="flex items-center justify-between">
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2 mb-1">
@@ -135,6 +194,14 @@ export default function AllSubscriptionsPage() {
                                                         {billing.billingName}
                                                     </p>
                                                 )}
+                                                
+                                                {/* Show Project ID or App ID if there are multiple with the same billing ID */}
+                                                {hasMultiple && (subscriptionPlan.projectId || subscriptionPlan.appId) && (
+                                                    <p className="text-xs text-gray-500 mt-1 font-mono">
+                                                        {projectName ? `Project: ${projectName}` : `Project ID: ${subscriptionPlan.projectId || subscriptionPlan.appId}`}
+                                                    </p>
+                                                )}
+
                                                 {subscriptionPlan && !subscriptionPlan.isActive && subscriptionPlan.oldPlanBillingDateEnd && (
                                                     <p className="text-xs text-red-600 mt-1 font-medium">
                                                         Valid until {new Date(subscriptionPlan.oldPlanBillingDateEnd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -178,13 +245,23 @@ export default function AllSubscriptionsPage() {
                                                         }
                                                     })()}
                                                 </div>
-                                                <button
-                                                    onClick={() => handleUpgrade(billing.billingId, currentPlan?.id || '')}
-                                                    disabled={subscriptionPlan && !subscriptionPlan.isActive}
-                                                    className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                                                >
-                                                    {subscriptionPlan && !subscriptionPlan.isActive ? 'Cancelled' : 'Upgrade'}
-                                                </button>
+                                                {canReactivate ? (
+                                                    <button
+                                                        onClick={() => handleReactivate(subscriptionPlan)}
+                                                        disabled={isReactivating === billing.billingId}
+                                                        className="px-4 py-2 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    >
+                                                        {isReactivating === billing.billingId ? 'Reactivating...' : 'Reactivate'}
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => handleUpgrade(billing.billingId, currentPlan?.id || '')}
+                                                        disabled={subscriptionPlan && !subscriptionPlan.isActive}
+                                                        className="px-4 py-2 text-sm font-medium bg-primary text-white rounded hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    >
+                                                        {subscriptionPlan && !subscriptionPlan.isActive ? 'Cancelled' : 'Change Plan'}
+                                                    </button>
+                                                )}
                                             </div>
                                         </div>
                                     </div>

@@ -30,6 +30,7 @@ function CheckoutPageContent() {
     const trial = searchParams.get('trial') === 'true';
     const navigateTo = searchParams.get('navigateTo');
     const isWorkRequest = searchParams.get('isWorkRequest') === 'true';
+    const oneTime = searchParams.get('oneTime') === 'true'; // One-time payment flag from URL (default: false for subscriptions)
 
     const resolveNavigateTo = (defaultTarget: string) => navigateTo || defaultTarget;
 
@@ -256,6 +257,11 @@ function CheckoutPageContent() {
             return;
         }
 
+        // If this is a work request, delegate to handleWorkRequestCheckout instead
+        if (isWorkRequest) {
+            return handleWorkRequestCheckout(paypalTransactionId, amount);
+        }
+
         setInstalling(true);
         setPaymentLoading(true);
         setInstallError('');
@@ -325,7 +331,18 @@ function CheckoutPageContent() {
                 }
             }
 
-            const response = await apiClient.post(API_ENDPOINTS.INSTALL_APP, payload);
+            // Use correct API based on billing type
+            let apiEndpoint: string;
+            if (oneTime) {
+                // One-time payment - use ONE_TIME_PAYMENT API
+                apiEndpoint = API_ENDPOINTS.ONE_TIME_PAYMENT;
+                payload.amount = summaryAmount; // Ensure amount is set for one-time payments
+            } else {
+                // Subscription - use INSTALL_APP API
+                apiEndpoint = API_ENDPOINTS.INSTALL_APP;
+            }
+
+            const response = await apiClient.post(apiEndpoint, payload);
 
             if (response.data) {
                 // Success - navigate to configured URL if present
@@ -349,6 +366,11 @@ function CheckoutPageContent() {
         if (!workspaceId || !billingId || !planId || !currentPlanId) {
             setInstallError('Missing required parameters for plan change');
             return;
+        }
+
+        // If this is a work request, delegate to handleWorkRequestCheckout instead
+        if (isWorkRequest) {
+            return handleWorkRequestCheckout(paypalTransactionId, amount);
         }
 
         setPaymentLoading(true);
@@ -423,7 +445,18 @@ function CheckoutPageContent() {
                 }
             }
 
-            const response = await apiClient.post(API_ENDPOINTS.CHNAGE_PLAN, payload);
+            // Use correct API based on billing type
+            let apiEndpoint: string;
+            if (oneTime) {
+                // One-time payment - use ONE_TIME_PAYMENT API
+                apiEndpoint = API_ENDPOINTS.ONE_TIME_PAYMENT;
+                payload.amount = summaryAmount; // Ensure amount is set for one-time payments
+            } else {
+                // Subscription - use CHNAGE_PLAN API
+                apiEndpoint = API_ENDPOINTS.CHNAGE_PLAN;
+            }
+
+            const response = await apiClient.post(apiEndpoint, payload);
 
             if (response.data) {
                 // Success - navigate to configured URL if present
@@ -444,10 +477,14 @@ function CheckoutPageContent() {
         }
     };
 
-    const handleWorkRequestCheckout = async () => {
+    const handleWorkRequestCheckout = async (paypalTransactionId?: string, amount?: string) => {
         setInstalling(true);
         setPaymentLoading(true);
         setInstallError('');
+
+        let paymentId: string | null = null;
+        let refundTransactionId: string | null = null;
+        let refundAmount: string | null = null;
 
         try {
             // Update billing information in user profile if modified
@@ -474,46 +511,164 @@ function CheckoutPageContent() {
                 }
             }
 
-            const oneTimePaymentPayload: any = {
-                workspaceId,
-                billingId,
-                planId,
-                amount: summaryAmount,
-            };
-
-            if (useAccountCredits) {
-                oneTimePaymentPayload.payByAccountCredits = true;
-            } else if (selectedPaymentToken) {
-                const selectedMethod = paymentMethods.find(pm => pm.token === selectedPaymentToken);
-                oneTimePaymentPayload.paymentMethod = {
-                    token: selectedPaymentToken,
-                    default: selectedMethod?.isDefault || false,
-                    secondary: !selectedMethod?.isDefault
-                };
-            } else if (!isFreePlan) {
-                throw new Error("No payment method selected.");
-            }
-
-            const oneTimePaymentRes = await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
-
-            const workRequestDataString = localStorage.getItem('workRequest');
-            if (workRequestDataString) {
-                const workRequestData = JSON.parse(workRequestDataString);
-                workRequestData.paymentInfo = [{
-                    id: oneTimePaymentRes.data?.paymentHistoryId,
+            // Scenario 1: One-time payment (service like website design)
+            if (oneTime) {
+                const oneTimePaymentPayload: any = {
+                    workspaceId,
+                    billingId,
+                    planId,
                     amount: summaryAmount,
-                }];
-                await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
-                localStorage.removeItem('workRequest');
-            }
+                };
 
-            window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+                // Handle payment for one-time service
+                if (useAccountCredits && !paypalTransactionId) {
+                    oneTimePaymentPayload.payByAccountCredits = true;
+                } else if (paypalTransactionId) {
+                    refundTransactionId = paypalTransactionId;
+                    refundAmount = amount || String(summaryAmount);
+                    oneTimePaymentPayload.amount = amount ? parseFloat(amount) : undefined;
+                    oneTimePaymentPayload.paymentMethod = {
+                        gateway: 'paypal',
+                        transactionId: paypalTransactionId,
+                    };
+                } else if (selectedPaymentToken) {
+                    const selectedMethod = paymentMethods.find(pm => pm.token === selectedPaymentToken);
+                    oneTimePaymentPayload.paymentMethod = {
+                        token: selectedPaymentToken,
+                        default: selectedMethod?.isDefault || false,
+                        secondary: !selectedMethod?.isDefault
+                    };
+                } else if (!isFreePlan) {
+                    throw new Error("No payment method selected.");
+                }
+
+                // Call ONE_TIME_PAYMENT API for service purchases
+                const oneTimePaymentRes = await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
+                
+                if (!oneTimePaymentRes.data) {
+                    throw new Error('Failed to process one-time payment');
+                }
+
+                paymentId = oneTimePaymentRes.data?.paymentHistoryId;
+
+                // After payment is successful, create work request
+                const workRequestDataString = localStorage.getItem('workRequest');
+                if (workRequestDataString) {
+                    const workRequestData = JSON.parse(workRequestDataString);
+                    if (paymentId) {
+                        workRequestData.paymentInfo = [{
+                            id: paymentId,
+                            amount: summaryAmount,
+                        }];
+                    }
+                    await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
+                    localStorage.removeItem('workRequest');
+                }
+
+                // Navigate after successful payment + work request
+                window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+            } else {
+                // Scenario 2: Work request with subscription (projectId or appId + billingId + planId)
+                // This means install subscription first, then create work request
+                const hasSubscriptionParams = (localProjectId || localAppId) && billingId && planId;
+                
+                if (hasSubscriptionParams) {
+                    // Determine if it's workspace or app/project subscription
+                    const isWorkspaceSubscription = !localAppId && !localProjectId;
+
+                    // Step 1: Build subscription payload
+                    const subscriptionPayload: any = {
+                        workspaceId,
+                        workspace: isWorkspaceSubscription,
+                        billingId,
+                        planId,
+                        isAnnual: billingCycle === 'annually',
+                        isPayAsYouGo: isPayAsYouGoPlan
+                    };
+
+                    if (localAppId) {
+                        subscriptionPayload.appId = localAppId;
+                    }
+                    if (localProjectId) {
+                        subscriptionPayload.projectId = localProjectId;
+                    }
+
+                    // Handle payment for subscription
+                    if (useAccountCredits && !paypalTransactionId) {
+                        subscriptionPayload.payByAccountCredits = true;
+                        subscriptionPayload.amount = summaryAmount;
+                    } else if (paypalTransactionId) {
+                        refundTransactionId = paypalTransactionId;
+                        refundAmount = amount || String(summaryAmount);
+                        subscriptionPayload.amount = amount ? parseFloat(amount) : undefined;
+                        subscriptionPayload.paymentMethod = {
+                            gateway: 'paypal',
+                            transactionId: paypalTransactionId,
+                        };
+                    } else if (!isFreePlan && !isPayAsYouGoPlan) {
+                        if (!useNewPayment && selectedPaymentToken) {
+                            const selectedMethod = paymentMethods.find(pm => pm.token === selectedPaymentToken);
+                            subscriptionPayload.paymentMethod = {
+                                token: selectedPaymentToken,
+                                default: selectedMethod?.isDefault || false,
+                                secondary: !selectedMethod?.isDefault
+                            };
+                        }
+                    }
+
+                    // Determine which API to call: CHNAGE_PLAN if updating existing plan, INSTALL_APP if new subscription
+                    let subscriptionApiEndpoint: string;
+                    if (currentPlanId) {
+                        // User has existing plan - use CHNAGE_PLAN API
+                        subscriptionApiEndpoint = API_ENDPOINTS.CHNAGE_PLAN;
+                        subscriptionPayload.currentPlanId = currentPlanId;
+                    } else {
+                        // New subscription - use INSTALL_APP API
+                        subscriptionApiEndpoint = API_ENDPOINTS.INSTALL_APP;
+                    }
+
+                    // Call subscription API to add/update subscription to DB
+                    const subscriptionRes = await apiClient.post(subscriptionApiEndpoint, subscriptionPayload);
+                    
+                    if (!subscriptionRes.data) {
+                        throw new Error('Failed to process subscription');
+                    }
+
+                    paymentId = subscriptionRes.data?.paymentHistoryId;
+
+                    // Step 2: After subscription is successful, create work request
+                    const workRequestDataString = localStorage.getItem('workRequest');
+                    if (workRequestDataString) {
+                        const workRequestData = JSON.parse(workRequestDataString);
+                        if (paymentId) {
+                            workRequestData.paymentInfo = [{
+                                id: paymentId,
+                                amount: summaryAmount,
+                            }];
+                        }
+                        await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
+                        localStorage.removeItem('workRequest');
+                    }
+
+                    // Step 3: Navigate after successful subscription + work request
+                    window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+                } else {
+                    throw new Error('Missing required parameters for work request subscription');
+                }
+            }
 
         } catch (error: any) {
-            console.error('Work request submission error:', error);
-            setInstallError(error.response?.data?.message || 'Failed to process work request.');
-            setPaymentLoading(false);
+            console.error('Work request checkout error:', error);
+            // If payment was successful but work request failed, refund the payment
+            if (refundTransactionId && refundAmount) {
+                await handleRefund(refundTransactionId, refundAmount);
+            } else {
+                setInstallError(error.response?.data?.message || 'Failed to process work request. Please try again.');
+            }
+        } finally {
             setInstalling(false);
+            setPaymentLoading(false);
+            setIsCardFormVisible(false);
         }
     };
 
@@ -605,6 +760,7 @@ function CheckoutPageContent() {
                     setSelectedPlanDetails(null);
                 }
             } catch (error) {
+                console.error('Failed to fetch billing details:', error);
                 setSelectedPlanDetails(null);
             }
         };
@@ -1170,46 +1326,12 @@ function CheckoutPageContent() {
                                                 transactionId = capture.id || '';
                                                 amount = capture.amount?.value || '';
 
-                                                const oneTimePaymentPayload: any = {
-                                                    workspaceId,
-                                                    billingId,
-                                                    planId,
-                                                    amount: amount ? parseFloat(amount) : undefined,
-                                                    paymentMethod: 'paypal',
-                                                    gateway: 'paypal',
-                                                    transactionId,
-                                                };
-
-                                                if (localAppId) {
-                                                    oneTimePaymentPayload.appId = localAppId;
-                                                }
-                                                if (localProjectId) {
-                                                    oneTimePaymentPayload.projectId = localProjectId;
-                                                }
-
-                                                const oneTimePaymentRes = await apiClient.post(API_ENDPOINTS.ONE_TIME_PAYMENT, oneTimePaymentPayload);
-
                                                 if (isWorkRequest) {
-                                                    const workRequestDataString = localStorage.getItem('workRequest');
-                                                    if (workRequestDataString) {
-                                                        const workRequestData = JSON.parse(workRequestDataString);
-                                                        workRequestData.paymentInfo = [{
-                                                            id: oneTimePaymentRes.data?.paymentHistoryId || transactionId,
-                                                            amount: parseFloat(amount)
-                                                        }];
-                                                        await apiClient.post(API_ENDPOINTS.WORK_REQ, workRequestData);
-                                                        localStorage.removeItem('workRequest');
-                                                    }
-                                                    window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
-                                                    return;
-                                                }
-
-                                                if (currentPlanId) {
+                                                    await handleWorkRequestCheckout(transactionId, amount);
+                                                } else if (currentPlanId) {
                                                     await handleChangePlan(transactionId, amount);
-                                                } else if (localAppId || localProjectId) {
-                                                    await handleInstallApp(transactionId, amount);
                                                 } else {
-                                                    window.location.href = resolveNavigateTo(navigateTo || '/dashboard');
+                                                    await handleInstallApp(transactionId, amount);
                                                 }
                                             } else {
                                                 throw new Error("PayPal payment capture failed or returned empty.");

@@ -126,6 +126,7 @@ export const API_ENDPOINTS = {
   INSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/install`,
   CHNAGE_PLAN: `${API_BASE_URLS.MAIN}/billing/apps/change-plan`,
   UNINSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/unsubscribe`,
+  REACTIVATE_APP: `${API_BASE_URLS.MAIN}/billing/apps/reactivate`,
 
   // Password Manager
   PASSWORDS: `${API_BASE_URLS.MAIN}/main/passwords/`,

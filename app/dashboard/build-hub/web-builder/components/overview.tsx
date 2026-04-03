@@ -236,6 +236,8 @@ export default function OverviewTab({ websiteId }: OverviewTabProps) {
                                     isUpdating={isUpdating}
                                     handleUpdateProcess={handleUpdateProcess}
                                     setCommentInputs={setCommentInputs}
+                                    title="Automated Website Creation"
+                                    description="Sit back and relax. Our AI is autonomously building and configuring your website. Track the real-time progress below; we'll notify you if any approvals are needed."
                                 />
                             );
                         }
@@ -251,6 +253,8 @@ export default function OverviewTab({ websiteId }: OverviewTabProps) {
                                         isUpdating={isUpdating}
                                         handleUpdateProcess={handleUpdateProcess}
                                         setCommentInputs={setCommentInputs}
+                                        title="Automated Website Creation"
+                                        description="Sit back and relax. Our AI is autonomously building and configuring your website. Track the real-time progress below; we'll notify you if any approvals are needed."
                                     />
                                 );
                             }
@@ -263,6 +267,8 @@ export default function OverviewTab({ websiteId }: OverviewTabProps) {
                                         isUpdating={isUpdating}
                                         handleUpdateProcess={handleUpdateProcess}
                                         setCommentInputs={setCommentInputs}
+                                        title="Automated Website Maintenance"
+                                        description = "Your website maintenance is underway. Our AI is actively working on updates and improvements. Monitor the progress in real-time, and we'll alert you if any approvals are needed."
                                     />
                                 );
                             }

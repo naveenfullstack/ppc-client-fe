@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FaCheckCircle, FaPaperclip, FaRegClock } from "react-icons/fa";
 import { DevRequest } from "./activeProject/ActiveProject";
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 
 const ProcessTimer = ({ createdDate, isCompleted, lastUpdatedDate }: { createdDate: string, isCompleted: boolean, lastUpdatedDate: string }) => {
     const [elapsed, setElapsed] = useState("");
@@ -33,6 +34,8 @@ interface AutomatedWebsiteCreationProps {
     isUpdating: boolean;
     handleUpdateProcess: (requestId: string, processId: string, payload: any) => void;
     setCommentInputs: React.Dispatch<React.SetStateAction<{ [key: string]: string }>>;
+    title: string;
+    description: string;
 }
 
 export default function AutomatedWebsiteCreation({
@@ -40,19 +43,80 @@ export default function AutomatedWebsiteCreation({
     commentInputs,
     isUpdating,
     handleUpdateProcess,
-    setCommentInputs
+    setCommentInputs,
+    title,
+    description
 }: AutomatedWebsiteCreationProps) {
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    // Get current processing step
+    const currentStep = activeWebsiteRequest?.process?.find((step: any) => !step.isCompleted);
+
+    // Auto-scroll to bottom when a new process step is added
+    useEffect(() => {
+        if (scrollContainerRef.current) {
+            const container = scrollContainerRef.current;
+            container.scrollTo({
+                top: container.scrollHeight,
+                behavior: 'smooth'
+            });
+        }
+    }, [activeWebsiteRequest?.process?.length]);
+
     return (
         <div className="p-6 bg-white rounded-lg border border-gray-200 max-w-4xl">
             <div className="mb-6 border-b border-gray-100 pb-5">
-                <h2 className="text-lg font-semibold text-gray-900">Automated Website Creation</h2>
-                <p className="text-sm text-gray-500 mt-0">Sit back and relax. Our AI is autonomously building and configuring your website. Track the real-time progress below; we'll notify you if any approvals are needed.</p>
+                <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+                <p className="text-sm text-gray-500 mt-0">{description}</p>
             </div>
             <div className="grid md:grid-cols-2 gap-8 items-start mt-4">
-                <div className="flex items-center justify-center bg-gray-50/50 rounded-2xl border border-gray-100/50 py-8">
-                    <video src="/lottie/ai.mp4" style={{ width: "300px", height: "300px" }} autoPlay loop muted />
+                <div className="flex flex-col justify-between bg-gradient-to-br from-gray-50/70 to-blue-50/40 rounded-2xl border border-gray-100/50 py-8 px-6 h-full min-h-[530px]">
+                    {/* AI Animation */}
+                    <div className="flex items-center justify-center">
+                        <DotLottieReact
+                            src="/lottie/ai-code.lottie"
+                            loop
+                            autoplay
+                            style={{ width: "330px", height: "330px" }}
+                        />
+                    </div>
+
+                    {/* Current Activity */}
+                    <div className="w-full space-y-4">
+                        {/* Status Badge */}
+                        <div className="flex items-center justify-center gap-2">
+                            <div className="flex gap-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></div>
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse animation-delay-100"></div>
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse animation-delay-200"></div>
+                            </div>
+                            <span className="text-xs font-semibold text-blue-600 uppercase tracking-widest">Processing</span>
+                        </div>
+
+                        {/* Current Step Highlight */}
+                        {currentStep ? (
+                            <div className="bg-white rounded-lg border border-blue-100 p-3">
+                                <p className="text-xs text-gray-500 font-medium mb-1">Currently working on:</p>
+                                <h3 className="text-sm font-semibold text-gray-900">{currentStep.name}</h3>
+                                <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
+                                    <ProcessTimer
+                                        createdDate={currentStep.createdDate}
+                                        isCompleted={currentStep.isCompleted}
+                                        lastUpdatedDate={currentStep.lastUpdatedDate}
+                                    />
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-lg border border-green-100 p-3 text-center">
+                                <p className="text-xs text-green-600 font-semibold">Finalizing your website...</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
-                <div className="flex flex-col gap-2 max-h-[530px] overflow-y-auto pr-2 custom-scrollbar">
+                <div 
+                    ref={scrollContainerRef}
+                    className="flex flex-col gap-2 max-h-[530px] overflow-y-auto pr-2 custom-scrollbar"
+                >
                     {activeWebsiteRequest?.process?.map((step: any, index: number) => (
                         <div key={step.processId || index} className="p-4 border border-gray-200 rounded-xl bg-white flex flex-col gap-3">
                             <div className="flex gap-4">
@@ -94,6 +158,23 @@ export default function AutomatedWebsiteCreation({
                                             <FaPaperclip className="text-gray-400" /> {file.fileName || file.FileName}
                                         </a>
                                     ))}
+                                </div>
+                            )}
+
+                            {step.url && (
+                                <div className="flex gap-2 mt-0 ml-9">
+                                    <a 
+                                        href={step.url} 
+                                        target="_blank" 
+                                        rel="noopener noreferrer" 
+                                        className="flex items-center gap-1.5 text-xs bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100 text-blue-600 transition-colors font-medium"
+                                        title={step.url}
+                                    >
+                                        <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4m-4-6l6-6m0 0H9m7 0v7" />
+                                        </svg>
+                                        {step.url}
+                                    </a>
                                 </div>
                             )}
 

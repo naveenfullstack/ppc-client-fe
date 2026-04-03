@@ -1,13 +1,14 @@
 import React from "react";
+import Image from "next/image";
 
 export const maintainFrameworks = [
-    { id: 'WordPress', name: 'WordPress', icon: '📝' },
-    { id: 'Shopify', name: 'Shopify', icon: '🛍️' },
-    { id: 'React', name: 'React', icon: '⚛️' },
-    { id: 'Next.js', name: 'Next.js', icon: '▲' },
-    { id: 'Node.js', name: 'Node.js', icon: '🟢' },
-    { id: 'PHP', name: 'PHP / Laravel', icon: '🐘' },
-    { id: 'Other', name: 'Other', icon: '⚙️' },
+    { id: 'WordPress', name: 'WordPress', icon: '/images/icons/logos/WordPress.png' },
+    { id: 'Shopify', name: 'Shopify', icon: '/images/icons/logos/shopify-logo.svg' },
+    { id: 'Wix', name: 'Wix', icon: '/images/icons/logos/wix.svg' },
+    { id: 'Webflow', name: 'Webflow', icon: '/images/icons/logos/webflow.svg' },
+    { id: 'Framer', name: 'Framer', icon: '/images/icons/logos/framer.svg' },
+    { id: 'Squarespace', name: 'Squarespace', icon: '/images/icons/logos/squarespace.svg' },
+    { id: 'Code', name: 'code', icon: '/images/icons/logos/code.svg' },
 ];
 
 interface MaintainFrameworkStepProps {
@@ -41,7 +42,13 @@ export function MaintainFrameworkStep({
                                 : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                         }`}
                     >
-                        <span className="text-3xl mb-2">{fw.icon}</span>
+                        <Image
+                            src={fw.icon}
+                            alt={fw.name}
+                            width={48}
+                            height={48}
+                            className="mb-2"
+                        />
                         <span className={`text-sm font-medium ${framework === fw.id ? "text-blue-900" : "text-gray-700"}`}>
                             {fw.name}
                         </span>
