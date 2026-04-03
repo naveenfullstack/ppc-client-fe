@@ -74,7 +74,7 @@ export default function AutomatedWebsiteCreation({
                     {/* AI Animation */}
                     <div className="flex items-center justify-center">
                         <DotLottieReact
-                            src="/lottie/ai-code.lottie"
+                            src="/lottie/ai.lottie"
                             loop
                             autoplay
                             style={{ width: "330px", height: "330px" }}
