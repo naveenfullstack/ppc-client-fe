@@ -74,10 +74,17 @@ export default function BillingPage() {
     const validSubscriptionPlans = React.useMemo(() => {
         if (!subscriptionData?.billing?.subscriptionPlans) return [];
         return subscriptionData.billing.subscriptionPlans.filter((subscriptionPlan: any) => {
+            // Exclude one-time payment plans (they are service purchases, not subscriptions)
+            if (subscriptionPlan.oneTime === true) return false;
+            
             const billing = displayableBillings.find((b: any) => b.billingId === subscriptionPlan.billingId || b.billingId === subscriptionPlan.planId);
             if (!billing) return false;
             const currentPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
             const activePlan = billing.plans.find((plan: any) => plan.id === currentPlanId) || billing.plans[0];
+            
+            // Also exclude if the actual plan has oneTime: true
+            if (activePlan?.oneTime === true) return false;
+            
             return !!activePlan;
         });
     }, [subscriptionData?.billing?.subscriptionPlans, displayableBillings]);

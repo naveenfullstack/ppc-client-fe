@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { GoogleOAuthProvider, GoogleLogin, CredentialResponse } from '@react-oauth/google';
 import { apiClient, API_ENDPOINTS, CLIENT_BASE_URL, LoginRequest, SignupRequest, GoogleAuthRequest, AuthResponse } from "@/shared/config/api";
 import { setAuthToken, setUser, validateToken, isAuthenticated, logout } from "@/shared/utils/auth";
+import { saveWorkspace } from "@/shared/utils/workspaceGuard";
 import Loader from "@/shared/components/loaders/Loader";
 import { useVisitorTracking } from "@/shared/hooks/useVisitorTracking";
 import AuthCarousel from "../../shared/components/AuthCarousel";
@@ -20,6 +21,7 @@ function AuthContent() {
   const password = searchParams.get("password") || "";
   const navigateTo = searchParams.get("navigateTo") || "";
   const hash = searchParams.get("hash") || "";
+  const workspaceIdParam = searchParams.get("workspaceId") || "";
 
   const [login, setLogin] = useState(page !== "signup");
   const [showPassword, setShowPassword] = useState(false);
@@ -30,6 +32,20 @@ function AuthContent() {
 
   // Ref for Google button
   const googleButtonRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * Helper function to set selected workspace from parameter if it exists and user has multiple workspaces
+   */
+  const setSelectedWorkspaceFromParam = (user: any): void => {
+    if (workspaceIdParam && user?.workspaces && user.workspaces.length > 1) {
+      const matchedWorkspace = user.workspaces.find(
+        (ws: any) => ws.workspaceId === workspaceIdParam
+      );
+      if (matchedWorkspace) {
+        saveWorkspace(matchedWorkspace);
+      }
+    }
+  };
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
@@ -93,6 +109,7 @@ function AuthContent() {
           if (decoded) {
             setAuthToken(response.data.token);
             setUser(response.data.user);
+            setSelectedWorkspaceFromParam(response.data.user);
             sessionStorage.removeItem('navigateTo');
 
             // Navigate to specified path or default
@@ -116,7 +133,7 @@ function AuthContent() {
     };
 
     autoLogin();
-  }, [router, emailParam, password, navigateTo, hash]);
+  }, [router, emailParam, password, navigateTo, hash, workspaceIdParam]);
 
   useEffect(() => {
     if (page === "signup") {
@@ -161,6 +178,7 @@ function AuthContent() {
         // Store token and user data
         setAuthToken(response.data.token);
         setUser(response.data.user);
+        setSelectedWorkspaceFromParam(response.data.user);
 
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
@@ -201,7 +219,9 @@ function AuthContent() {
       if (decoded) {
         // Store token and user data
         setAuthToken(response.data.token);
-        setUser(response.data.user);        sessionStorage.removeItem('navigateTo');
+        setUser(response.data.user);
+        setSelectedWorkspaceFromParam(response.data.user);
+        sessionStorage.removeItem('navigateTo');
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces
@@ -273,7 +293,9 @@ function AuthContent() {
       if (decoded) {
         // Store token and user data
         setAuthToken(response.data.token);
-        setUser(response.data.user);        sessionStorage.removeItem('navigateTo');
+        setUser(response.data.user);
+        setSelectedWorkspaceFromParam(response.data.user);
+        sessionStorage.removeItem('navigateTo');
         // Check if user has workspaces
         if (!response.data.user.workspaces || response.data.user.workspaces.length === 0) {
           // Navigate to create workspace if no workspaces

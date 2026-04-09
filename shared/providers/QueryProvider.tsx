@@ -9,7 +9,6 @@ export default function QueryProvider({ children }: { children: ReactNode }) {
         defaultOptions: {
             queries: {
                 staleTime: API_CACHE_ENABLED ? 5 * 60 * 1000 : 0,
-                cacheTime: API_CACHE_ENABLED ? 10 * 60 * 1000 : 0,
                 gcTime: API_CACHE_ENABLED ? 10 * 60 * 1000 : 0,
                 refetchOnWindowFocus: false,
                 retry: 1,

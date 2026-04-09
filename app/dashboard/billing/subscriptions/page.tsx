@@ -53,10 +53,17 @@ export default function AllSubscriptionsPage() {
     const validSubscriptionPlans = React.useMemo(() => {
         if (!subscriptionData?.billing?.subscriptionPlans) return [];
         return subscriptionData.billing.subscriptionPlans.filter((subscriptionPlan: any) => {
+            // Exclude one-time payment plans (they are service purchases, not subscriptions)
+            if (subscriptionPlan.oneTime === true) return false;
+
             const billing = displayableBillings.find((b: any) => b.billingId === subscriptionPlan.billingId || b.billingId === subscriptionPlan.planId);
             if (!billing) return false;
             const currentPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
             const activePlan = billing.plans.find((plan: any) => plan.id === currentPlanId) || billing.plans[0];
+
+            // Also exclude if the actual plan has oneTime: true
+            if (activePlan?.oneTime === true) return false;
+
             return !!activePlan;
         });
     }, [subscriptionData?.billing?.subscriptionPlans, displayableBillings]);
@@ -90,7 +97,7 @@ export default function AllSubscriptionsPage() {
                 workspaceId: selectedWorkspace.workspaceId,
                 billingId: plan.billingId
             };
-            
+
             if (plan.appId) payload.appId = plan.appId;
             if (plan.projectId) payload.projectId = plan.projectId;
 
@@ -145,7 +152,7 @@ export default function AllSubscriptionsPage() {
 
                                 // Get current plan from billing.plans array
                                 const targetPlanId = subscriptionPlan?.planId || billing.plans[0]?.id;
-                                
+
                                 const currentPlan = billing.plans?.find?.(
                                     (plan: any) => plan.id === targetPlanId
                                 ) || billing.plans?.[0];
@@ -194,7 +201,7 @@ export default function AllSubscriptionsPage() {
                                                         {billing.billingName}
                                                     </p>
                                                 )}
-                                                
+
                                                 {/* Show Project ID or App ID if there are multiple with the same billing ID */}
                                                 {hasMultiple && (subscriptionPlan.projectId || subscriptionPlan.appId) && (
                                                     <p className="text-xs text-gray-500 mt-1 font-mono">

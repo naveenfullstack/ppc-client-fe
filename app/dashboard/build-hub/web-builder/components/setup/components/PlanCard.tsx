@@ -169,7 +169,8 @@ export default function PlanCard({
             <div className="mb-2 flex items-start">
                 {billingCycle === "annual" &&
                 plan.annualPrice &&
-                plan.annualPrice > 0 ? (
+                plan.annualPrice > 0 &&
+                !plan.oneTime ? (
                     <p className="text-xs text-gray-600 mt-1">
                         Billed $
                         {parseFloat(plan.annualPrice.toString()).toLocaleString("en-US", {
@@ -181,6 +182,7 @@ export default function PlanCard({
                 ) : billingCycle === "monthly" &&
                   plan.annualPrice &&
                   plan.annualPrice > 0 &&
+                  !plan.oneTime &&
                   parseFloat(plan.monthlyPrice.toString()) * 12 >
                     parseFloat(plan.annualPrice.toString()) ? (
                     <p className="text-xs text-green-700 font-medium bg-green-50 px-2 py-0.5 rounded border border-green-200 mt-1">

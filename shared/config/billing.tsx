@@ -9,6 +9,15 @@ const ENV_BILLING_IDS = {
       business: '0de858b2-e179-4255-8561-8f488897618d',
       enterprice: "5e09c236-2b70-41d9-8490-cd9c592c800c"
     },
+    MAINTANANCE : {
+      billingId: '293f3942-d9b8-4c91-8c60-bfd6612ac124',
+    },
+    WEBSITE : {
+      billingId: '339b9b3b-dc6f-46f0-84d3-bb4742c9e469',
+    },
+    ANALYTICS : {
+      billingId: 'f661ff0f-ad43-4e1f-9e37-dddcd6d57180',
+    },
   },
   qa: {
     WORKSPACE: {

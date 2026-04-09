@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useMultipleBilling, Plan } from "@/shared/hooks/useMultipleBilling";
 import { BILLING_IDS } from "@/shared/config/billing";
-import { apiClient, API_ENDPOINTS, API_CACHE_ENABLED } from "@/shared/config/api";
 import { uploadToS3 } from "@/shared/utils/s3Upload";
-import { getAuthToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import {
     ProgressBar,
@@ -16,7 +14,6 @@ import {
     WebsitePlanSelection,
     WebsiteProjectInfo,
     WebsiteRequirements,
-    NavigationButtons,
     MaintainFrameworkStep,
     MaintainCredentialsStep
 } from "./components";
@@ -26,14 +23,22 @@ type BuildType = "new" | "maintain" | "analytics" | null;
 export default function SetupTab() {
     const router = useRouter();
     const pathname = usePathname();
+    const searchParams = useSearchParams();
 
     // Extract websiteId from URL (e.g., /dashboard/build-hub/web-builder/[id])
     const websiteId = pathname.split('/').pop();
 
+    // URL Parameters
+    const urlType = searchParams.get('type') as BuildType;
+    const urlBillingId = searchParams.get('billingId');
+    const urlPlanId = searchParams.get('planId');
+    const urlIsAnnual = searchParams.get('isAnnual') === 'true' ? true : false;
+    const hasUrlParams = !!(urlType || urlBillingId || urlPlanId);
+
     const [buildType, setBuildType] = useState<BuildType>(null);
     const [currentStep, setCurrentStep] = useState(1);
     const [selectedPlan, setSelectedPlan] = useState<string>('');
-    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>(urlIsAnnual ? 'annual' : 'monthly');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState("");
 
@@ -97,55 +102,136 @@ export default function SetupTab() {
         return sourceBilling?.plans?.find((plan: Plan) => plan.id === selectedPlan);
     })();
 
+    // Initialize from URL parameters - pre-populate and advance steps
+    useEffect(() => {
+        if (urlType && !buildType) {
+            setBuildType(urlType);
+            // If all params provided, start at step 3 (project details)
+            // Otherwise start at step 2 (plan selection)
+            if (urlBillingId && urlPlanId) {
+                setCurrentStep(3);
+                setSelectedPlan(urlPlanId);
+            } else {
+                setCurrentStep(2);
+            }
+        } else if (!urlType && urlBillingId && urlPlanId) {
+            // Only billing and plan provided, keep at step 1 (Build Type)
+            // Don't pre-select plan yet - wait for type selection
+            // Then check if billing ID matches
+        }
+    }, [urlType, urlBillingId, urlPlanId, buildType]);
+
+    // Handle auto-advance when type matches billing ID (for URL params without type)
+    useEffect(() => {
+        if (buildType && !urlType && urlBillingId && urlPlanId && currentStep === 1) {
+            // Check if billing ID matches selected type
+            let billingIdMatches = false;
+            if (buildType === 'new' && websiteBillingId && urlBillingId === websiteBillingId) {
+                billingIdMatches = true;
+            } else if (buildType === 'maintain' && maintenanceBillingId && urlBillingId === maintenanceBillingId) {
+                billingIdMatches = true;
+            } else if (buildType === 'analytics' && analyticsBillingId && urlBillingId === analyticsBillingId) {
+                billingIdMatches = true;
+            }
+
+            // If billing matches, skip plan selection and use URL plan
+            if (billingIdMatches) {
+                setSelectedPlan(urlPlanId);
+                setCurrentStep(3);
+            }
+            // Otherwise, let user see and select from plan selection
+        }
+    }, [buildType, urlType, urlBillingId, urlPlanId, maintenanceBillingId, analyticsBillingId, websiteBillingId, currentStep]);
+
     useEffect(() => {
         if (buildType === 'maintain' && maintenanceBilling?.plans?.length) {
-            const businessPlan = maintenanceBilling.plans.find(
-                (p: Plan) => p.name.toLowerCase() === 'business'
-            );
-            setSelectedPlan(businessPlan?.id || maintenanceBilling.plans[0]?.id || '');
+            // Only auto-select plan if it's not from URL params with matching billing
+            const shouldUseUrlPlan = !urlType && urlBillingId && urlPlanId && urlBillingId === maintenanceBillingId;
+            if (!shouldUseUrlPlan) {
+                const businessPlan = maintenanceBilling.plans.find(
+                    (p: Plan) => p.name.toLowerCase() === 'business'
+                );
+                setSelectedPlan(businessPlan?.id || maintenanceBilling.plans[0]?.id || '');
+            }
         }
-    }, [maintenanceBilling?.plans, buildType]);
+    }, [maintenanceBilling?.plans, buildType, urlType, urlBillingId, urlPlanId, maintenanceBillingId]);
 
     useEffect(() => {
         if (buildType === 'analytics' && analyticsBilling?.plans?.length) {
-            const businessPlan = analyticsBilling.plans.find(
-                (p: Plan) => p.name.toLowerCase() === 'business'
-            );
-            setSelectedPlan(businessPlan?.id || analyticsBilling.plans[0]?.id || '');
+            // Only auto-select plan if it's not from URL params with matching billing
+            const shouldUseUrlPlan = !urlType && urlBillingId && urlPlanId && urlBillingId === analyticsBillingId;
+            if (!shouldUseUrlPlan) {
+                const businessPlan = analyticsBilling.plans.find(
+                    (p: Plan) => p.name.toLowerCase() === 'business'
+                );
+                setSelectedPlan(businessPlan?.id || analyticsBilling.plans[0]?.id || '');
+            }
         }
-    }, [analyticsBilling?.plans, buildType]);
+    }, [analyticsBilling?.plans, buildType, urlType, urlBillingId, urlPlanId, analyticsBillingId]);
 
     useEffect(() => {
         if (buildType === 'new' && websiteBilling?.plans?.length) {
-            const businessPlan = websiteBilling.plans.find(
-                (p: Plan) => p.name.toLowerCase() === 'business'
-            );
-            setSelectedPlan(businessPlan?.id || websiteBilling.plans[0]?.id || '');
+            // Only auto-select plan if it's not from URL params with matching billing
+            const shouldUseUrlPlan = !urlType && urlBillingId && urlPlanId && urlBillingId === websiteBillingId;
+            if (!shouldUseUrlPlan) {
+                const businessPlan = websiteBilling.plans.find(
+                    (p: Plan) => p.name.toLowerCase() === 'business'
+                );
+                setSelectedPlan(businessPlan?.id || websiteBilling.plans[0]?.id || '');
+            }
         }
-    }, [buildType, websiteBilling]);
+    }, [buildType, websiteBilling, urlType, urlBillingId, urlPlanId, websiteBillingId]);
 
-    // Dynamic steps based on build type
+    // Dynamic steps based on build type and URL params
     const getSteps = () => {
         const baseSteps = [
             { id: 1, name: "Build Type" },
-            { id: 2, name: "Select Package" },
         ];
 
+        // Determine if billing ID matches the selected type
+        let billingIdMatches = false;
+        if (urlBillingId && buildType) {
+            if (buildType === 'new' && websiteBillingId && urlBillingId === websiteBillingId) {
+                billingIdMatches = true;
+            } else if (buildType === 'maintain' && maintenanceBillingId && urlBillingId === maintenanceBillingId) {
+                billingIdMatches = true;
+            } else if (buildType === 'analytics' && analyticsBillingId && urlBillingId === analyticsBillingId) {
+                billingIdMatches = true;
+            }
+        }
+
+        // Skip Select Package only if:
+        // 1. All three (type, billingId, planId) provided with matching type, OR
+        // 2. Only billingId and planId provided AND they match selected type's billing
+        const shouldSkipPlanSelection = urlPlanId && billingIdMatches;
+
+        if (!shouldSkipPlanSelection) {
+            baseSteps.push({ id: 2, name: "Select Package" });
+        }
+
         if (buildType === 'new') {
+            const nextId = baseSteps.length + 1;
             return [
                 ...baseSteps,
-                { id: 3, name: "Project Type" },
-                { id: 4, name: "Requirements" },
+                { id: nextId, name: "Project Type" },
+                { id: nextId + 1, name: "Requirements" },
             ];
         }
 
         if (buildType === 'maintain') {
+            const nextId = baseSteps.length + 1;
             return [
                 ...baseSteps,
-                { id: 3, name: "Website Framework" },
-                { id: 4, name: "Credentials" },
+                { id: nextId, name: "Website Framework" },
+                { id: nextId + 1, name: "Credentials" },
             ];
         }
+
+        if (buildType === 'analytics') {
+            // Analytics doesn't have additional steps
+            return baseSteps;
+        }
+
         return baseSteps;
     };
 
@@ -153,24 +239,29 @@ export default function SetupTab() {
     const totalSteps = steps.length;
 
     const canProceedToNextStep = () => {
-        if (currentStep === 1) return buildType !== null;
-        if (currentStep === 2) {
+        const currentStepName = steps.find(s => s.id === currentStep)?.name;
+
+        if (currentStepName === "Build Type") return buildType !== null;
+        if (currentStepName === "Select Package") {
             if (buildType === 'new' || buildType === 'maintain' || buildType === 'analytics') {
                 return selectedPlan !== '';
             }
         }
-        if (currentStep === 3 && buildType === 'new') {
+        if (currentStepName === "Project Type" && buildType === 'new') {
             return websiteType !== '';
         }
-        if (currentStep === 3 && buildType === 'maintain') {
+        if (currentStepName === "Website Framework" && buildType === 'maintain') {
             if (framework === 'Other') return customFramework.trim() !== '';
             return framework !== '';
         }
-        if (currentStep === 4 && buildType === 'maintain') {
+        if (currentStepName === "Credentials" && buildType === 'maintain') {
             if (!websiteUrl.trim()) return false;
             if (!noCredentials) {
                 return loginUrl.trim() !== '' && username.trim() !== '' && password.trim() !== '';
             }
+            return true;
+        }
+        if (currentStepName === "Requirements" && buildType === 'new') {
             return true;
         }
         return true;
@@ -215,12 +306,12 @@ export default function SetupTab() {
                 return;
             }
 
-            // Get analytics billing ID
-            const analyticsBillingId = 'ANALYTICS' in BILLING_IDS
+            // Get analytics billing ID (use URL param if provided, otherwise fetch)
+            const billingId = urlBillingId || ('ANALYTICS' in BILLING_IDS
                 ? BILLING_IDS.ANALYTICS.billingId
-                : "";
+                : "");
 
-            if (!analyticsBillingId) {
+            if (!billingId) {
                 setError("Analytics billing is not configured");
                 return;
             }
@@ -233,7 +324,7 @@ export default function SetupTab() {
             // Build checkout URL
             const checkoutParams = new URLSearchParams({
                 workspaceId,
-                billingId: analyticsBillingId,
+                billingId,
                 planId,
                 isAnnual: (billingCycle === 'annual').toString(),
                 ...(websiteId && { projectId: websiteId }),
@@ -314,7 +405,9 @@ Other Information: ${otherInfo || 'N/A'}
                         userInputRequred: false,
                         userComment: ""
                     }
-                ]
+                ],
+                ...(urlBillingId && { billingId: urlBillingId }),
+                ...(urlPlanId && { planId: urlPlanId })
             };
 
             localStorage.setItem('workRequest', JSON.stringify(requestData));
@@ -335,8 +428,8 @@ Other Information: ${otherInfo || 'N/A'}
 
             const checkoutParams = new URLSearchParams({
                 workspaceId: currentWorkspaceId,
-                billingId: maintenanceBillingId,
-                planId: selectedPlan,
+                billingId: urlBillingId || maintenanceBillingId,
+                planId: urlPlanId || selectedPlan,
                 isAnnual: (billingCycle === 'annual').toString(),
                 isWorkRequest: 'true',
                 ...(websiteId && { projectId: websiteId }),
@@ -408,7 +501,9 @@ Other Information: ${otherInfo || 'N/A'}
                         userInputRequred: false,
                         userComment: ""
                     }
-                ]
+                ],
+                ...(urlBillingId && { billingId: urlBillingId }),
+                ...(urlPlanId && { planId: urlPlanId })
             };
 
             localStorage.setItem('workRequest', JSON.stringify(requestData));
@@ -432,8 +527,8 @@ Other Information: ${otherInfo || 'N/A'}
             // Build checkout URL
             const checkoutParams = new URLSearchParams({
                 workspaceId: currentWorkspaceId,
-                billingId: websiteBillingId,
-                planId: selectedPlan,
+                billingId: urlBillingId || websiteBillingId,
+                planId: urlPlanId || selectedPlan,
                 isOneTime: 'true',
                 isWorkRequest: 'true',
                 ...(websiteId && { projectId: websiteId }),
@@ -449,15 +544,17 @@ Other Information: ${otherInfo || 'N/A'}
     };
 
     const handleBack = () => {
-        if (currentStep > 1) {
-            setCurrentStep(currentStep - 1);
+        const currentStepIndex = steps.findIndex(s => s.id === currentStep);
+        if (currentStepIndex > 0) {
+            setCurrentStep(steps[currentStepIndex - 1].id);
             setError("");
         }
     };
 
     const handleNext = () => {
-        if (currentStep < totalSteps) {
-            setCurrentStep(currentStep + 1);
+        const currentStepIndex = steps.findIndex(s => s.id === currentStep);
+        if (currentStepIndex < steps.length - 1) {
+            setCurrentStep(steps[currentStepIndex + 1].id);
             setError("");
         }
     };
@@ -494,11 +591,13 @@ Other Information: ${otherInfo || 'N/A'}
             )}
 
             {/* Step Content */}
-            {currentStep === 1 && (
+            {/* Build Type Selection */}
+            {steps.find(s => s.id === currentStep)?.name === "Build Type" && (
                 <BuildTypeSelector buildType={buildType} onSelect={setBuildType} />
             )}
 
-            {currentStep === 2 && (
+            {/* Plan Selection */}
+            {steps.find(s => s.id === currentStep)?.name === "Select Package" && (
                 <>
                     {buildType === 'new' && (
                         <WebsitePlanSelection
@@ -534,14 +633,14 @@ Other Information: ${otherInfo || 'N/A'}
             )}
 
             {/* Website Wizard Steps */}
-            {buildType === 'new' && currentStep === 3 && (
+            {buildType === 'new' && steps.find(s => s.id === currentStep)?.name === "Project Type" && (
                 <WebsiteProjectInfo
                     websiteType={websiteType}
                     setWebsiteType={setWebsiteType}
                 />
             )}
 
-            {buildType === 'new' && currentStep === 4 && (
+            {buildType === 'new' && steps.find(s => s.id === currentStep)?.name === "Requirements" && (
                 <WebsiteRequirements
                     requirements={requirements}
                     setRequirements={setRequirements}
@@ -558,7 +657,7 @@ Other Information: ${otherInfo || 'N/A'}
                 />
             )}
 
-            {buildType === 'maintain' && currentStep === 3 && (
+            {buildType === 'maintain' && steps.find(s => s.id === currentStep)?.name === "Website Framework" && (
                 <MaintainFrameworkStep
                     framework={framework}
                     setFramework={setFramework}
@@ -567,7 +666,7 @@ Other Information: ${otherInfo || 'N/A'}
                 />
             )}
 
-            {buildType === 'maintain' && currentStep === 4 && (
+            {buildType === 'maintain' && steps.find(s => s.id === currentStep)?.name === "Credentials" && (
                 <MaintainCredentialsStep
                     websiteUrl={websiteUrl}
                     setWebsiteUrl={setWebsiteUrl}
@@ -591,12 +690,12 @@ Other Information: ${otherInfo || 'N/A'}
             <div className="flex justify-between pt-4">
                 <button
                     onClick={handleBack}
-                    disabled={currentStep === 1}
+                    disabled={steps[0]?.id === currentStep}
                     className="rounded-md bg-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     Back
                 </button>
-                {currentStep < totalSteps ? (
+                {steps.findIndex(s => s.id === currentStep) < steps.length - 1 ? (
                     <button
                         onClick={handleNext}
                         disabled={!canProceedToNextStep()}

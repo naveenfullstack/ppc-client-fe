@@ -325,6 +325,7 @@ export default function AnalyticsTab() {
                                             stroke="#9ca3af"
                                             strokeWidth="1.5"
                                         />
+
                                         {visitorsData.yesterday.map((val, i) => (
                                             <circle key={`y-${i}`} cx={i * 25} cy={80 - (Math.max(0, val) / maxVisitors) * 75} r="3" fill="transparent" className="hover:fill-[#9ca3af] transition-colors cursor-pointer">
                                                 <title>Yesterday {i.toString().padStart(2, '0')}:00 - {val} visits</title>
@@ -338,6 +339,7 @@ export default function AnalyticsTab() {
                                             stroke="#8b5cf6"
                                             strokeWidth="1.5"
                                         />
+                                        
                                         {visitorsData.today.map((val, i) => (
                                             <circle key={`t-${i}`} cx={i * 25} cy={80 - (Math.max(0, val) / maxVisitors) * 75} r="3" fill="transparent" className="hover:fill-[#8b5cf6] transition-colors cursor-pointer">
                                                 <title>Today {i.toString().padStart(2, '0')}:00 - {val} visits</title>

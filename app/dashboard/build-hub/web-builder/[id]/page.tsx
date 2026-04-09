@@ -39,16 +39,16 @@ export default function WebsiteDetailsPage() {
 
     // Check if user has access to specific features
     const hasAnalyticsBilling = useMemo(() => {
-        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
-            plan.billingId === (BILLING_IDS as any)?.ANALYTICS?.billingId && 
+        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) =>
+            plan.billingId === (BILLING_IDS as any)?.ANALYTICS?.billingId &&
             plan.isActive === true &&
             (!plan.projectId || plan.projectId === websiteId)
         ) || false;
     }, [subscriptionData, websiteId]);
 
     const hasMaintenanceBilling = useMemo(() => {
-        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) => 
-            plan.billingId === (BILLING_IDS as any)?.MAINTANANCE?.billingId && 
+        return subscriptionData?.billing?.subscriptionPlans?.some((plan: any) =>
+            plan.billingId === (BILLING_IDS as any)?.MAINTANANCE?.billingId &&
             plan.isActive === true &&
             (!plan.projectId || plan.projectId === websiteId)
         ) || false;
@@ -57,15 +57,15 @@ export default function WebsiteDetailsPage() {
     // Helper function to generate tab button className
     const getTabButtonClass = (isDisabled: boolean, isActive: boolean) => {
         const baseClasses = 'px-4 py-3 text-sm font-medium border-b-2 transition-colors';
-        
+
         if (isDisabled) {
             return `${baseClasses} border-transparent text-gray-400 cursor-not-allowed opacity-50`;
         }
-        
+
         if (isActive) {
             return `${baseClasses} border-blue-600 text-blue-600`;
         }
-        
+
         return `${baseClasses} border-transparent text-gray-600 hover:text-gray-900`;
     };
 
@@ -137,7 +137,7 @@ export default function WebsiteDetailsPage() {
                             >
                                 SEO
                             </button>
-                            <button
+                            {/* <button
                                 onClick={() => setActiveTab('seo')}
                                 disabled={!hasMaintenanceBilling}
                                 title={!hasMaintenanceBilling ? "Blog Posts requires Maintenance billing" : ""}
@@ -160,7 +160,7 @@ export default function WebsiteDetailsPage() {
                                 className={getTabButtonClass(!hasMaintenanceBilling, activeTab === 'seo')}
                             >
                                 Security
-                            </button>
+                            </button> */}
                         </div>
                     </div>
 
