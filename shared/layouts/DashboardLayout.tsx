@@ -8,9 +8,10 @@ interface DashboardLayoutProps {
     children: React.ReactNode;
     className?: string;
     requireDesktop?: boolean;
+    menuHidden?: boolean; // Hide sidebar and header, show only children
 }
 
-export default function DashboardLayout({ children, className = "", requireDesktop = true }: DashboardLayoutProps) {
+export default function DashboardLayout({ children, className = "text-black", requireDesktop = true, menuHidden = false }: DashboardLayoutProps) {
     const [isLargeScreen, setIsLargeScreen] = useState(true);
 
     useEffect(() => {
@@ -24,6 +25,17 @@ export default function DashboardLayout({ children, className = "", requireDeskt
         window.addEventListener('resize', checkScreenSize);
         return () => window.removeEventListener('resize', checkScreenSize);
     }, [requireDesktop]);
+
+    // If menuHidden is true, show only children without layout
+    if (menuHidden) {
+        return (
+            <ProtectedRoute>
+                <div className={className}>
+                    {children}
+                </div>
+            </ProtectedRoute>
+        );
+    }
 
     return (
         <ProtectedRoute>

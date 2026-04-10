@@ -114,6 +114,12 @@ export default function WebsiteDetailsPage() {
                                 ENV
                             </button> */}
                             <button
+                             onClick={() => setActiveTab('analytics')}
+                                className={getTabButtonClass(!(hasAnalyticsBilling || hasMaintenanceBilling), activeTab === 'analytics')}
+                            >
+                                Pages
+                            </button>
+                            <button
                                 onClick={() => setActiveTab('analytics')}
                                 disabled={!(hasAnalyticsBilling || hasMaintenanceBilling)}
                                 title={!(hasAnalyticsBilling || hasMaintenanceBilling) ? "Analytics requires Analytics or Maintenance billing" : ""}
