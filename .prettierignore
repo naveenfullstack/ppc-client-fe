@@ -1,0 +1,15 @@
+node_modules
+.next
+dist
+build
+out
+*.mp4
+*.mp3
+*.webp
+*.png
+*.jpg
+*.jpeg
+.git
+.env
+.env.local
+*.lock

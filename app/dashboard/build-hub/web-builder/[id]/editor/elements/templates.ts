@@ -2,8 +2,9 @@ export const templates: Record<string, string> = {};
 
 const templateFiles = [
   'col1', 'col2', 'col3', 'col23',
-  'text', 'paragraph', 'link', 'linkbox',
-  'image', 'imagebox', 'video', 'map'
+  'section', 'divider',
+  'text', 'link',
+  'image', 'video', 'icon', 'map'
 ];
 
 export async function loadTemplates() {

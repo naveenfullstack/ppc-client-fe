@@ -36,19 +36,10 @@ export default function BlocksTab({ editor }: { editor?: any }) {
                 </div>
             </div>
 
-            <div className="p-2 border-b border-white/15">
-                <input
-                    placeholder="Search blocks..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="border outline-none rounded text-xs w-full p-2 py-1 bg-white/5 border-white/15 text-white placeholder-white/40 focus:border-purple-400/50"
-                />
-            </div>
-
             {/* GrapesJS BlockManager container */}
             <div
                 id="gjs-block-manager"
-                className="overflow-y-auto max-w-[220px] h-[calc(100vh-220px)] p-2"
+                className="overflow-y-auto max-w-[220px] h-[calc(100vh-220px)] p-2 gjs-block-manager"
                 style={{
                     scrollbarWidth: "thin",
                     scrollbarColor: "rgba(255,255,255,0.2) transparent",
