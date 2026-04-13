@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import "grapesjs/dist/css/grapes.min.css";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import "./styles.css";
@@ -29,26 +29,23 @@ import Link from "next/link";
 import { BiSolidMap } from "react-icons/bi";
 import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
 import { TbSection } from "react-icons/tb";
-import RightPanel from "./components/rightPanel";
+import RightPanel from "./components/rightPanel/rightPanel";
 import LayersTab from "./components/layers";
 import CodeImport from "./components/codeImport";
-import CodeExport from "./components/codeExport";
 import { formatAllCode } from "./utils/codeFormatter";
+import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
 
 // Components
 import BlocksTab from "./components/blocks";
 import PagesTab from "./components/pages";
+import BreakpointManager from "./components/BreakpointManager";
 
 export default function WebsiteEditPage() {
     const [activeTab, setActiveTab] = useState("blocks");
     const [codeImportActive, setCodeImportActive] = useState(false);
-    const [codeViewerActive, setCodeViewerActive] = useState(false);
-    const [exportedCode, setExportedCode] = useState({
-        html: "",
-        css: "",
-        js: "",
-    });
     const [importedJS, setImportedJS] = useState("");
+    const popupWindowRef = useRef<Window | null>(null);
+    const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
 
     // Block icons mapping - supports both React icons and SVG strings
     const blockIconMap = {
@@ -70,8 +67,26 @@ export default function WebsiteEditPage() {
         map: <BiSolidMap />,
     };
 
-    // Initialize GrapesJS editor using custom hook
-    const editorRef = useGrapesJSEditor({ blockIconMap });
+    // Initialize GrapesJS editor using unified custom hook
+    // Now returns both editor reference and selected component data
+    const { editorRef, selectedData } = useGrapesJSEditor({ blockIconMap });
+
+    // Listen for messages from popup code editor window
+    useEffect(() => {
+        const handlePopupMessage = (event: MessageEvent) => {
+            // Verify origin for security
+            if (event.origin !== window.location.origin) return;
+
+            if (event.data.type === "CODE_CHANGED") {
+                // Code changed from popup window - update canvas in real-time
+                const { codeType, value } = event.data;
+                handleCodeChange(codeType, value);
+            }
+        };
+
+        window.addEventListener("message", handlePopupMessage);
+        return () => window.removeEventListener("message", handlePopupMessage);
+    }, []); // Empty dependency - persistent listener
 
     // Handle code import
     const handleCodeImport = (code: string) => {
@@ -79,47 +94,34 @@ export default function WebsiteEditPage() {
             try {
                 const editor = editorRef.current;
 
-                // Extract styles from <style> tag
-                const styleMatch = code.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-                const styles = styleMatch ? styleMatch[1] : "";
+                // Simple extraction - just separate CSS, HTML, and JS
+                const { html, css, js } = prepareHtmlForGrapesJS(code);
 
-                // Extract body content
-                const bodyMatch = code.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-                const bodyContent = bodyMatch ? bodyMatch[1] : code;
+                // Clear canvas
+                editor.setComponents("");
 
-                // Extract scripts from <script> tags
-                const scriptRegex = /<script[^>]*>([\s\S]*?)<\/script>/gi;
-                let scriptMatch;
-                const scripts: string[] = [];
-                while ((scriptMatch = scriptRegex.exec(code)) !== null) {
-                    scripts.push(scriptMatch[1]);
+                // Add CSS to editor
+                if (css.trim()) {
+                    editor.setStyle(css);
                 }
 
-                // Store the combined JavaScript for re-export
-                const combinedJS = scripts.join("\n\n");
-                setImportedJS(combinedJS);
-
-                // Add CSS to the editor
-                if (styles.trim()) {
-                    editor.setStyle(styles);
+                // Add HTML as-is to GrapesJS
+                if (html.trim()) {
+                    editor.addComponents(html);
                 }
 
-                // Add HTML components to the editor
-                editor.addComponents(bodyContent);
-
-                // Execute scripts in the window context
-                if (scripts.length > 0) {
-                    scripts.forEach((script) => {
-                        try {
-                            // Execute script in global scope
-                            const func = new Function(script);
-                            func();
-                            console.log("Script executed successfully");
-                        } catch (err) {
-                            console.error("Error executing script:", err);
-                        }
-                    });
+                // Store and execute JS
+                if (js.trim()) {
+                    setImportedJS(js);
+                    try {
+                        const func = new Function(js);
+                        func();
+                    } catch (err) {
+                        console.error("Error executing scripts:", err);
+                    }
                 }
+
+                console.log("✓ Code imported successfully");
             } catch (error) {
                 console.error("Error importing code:", error);
             }
@@ -130,13 +132,49 @@ export default function WebsiteEditPage() {
         setCodeImportActive(false);
     };
 
+    // Handle real-time code updates from the code editor
+    const handleCodeChange = (type: "html" | "css" | "js", value: string) => {
+        if (!editorRef.current) return;
+
+        const editor = editorRef.current;
+
+        try {
+            if (type === "html") {
+                // Parse and add the HTML as-is
+                const { html, css } = prepareHtmlForGrapesJS(value);
+
+                editor.setComponents("");
+                if (css.trim()) {
+                    editor.setStyle(css);
+                }
+                if (html.trim()) {
+                    editor.addComponents(html);
+                }
+            } else if (type === "css") {
+                // Direct CSS update
+                editor.setStyle(value);
+            } else if (type === "js") {
+                // Store and execute JS
+                setImportedJS(value);
+                try {
+                    const func = new Function(value);
+                    func();
+                } catch (err) {
+                    console.error("Error executing JavaScript:", err);
+                }
+            }
+        } catch (error) {
+            console.error("Error updating canvas:", error);
+        }
+    };
+
     const handleShowCode = async () => {
         if (editorRef.current) {
             try {
                 // Get HTML from editor
                 const html = editorRef.current.getHtml();
-                // Get CSS from editor
-                const css = editorRef.current.getCss();
+                // Use stored CSS with breakpoints, or fall back to editor CSS
+                const css = fullCSSRef.current || editorRef.current.getCss();
 
                 // Use imported JS if available, otherwise use a template
                 const js =
@@ -152,11 +190,93 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Format all code automatically
                 const formattedCode = await formatAllCode(html, css, js);
 
-                setExportedCode(formattedCode);
-                setCodeViewerActive(true);
+                // Store code in sessionStorage
+                sessionStorage.setItem("editorCode", JSON.stringify(formattedCode));
+
+                // Open popup window directly
+                const popup = window.open(
+                    "/dashboard/build-hub/web-builder/popup-editor",
+                    "codeEditor",
+                    "width=1200,height=800,menubar=no,toolbar=no,location=no,status=no"
+                );
+
+                if (popup) {
+                    // Store popup reference for later updates
+                    popupWindowRef.current = popup;
+                    // Send initial code to popup after it loads
+                    setTimeout(() => {
+                        popup.postMessage(
+                            {
+                                type: "INIT_CODE",
+                                code: formattedCode,
+                            },
+                            window.location.origin
+                        );
+                    }, 500);
+                }
             } catch (error) {
                 console.error("Error exporting code:", error);
             }
+        }
+    };
+
+    const handleAddBreakpoint = async (css: string) => {
+        if (!editorRef.current) return;
+
+        const editor = editorRef.current;
+
+        // Get current CSS - use stored CSS first (has all breakpoints), fallback to editor CSS
+        const currentCSS = fullCSSRef.current || editor.getCss() || "";
+
+        console.log("📝 Current CSS (with breakpoints):", currentCSS);
+        console.log("➕ New breakpoint CSS:", css);
+
+        // Append new breakpoint CSS - this preserves all existing breakpoints
+        const updatedCSS = currentCSS.trim() ? `${currentCSS}\n\n${css}` : css;
+
+        console.log("🔄 Updated CSS with breakpoint:", updatedCSS);
+
+        // Save full CSS to ref so it persists
+        fullCSSRef.current = updatedCSS;
+
+        try {
+            // Get HTML from editor
+            const html = editor.getHtml();
+
+            // Use imported JS if available, otherwise use a template
+            const js =
+                importedJS ||
+                `// Your JavaScript code here
+// Initialize event listeners and interactive features
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Add your custom JavaScript code below
+    console.log('Page loaded');
+});`;
+
+            // Format all code automatically (same as handleShowCode)
+            const formattedCode = await formatAllCode(html, updatedCSS, js);
+
+            console.log("📦 Formatted code saved to sessionStorage - CSS includes breakpoint");
+
+            // Store code in sessionStorage - this is what the code editor uses
+            sessionStorage.setItem("editorCode", JSON.stringify(formattedCode));
+
+            // Send updated code to popup if it's open
+            if (popupWindowRef.current && !popupWindowRef.current.closed) {
+                console.log("📤 Sending CODE_UPDATED to popup");
+                popupWindowRef.current.postMessage(
+                    {
+                        type: "CODE_UPDATED",
+                        code: formattedCode,
+                    },
+                    window.location.origin
+                );
+            } else {
+                console.log("✅ Breakpoint saved to sessionStorage (code editor will show it when opened)");
+            }
+        } catch (error) {
+            console.error("❌ Error adding breakpoint:", error);
         }
     };
 
@@ -282,10 +402,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             className="cursor-pointer hover:text-white"
                             onClick={() => setActiveTab(activeTab ? "" : "blocks")}
                         />
-                        <div className="text-xs border border-white/15 p-0.5 rounded px-2 flex items-center gap-2 cursor-pointer hover:bg-white/10">
-                            <p>Desktop</p>
-                            <IoChevronDownSharp />
-                        </div>
+                        <BreakpointManager onAddBreakpoint={handleAddBreakpoint} />
+
                         <div className="flex items-center text-sm gap-4">
                             <IoEyeOutline
                                 className="cursor-pointer hover:text-white"
@@ -299,7 +417,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <GoDownload
                                 onClick={() => setCodeImportActive(true)}
                                 className="cursor-pointer hover:text-white"
-                                title="Download"
+                                title="Import Code"
                             />
                             <RiArrowGoBackFill
                                 className="cursor-pointer hover:text-white"
@@ -322,19 +440,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>
 
                 {/* Right panel — traits */}
-                <RightPanel />
+                <RightPanel selectedData={selectedData} editorRef={editorRef} />
 
                 {codeImportActive && (
                     <CodeImport
                         onClose={handleCloseCodeImport}
                         onImport={handleCodeImport}
-                    />
-                )}
-
-                {codeViewerActive && (
-                    <CodeExport
-                        code={exportedCode}
-                        onClose={() => setCodeViewerActive(false)}
                     />
                 )}
             </div>

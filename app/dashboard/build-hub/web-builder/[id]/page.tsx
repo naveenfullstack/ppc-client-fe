@@ -15,11 +15,12 @@ import { useParams } from "next/navigation";
 import { useSubscription } from "@/shared/hooks/useSubscription";
 import Cookies from "js-cookie";
 import { BILLING_IDS } from "@/shared/config/billing";
+import PagesTab from "../components/pages";
 
 export default function WebsiteDetailsPage() {
     const params = useParams();
     const websiteId = params?.id as string;
-    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'deployments' | 'env' | 'env'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'analytics' | 'deployments' | 'seo' | 'domain' | 'pages' | 'env' | 'env'>('overview');
 
     // Get current subscription ID from cookie
     const saved = Cookies.get('pepcut_selected_workspace');
@@ -114,8 +115,8 @@ export default function WebsiteDetailsPage() {
                                 ENV
                             </button> */}
                             <button
-                             onClick={() => setActiveTab('analytics')}
-                                className={getTabButtonClass(!(hasAnalyticsBilling || hasMaintenanceBilling), activeTab === 'analytics')}
+                             onClick={() => setActiveTab('pages')}
+                                className={activeTab === 'pages' ? 'px-4 py-3 text-sm font-medium border-b-2 text-blue-600 border-blue-600' : 'px-4 py-3 text-sm font-medium border-b-2 border-transparent text-gray-600 hover:text-gray-900'}
                             >
                                 Pages
                             </button>
@@ -177,6 +178,7 @@ export default function WebsiteDetailsPage() {
                         {activeTab === 'domain' && <DomainTab />}
                         {activeTab === 'deployments' && <DeploymentsTab />}
                         {activeTab === 'seo' && <SEOTab />}
+                        {activeTab === 'pages' && <PagesTab />}
                     </div>
                 </div>
             </div>

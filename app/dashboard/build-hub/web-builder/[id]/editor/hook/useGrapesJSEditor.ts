@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import grapesjs from 'grapesjs';
 import { loadTemplates } from '../elements/templates';
@@ -7,32 +7,41 @@ import React from 'react';
 
 export type IconType = React.ReactNode | string; // React component or SVG string
 
+interface SelectedComponentData {
+  component: any;
+  id: string;
+  classes: string[];
+  element: HTMLElement | null;
+  elementId: string;
+  elementClasses: string;
+  tagName: string;
+}
+
 interface UseGrapesJSEditorOptions {
   blockIconMap?: Record<string, IconType>;
 }
 
+interface UseGrapesJSEditorReturn {
+  editorRef: React.MutableRefObject<any>;
+  selectedData: SelectedComponentData | null;
+}
+
 /**
- * Custom hook for initializing and managing GrapesJS editor
- * Handles:
- * - Template loading
- * - Editor initialization
- * - Block registration
- * - Icon injection (supports both React icons and SVG strings)
- * - Keyboard shortcuts (undo/redo)
- *
+ * Unified hook for GrapesJS editor initialization and selected component tracking
+ * Combines editor setup and selected element state management into a single hook
+ * 
  * @param options - Configuration options
  * @param options.blockIconMap - Map of block IDs to icons (React components or SVG strings)
- *
+ * 
+ * @returns Object with editorRef and selectedData
+ * 
  * Example:
- * const blockIconMap = {
- *   col1: <MdGridOn />,  // React icon
- *   col2: '<svg>...</svg>', // SVG string
- * };
- *
- * const editorRef = useGrapesJSEditor({ blockIconMap });
+ * const { editorRef, selectedData } = useGrapesJSEditor({ blockIconMap });
+ * console.log("Selected element:", selectedData?.elementId);
  */
-export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}) {
+export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGrapesJSEditorReturn {
   const editorRef = useRef<any>(null);
+  const [selectedData, setSelectedData] = useState<SelectedComponentData | null>(null);
 
   useEffect(() => {
     if (!editorRef.current) {
@@ -71,12 +80,60 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}) {
         // Setup keyboard shortcuts
         setupKeyboardShortcuts(editor);
 
+        // Add global event listeners for component selection
+        const handleComponentSelect = (component: any) => {
+          try {
+            const id = component.getId();
+            const classes = component.getClasses();
+            const el = component.getEl();
+
+            const data: SelectedComponentData = {
+              component,
+              id,
+              classes: classes || [],
+              element: el || null,
+              elementId: el?.id || '',
+              elementClasses: el?.className || '',
+              tagName: el?.tagName || '',
+            };
+
+            // Update state directly - no need for global object or events
+            setSelectedData(data);
+
+            // Also store in global object for backward compatibility
+            (window as any).__selected_component_data = data;
+
+            console.log("╔════════════════════════════════════╗");
+            console.log("║  ELEMENT SELECTED IN GRAPESJS      ║");
+            console.log("╠════════════════════════════════════╣");
+            console.log("│ Component ID:", id);
+            console.log("│ Classes:", classes && classes.length > 0 ? classes.join(", ") : "None");
+            if (el) {
+              console.log("│ HTML ID:", el.id || "None");
+              console.log("│ HTML Classes:", el.className || "None");
+              console.log("│ Tag Name:", el.tagName);
+            }
+            console.log("╚════════════════════════════════════╝");
+          } catch (error) {
+            console.error("Error logging selected element:", error);
+          }
+        };
+
+        const handleComponentDeselect = () => {
+          setSelectedData(null);
+          (window as any).__selected_component_data = null;
+          console.log("⊘ Element Deselected");
+        };
+
+        editor.on("component:selected", handleComponentSelect);
+        editor.on("component:deselected", handleComponentDeselect);
+
         editorRef.current = editor;
       });
     }
   }, [options.blockIconMap]);
 
-  return editorRef;
+  return { editorRef, selectedData };
 }
 
 /**

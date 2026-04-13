@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { IoChevronDownOutline } from "react-icons/io5";
+
+// Style components
+import Padding from "./styles/padding";
+import Margin from "./styles/margin";
+import Display from "./styles/display";
+
+export default function RightPanel({ selectedData, editorRef }: { selectedData: any, editorRef: any }) {
+    const [active, setActive] = useState("styles");
+
+    const units = ["px", "%", "em", "rem", "vw", "vh"];
+
+    const dropdownSections = [
+        {
+            id: "layout",
+            label: "Layout",
+            defaultOpen: true,
+            content: <Display units={units} selectedData={selectedData} editorRef={editorRef} />,
+        },
+        {
+            id: "space",
+            label: "Space",
+            defaultOpen: true,
+            content: (
+                <>
+                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} />
+                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} />
+                </>
+            ),
+        },
+    ];
+
+    // Initialize with all sections that have defaultOpen: true
+    const initialOpen = dropdownSections.filter(s => s.defaultOpen).map(s => s.id);
+    const [itemDropdown, setItemDropdown] = useState<string[]>(initialOpen);
+
+    const toggleDropdown = (section: string) => {
+        setItemDropdown((prev) =>
+            prev.includes(section)
+                ? prev.filter(s => s !== section)
+                : [...prev, section]
+        );
+    };
+
+    if (!selectedData?.elementId) {
+        return (
+            <div className="bg-black/90 min-w-[220px] flex items-center justify-center">
+                <div className="px-2 mt-2 space-y-2">
+                    <p className="text-gray-500 text-xs">Select an element</p>
+                </div>
+            </div >
+        );
+    }
+
+    return (
+        <div className="bg-black/90 min-w-[220px]">
+            <style>{`
+                input[type="number"]::-webkit-outer-spin-button,
+                input[type="number"]::-webkit-inner-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
+                input[type="number"] {
+                    -moz-appearance: textfield;
+                }
+            `}</style>
+            <div className="pb-2 flex items-center text-white/60">
+                <p
+                    onClick={() => setActive("styles")}
+                    className={`hover:cursor-pointer text-xs font-semibold w-full text-center border-b py-2 border-b ${active === "styles" ? "text-purple-400 border-purple-400" : "border-white/15"}`}
+                >
+                    Styles
+                </p>
+                <p
+                    onClick={() => setActive("properties")}
+                    className={`hover:cursor-pointer text-xs font-semibold w-full text-center border-b py-2 border-b ${active === "properties" ? "text-purple-400 border-purple-400" : "border-white/15"}`}
+                >
+                    Properties
+                </p>
+            </div>
+
+
+            {active && (
+                <div
+                    id="traits-container"
+                    className={`p-2 text-xs ${active === "properties" ? "" : "hidden"}`}
+                />
+            )}
+            {active === "styles" && (
+                <div className="text-xs text-white/60">
+                    <div className="flex justify-between w-full items-center mb-2 px-1">
+                        <p className="px-1 text-gray-400 mb-1">Selection</p>
+                        <select className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
+                            <option className="bg-black/80" selected value="state">State</option>
+                            <option className="bg-black/80" value="hover">Hover</option>
+                            <option className="bg-black/80" value="active">Active</option>
+                            <option className="bg-black/80" value="focus">Focus</option>
+                        </select>
+                    </div>
+
+                    <div className="border border-white/15 rounded p-0.5 mb-2 mx-1">
+                        <p className="text-gray-400 bg-blue-500 w-fit text-white rounded px-3 py-0.5">{selectedData?.tagName?.toLowerCase()}</p>
+                    </div>
+
+                    {dropdownSections.map((section) => (
+                        <div key={section.id}>
+                            <div onClick={() => toggleDropdown(section.id)} className="flex items-center justify-between bg-white/10 p-1 px-2 cursor-pointer">
+                                <p className="text-gray-400 mb-1">{section.label}</p>
+                                <IoChevronDownOutline className={`${itemDropdown.includes(section.id) ? "rotate-180" : ""} duration-300`} />
+                            </div>
+                            {itemDropdown.includes(section.id) && section.content}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
