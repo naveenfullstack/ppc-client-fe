@@ -67,14 +67,44 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
             appendTo: '#layers-container',
           },
           panels: { defaults: [] },
+          canvas: {
+            styles: [],
+          },
         });
 
         // Register all blocks
         registerAllBlocks(editor);
 
-        // Inject icons if provided
+        // Inject Tailwind CSS into the canvas iframe
+        const injectTailwind = () => {
+          const iframe = document.querySelector('iframe[class*="gjs"]') as HTMLIFrameElement;
+          if (!iframe) return;
+
+          try {
+            const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+            if (!iframeDoc) return;
+
+            // Check if Tailwind is already loaded
+            if (iframeDoc.querySelector('script[src*="tailwindcss"]')) return;
+
+            // Create and inject Tailwind script
+            const script = iframeDoc.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4';
+            script.async = true;
+            iframeDoc.head.appendChild(script);
+
+            console.log('✓ Tailwind CSS injected into canvas');
+          } catch (error) {
+            console.error('Error injecting Tailwind into iframe:', error);
+          }
+        };
+
+        // Inject Tailwind after a brief delay to ensure iframe is ready
+        setTimeout(() => injectTailwind(), 500);
+
+        // Inject icons if provided (after Tailwind loads)
         if (options.blockIconMap) {
-          injectBlockIcons(editor, options.blockIconMap);
+          setTimeout(() => injectBlockIcons(editor, options.blockIconMap!), 1000);
         }
 
         // Setup keyboard shortcuts

@@ -13,7 +13,6 @@ import {
     IoLayersOutline,
     IoCopyOutline,
     IoImageOutline,
-    IoChevronDownSharp,
     IoEyeOutline,
     IoCodeSlashOutline,
 } from "react-icons/io5";
@@ -45,6 +44,7 @@ export default function WebsiteEditPage() {
     const [codeImportActive, setCodeImportActive] = useState(false);
     const [importedJS, setImportedJS] = useState("");
     const popupWindowRef = useRef<Window | null>(null);
+    const [previewMode, setPreviewMode] = useState(false);
     const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
 
     // Block icons mapping - supports both React icons and SVG strings
@@ -282,7 +282,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     return (
         <DashboardLayout menuHidden={true}>
-            <div className="flex min-h-screen">
+            <div className={`flex min-h-screen`}>
                 {/* Icon sidebar */}
                 <div className="p-2 bg-black/90 border-r border-white/15">
                     <div className="space-y-3">
@@ -405,10 +405,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         <BreakpointManager onAddBreakpoint={handleAddBreakpoint} />
 
                         <div className="flex items-center text-sm gap-4">
-                            <IoEyeOutline
-                                className="cursor-pointer hover:text-white"
-                                title="Preview"
-                            />
+                            <Link href={`/dashboard/visual-builder/editor/preview`} target="_blank">
+                                <IoEyeOutline
+                                    className="cursor-pointer hover:text-white"
+                                    title="Preview"
+                                />
+                            </Link>
                             <IoCodeSlashOutline
                                 onClick={handleShowCode}
                                 className="cursor-pointer hover:text-white"

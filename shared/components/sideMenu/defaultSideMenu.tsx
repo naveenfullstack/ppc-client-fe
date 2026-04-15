@@ -5,9 +5,9 @@ import { LuAppWindow, LuHammer } from "react-icons/lu";
 import { FiImage } from "react-icons/fi";
 import WorkspaceSelector from "./elements/WorkspaceSelector";
 import MenuItem from "./elements/MenuItem";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { FiDatabase } from "react-icons/fi";
-import { MdLockOutline } from "react-icons/md";
+import { MdLockOutline, MdOutlineDesignServices } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useSubscription } from "@/shared/hooks/useSubscription";
 import { APP_IDS } from "@/shared/config/apps";
@@ -18,10 +18,35 @@ import { FaRegClock } from "react-icons/fa";
 
 export default function DefaultSideMenu() {
     const router = useRouter();
+    const pathname = usePathname();
     const IconSize = "text-lg";
     const { data, isLoading, error } = useWorkspaces();
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
+
+    // Helper function to check if a path matches the current pathname
+    const isPathActive = (path?: string): boolean => {
+        if (!path) return false;
+        return pathname === path || pathname.startsWith(path + '/');
+    };
+
+    // Helper function to check if any sub-item is active (recursive)
+    const hasActiveSubItem = (subItems?: any[]): boolean => {
+        if (!subItems || subItems.length === 0) return false;
+        return subItems.some(item =>
+            isPathActive(item.href) || hasActiveSubItem(item.subItems)
+        );
+    };
+
+    // Helper function to enrich menu items with active state
+    const enrichMenuItemsWithActiveState = (items: any[]): any[] => {
+        return items.map(item => ({
+            ...item,
+            isActive: isPathActive(item.href),
+            shouldOpenSubItems: isPathActive(item.href) || hasActiveSubItem(item.subItems),
+            subItems: item.subItems ? enrichMenuItemsWithActiveState(item.subItems) : undefined
+        }));
+    };
 
     // Load selected workspace from cookie on mount
     useEffect(() => {
@@ -179,25 +204,75 @@ export default function DefaultSideMenu() {
                             icon={<GoHome className={IconSize} />}
                             label="Dashboard"
                             href="/dashboard"
+                            isActive={isPathActive("/dashboard") && pathname === "/dashboard"}
                         />
 
                         <MenuItem
                             icon={<LuAppWindow className={IconSize} />}
                             label="Tools"
                             href="/dashboard/marketplace"
+                            isActive={isPathActive("/dashboard/marketplace")}
                         />
 
                         {/* Build Hub - 3 Level Menu */}
                         <MenuItem
                             icon={<LuHammer className={IconSize} />}
                             label="Build Hub"
+                            shouldOpenSubItems={hasActiveSubItem([{ href: "/dashboard/build-hub/web-builder" }])}
                             subItems={[
                                 {
                                     id: "website-management",
                                     label: "Website Management",
                                     href: "/dashboard/build-hub/web-builder",
+                                    isActive: isPathActive("/dashboard/build-hub/web-builder"),
                                 }
                             ]}
+                        />
+
+                        {/* Visual Builder */}
+                        <MenuItem
+                            icon={<MdOutlineDesignServices className={IconSize} />}
+                            label="Visual Builder"
+                            shouldOpenSubItems={hasActiveSubItem([{ href: "/dashboard/visual-builder/pages" }])}
+                            subItems={[
+                                {
+                                    id: "overview",
+                                    label: "Overview",
+                                    href: "/dashboard/visual-builder/overview",
+                                    isActive: isPathActive("/dashboard/visual-builder/overview"),
+                                },
+                                {
+                                    id: "Pages",
+                                    label: "Pages",
+                                    href: "/dashboard/visual-builder/pages",
+                                    isActive: isPathActive("/dashboard/visual-builder/pages"),
+                                },
+                                {
+                                    id: "Templates",
+                                    label: "Templates",
+                                    href: "/dashboard/visual-builder/templates",
+                                    isActive: isPathActive("/dashboard/visual-builder/templates"),
+                                },
+                                {
+                                    id: "environments",
+                                    label: "Environments",
+                                    href: "/dashboard/visual-builder/environments",
+                                    isActive: isPathActive("/dashboard/visual-builder/environments"),
+                                },
+                                {
+                                    id: "settings",
+                                    label: "Settings",
+                                    href: "/dashboard/visual-builder/settings",
+                                    isActive: isPathActive("/dashboard/visual-builder/settings"),
+                                }
+                            ]}
+                        />
+
+                        <MenuItem
+                            icon={<TbWorldWww className={IconSize} />}
+                            label="Domain"
+                            href="/dashboard/domain"
+                            isActive={isPathActive("/dashboard/domain")}
                         />
 
                     </div>
@@ -213,14 +288,7 @@ export default function DefaultSideMenu() {
                                     icon={<MdLockOutline className={IconSize} />}
                                     label="Password Manager"
                                     href="/dashboard/password-manager"
-                                />
-                            )}
-
-                            {hasAppAccess((APP_IDS as any).DOMAIN) && (
-                                <MenuItem
-                                    icon={<TbWorldWww className={IconSize} />}
-                                    label="Domain"
-                                    href="/dashboard/domain"
+                                    isActive={isPathActive("/dashboard/password-manager")}
                                 />
                             )}
 
@@ -229,6 +297,7 @@ export default function DefaultSideMenu() {
                                     icon={<FiImage className={IconSize} />}
                                     label="Media"
                                     href="/dashboard/media"
+                                    isActive={isPathActive("/dashboard/media")}
                                 />
                             )}
 
@@ -238,6 +307,7 @@ export default function DefaultSideMenu() {
                                     icon={<FiDatabase className={IconSize} />}
                                     label="CMS"
                                     href="/dashboard/apps/cms"
+                                    isActive={isPathActive("/dashboard/apps/cms")}
                                 />
                             )}
 
@@ -246,6 +316,7 @@ export default function DefaultSideMenu() {
                                     icon={<FaRegClock className={IconSize} />}
                                     label="World Clock"
                                     href="/dashboard/apps/world-clock"
+                                    isActive={isPathActive("/dashboard/apps/world-clock")}
                                 />
                             )}
                         </div>

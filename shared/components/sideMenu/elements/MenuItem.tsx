@@ -11,6 +11,8 @@ interface SubMenuItem {
     badge?: string | number;
     onClick?: () => void;
     subItems?: SubMenuItem[];
+    isActive?: boolean;
+    shouldOpenSubItems?: boolean;
 }
 
 interface MenuItemProps {
@@ -21,6 +23,8 @@ interface MenuItemProps {
     subItems?: SubMenuItem[];
     onClick?: () => void;
     level?: number;
+    isActive?: boolean;
+    shouldOpenSubItems?: boolean;
 }
 
 export default function MenuItem({
@@ -30,9 +34,11 @@ export default function MenuItem({
     badge,
     subItems,
     onClick,
-    level = 0
+    level = 0,
+    isActive = false,
+    shouldOpenSubItems = false
 }: MenuItemProps) {
-    const [isOpen, setIsOpen] = useState(false);
+    const [isOpen, setIsOpen] = useState(shouldOpenSubItems);
 
     const toggleMenu = () => {
         if (subItems && subItems.length > 0) {
@@ -81,11 +87,12 @@ export default function MenuItem({
     const styles = getLevelStyles();
 
     const ContentWrapper = ({ children }: { children: ReactNode }) => {
+        const activeStyles = isActive ? 'text-blue-600' : '';
         if (href && !hasSubItems) {
             return (
                 <Link
                     href={href}
-                    className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border}`}
+                    className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border} ${activeStyles}`}
                 >
                     {children}
                 </Link>
@@ -93,7 +100,7 @@ export default function MenuItem({
         }
         return (
             <div
-                className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border}`}
+                className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border} ${activeStyles}`}
                 onClick={toggleMenu}
             >
                 {children}
@@ -139,6 +146,8 @@ export default function MenuItem({
                                 subItems={subItem.subItems}
                                 onClick={subItem.onClick}
                                 level={level + 1}
+                                isActive={subItem.isActive}
+                                shouldOpenSubItems={subItem.shouldOpenSubItems}
                             />
                         ))}
                     </div>

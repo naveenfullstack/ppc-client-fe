@@ -1,4 +1,4 @@
-import CodeEditorPopup from "@/app/dashboard/build-hub/web-builder/[id]/editor/components/CodeEditorPopup";
+import CodeEditorPopup from "@/app/dashboard/visual-builder/editor/components/CodeEditorPopup";
 
 export default function PopupEditorPage() {
     return <CodeEditorPopup />;

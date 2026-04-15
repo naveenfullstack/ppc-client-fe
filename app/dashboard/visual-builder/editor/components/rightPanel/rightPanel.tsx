@@ -19,6 +19,17 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
             content: <Display units={units} selectedData={selectedData} editorRef={editorRef} />,
         },
         {
+            id: "size",
+            label: "Size",
+            defaultOpen: true,
+            content: (
+                <>
+                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} />
+                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} />
+                </>
+            ),
+        },
+        {
             id: "space",
             label: "Space",
             defaultOpen: true,
@@ -54,7 +65,7 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
     }
 
     return (
-        <div className="bg-black/90 min-w-[220px]">
+        <div className="bg-black/90 w-[300px] max-h-screen overflow-y-auto">
             <style>{`
                 input[type="number"]::-webkit-outer-spin-button,
                 input[type="number"]::-webkit-inner-spin-button {
@@ -65,7 +76,7 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
                     -moz-appearance: textfield;
                 }
             `}</style>
-            <div className="pb-2 flex items-center text-white/60">
+            <div className="pb-2 flex items-center text-white/60 sticky top-0 z-10 bg-[#181919]">
                 <p
                     onClick={() => setActive("styles")}
                     className={`hover:cursor-pointer text-xs font-semibold w-full text-center border-b py-2 border-b ${active === "styles" ? "text-purple-400 border-purple-400" : "border-white/15"}`}
