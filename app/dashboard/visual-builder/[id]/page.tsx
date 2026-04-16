@@ -2,12 +2,13 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import "grapesjs/dist/css/grapes.min.css";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import "./styles.css";
 import { IoDocumentTextOutline, IoLinkOutline } from "react-icons/io5";
-import { GoPlus, GoDatabase, GoDownload } from "react-icons/go";
+import { GoPlus, GoDatabase } from "react-icons/go";
+import { MdSend, MdOutlineAddCard } from "react-icons/md";
 import {
     IoHomeOutline,
     IoLayersOutline,
@@ -16,6 +17,7 @@ import {
     IoEyeOutline,
     IoCodeSlashOutline,
 } from "react-icons/io5";
+import { IoMdAdd } from "react-icons/io";
 import { AiOutlineApi } from "react-icons/ai";
 import { BsFiletypeCss, BsLayoutSidebarInset } from "react-icons/bs";
 import { MdMenuOpen } from "react-icons/md";
@@ -30,9 +32,9 @@ import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
 import { TbSection } from "react-icons/tb";
 import RightPanel from "./components/rightPanel/rightPanel";
 import LayersTab from "./components/layers";
-import CodeImport from "./components/codeImport";
 import { formatAllCode } from "./utils/codeFormatter";
 import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
+import { LuVariable } from "react-icons/lu";
 
 // Components
 import BlocksTab from "./components/blocks";
@@ -41,14 +43,13 @@ import BreakpointManager from "./components/BreakpointManager";
 
 export default function WebsiteEditPage() {
     const [activeTab, setActiveTab] = useState("blocks");
-    const [codeImportActive, setCodeImportActive] = useState(false);
     const [importedJS, setImportedJS] = useState("");
     const popupWindowRef = useRef<Window | null>(null);
-    const [previewMode, setPreviewMode] = useState(false);
     const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
 
     // Block icons mapping - supports both React icons and SVG strings
-    const blockIconMap = {
+    // Memoized to prevent re-initialization of GrapesJS on every component render
+    const blockIconMap = useMemo(() => ({
         col1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>',
         col2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="9" height="18" rx="1"/><rect x="12" y="3" width="9" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/></svg>',
         col3: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="5.5" height="18" rx="1"/><rect x="9.25" y="3" width="5.5" height="18" rx="1"/><rect x="15.5" y="3" width="5.5" height="18" rx="1"/></svg>',
@@ -65,7 +66,7 @@ export default function WebsiteEditPage() {
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M8 12l6-4v8z" fill="currentColor" stroke="none"/></svg>',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linejoin="round"/></svg>',
         map: <BiSolidMap />,
-    };
+    }), []);
 
     // Initialize GrapesJS editor using unified custom hook
     // Now returns both editor reference and selected component data
@@ -81,56 +82,38 @@ export default function WebsiteEditPage() {
                 // Code changed from popup window - update canvas in real-time
                 const { codeType, value } = event.data;
                 handleCodeChange(codeType, value);
+            } else if (event.data.type === "REQUEST_LATEST_CODE") {
+                // Code editor is requesting the latest code - send current state
+                if (editorRef.current && popupWindowRef.current && !popupWindowRef.current.closed) {
+                    const html = editorRef.current.getHtml();
+                    const css = fullCSSRef.current || editorRef.current.getCss();
+                    const js = importedJS || `// Your JavaScript code here
+// Initialize event listeners and interactive features
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Add your custom JavaScript code below
+    console.log('Page loaded');
+});`;
+
+                    formatAllCode(html, css, js).then((formattedCode) => {
+                        popupWindowRef.current?.postMessage(
+                            {
+                                type: "CODE_UPDATED",
+                                code: formattedCode,
+                            },
+                            window.location.origin
+                        );
+                    });
+                }
             }
         };
 
         window.addEventListener("message", handlePopupMessage);
         return () => window.removeEventListener("message", handlePopupMessage);
-    }, []); // Empty dependency - persistent listener
+    }, []);
 
     // Handle code import
-    const handleCodeImport = (code: string) => {
-        if (editorRef.current) {
-            try {
-                const editor = editorRef.current;
 
-                // Simple extraction - just separate CSS, HTML, and JS
-                const { html, css, js } = prepareHtmlForGrapesJS(code);
-
-                // Clear canvas
-                editor.setComponents("");
-
-                // Add CSS to editor
-                if (css.trim()) {
-                    editor.setStyle(css);
-                }
-
-                // Add HTML as-is to GrapesJS
-                if (html.trim()) {
-                    editor.addComponents(html);
-                }
-
-                // Store and execute JS
-                if (js.trim()) {
-                    setImportedJS(js);
-                    try {
-                        const func = new Function(js);
-                        func();
-                    } catch (err) {
-                        console.error("Error executing scripts:", err);
-                    }
-                }
-
-                console.log("✓ Code imported successfully");
-            } catch (error) {
-                console.error("Error importing code:", error);
-            }
-        }
-    };
-
-    const handleCloseCodeImport = () => {
-        setCodeImportActive(false);
-    };
 
     // Handle real-time code updates from the code editor
     const handleCodeChange = (type: "html" | "css" | "js", value: string) => {
@@ -195,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 // Open popup window directly
                 const popup = window.open(
-                    "/dashboard/build-hub/web-builder/popup-editor",
+                    "/dashboard/visual-builder/code-editor",
                     "codeEditor",
                     "width=1200,height=800,menubar=no,toolbar=no,location=no,status=no"
                 );
@@ -286,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 {/* Icon sidebar */}
                 <div className="p-2 bg-black/90 border-r border-white/15">
                     <div className="space-y-3">
-                        <Link href="/dashboard/build-hub/web-builder">
+                        <Link href="/dashboard/visual-builder">
                             <div
                                 title="Go Back"
                                 className="duration-300 hover:bg-white/10 hover:cursor-pointer p-1 mb-3 rounded text-white/60"
@@ -364,6 +347,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         >
                             <RiFunctions className="text-lg" />
                         </div>
+                        <div
+                            onClick={() => setActiveTab("variables")}
+                            title="Variables"
+                            className={`p-1 rounded cursor-pointer ${activeTab === "variables" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                        >
+                            <LuVariable className="text-lg" />
+                        </div>
                     </div>
                 </div>
 
@@ -416,11 +406,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                 className="cursor-pointer hover:text-white"
                                 title="Code"
                             />
-                            <GoDownload
-                                onClick={() => setCodeImportActive(true)}
-                                className="cursor-pointer hover:text-white"
-                                title="Import Code"
-                            />
                             <RiArrowGoBackFill
                                 className="cursor-pointer hover:text-white"
                                 title="Undo"
@@ -441,15 +426,36 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div id="gjs" className="flex-1 w-full" />
                 </div>
 
+                <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
+
+                    <div className="bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
+
+                        <IoMdAdd className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
+
+                        <textarea
+                            placeholder="Create your Website"
+                            rows={1}
+                            className="text-sm max-h-[150px] overflow-y-auto text-white/80 outline-none w-full bg-transparent resize-none overflow-hidden leading-5 max-h-[150px]"
+                            onInput={(e) => {
+                                const target = e.target as HTMLTextAreaElement;
+                                target.style.height = "auto";
+                                target.style.height = target.scrollHeight + "px";
+                            }}
+                        />
+
+                        <MdSend className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
+
+                    </div>
+
+                    <button className="bg-black/80 h-fit px-3 py-2 rounded-full text-white/80 text-sm duration-300 hover:cursor-pointer flex items-center gap-2">
+                        <MdOutlineAddCard className="text-[18px]" />
+                        Components
+                    </button>
+
+                </div>
+
                 {/* Right panel — traits */}
                 <RightPanel selectedData={selectedData} editorRef={editorRef} />
-
-                {codeImportActive && (
-                    <CodeImport
-                        onClose={handleCloseCodeImport}
-                        onImport={handleCodeImport}
-                    />
-                )}
             </div>
         </DashboardLayout>
     );

@@ -231,41 +231,10 @@ export default function DefaultSideMenu() {
 
                         {/* Visual Builder */}
                         <MenuItem
-                            icon={<MdOutlineDesignServices className={IconSize} />}
-                            label="Visual Builder"
-                            shouldOpenSubItems={hasActiveSubItem([{ href: "/dashboard/visual-builder/pages" }])}
-                            subItems={[
-                                {
-                                    id: "overview",
-                                    label: "Overview",
-                                    href: "/dashboard/visual-builder/overview",
-                                    isActive: isPathActive("/dashboard/visual-builder/overview"),
-                                },
-                                {
-                                    id: "Pages",
-                                    label: "Pages",
-                                    href: "/dashboard/visual-builder/pages",
-                                    isActive: isPathActive("/dashboard/visual-builder/pages"),
-                                },
-                                {
-                                    id: "Templates",
-                                    label: "Templates",
-                                    href: "/dashboard/visual-builder/templates",
-                                    isActive: isPathActive("/dashboard/visual-builder/templates"),
-                                },
-                                {
-                                    id: "environments",
-                                    label: "Environments",
-                                    href: "/dashboard/visual-builder/environments",
-                                    isActive: isPathActive("/dashboard/visual-builder/environments"),
-                                },
-                                {
-                                    id: "settings",
-                                    label: "Settings",
-                                    href: "/dashboard/visual-builder/settings",
-                                    isActive: isPathActive("/dashboard/visual-builder/settings"),
-                                }
-                            ]}
+                             icon={<MdOutlineDesignServices className={IconSize} />}
+                             label="Visual Builder"
+                            href="/dashboard/visual-builder"
+                            isActive={isPathActive("/dashboard/visual-builder")}
                         />
 
                         <MenuItem

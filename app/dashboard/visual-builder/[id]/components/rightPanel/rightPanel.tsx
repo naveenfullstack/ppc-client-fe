@@ -29,17 +29,6 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
                 </>
             ),
         },
-        {
-            id: "space",
-            label: "Space",
-            defaultOpen: true,
-            content: (
-                <>
-                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} />
-                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} />
-                </>
-            ),
-        },
     ];
 
     // Initialize with all sections that have defaultOpen: true

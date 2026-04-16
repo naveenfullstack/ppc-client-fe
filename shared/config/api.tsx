@@ -7,7 +7,7 @@ export const ACTIVE_ENV: Environment = 'qa'; // Change this to 'prod' or 'qa' as
 
 // PayPal Configuration
 export const PAYPAL_CONFIG = {
-  isProd: ACTIVE_ENV === 'prod',
+  isProd: (ACTIVE_ENV as Environment) === 'prod',
   clientId: {
     sandbox: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID_SANDBOX || '',
     prod: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID_LIVE || '',
@@ -158,6 +158,11 @@ export const API_ENDPOINTS = {
   // PAYMENT
   ONE_TIME_PAYMENT: `${API_BASE_URLS.MAIN}/billing/payments/one-time`,
   REFUND_PAYMENT: `${API_BASE_URLS.MAIN}/billing/payments/refund`,
+
+  // Visual Builder
+  CREATE_PROJECTS: `${API_BASE_URLS.MAIN}/main/workplaces/projects`,
+  GET_PROJECTS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/all/${workspaceId}`,
+  DELETE_PROJECT : (projectId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/${projectId}`,
 
   // APPS
 

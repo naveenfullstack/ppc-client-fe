@@ -1,8 +1,13 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineAlignVerticalTop, MdAlignVerticalBottom, MdAlignHorizontalCenter } from "react-icons/md";
 
 const DISPLAY_CLASSES = ['block', 'inline', 'inline-block', 'flex', 'grid', 'hidden'];
 const POSITION_CLASSES = ['static', 'fixed', 'absolute', 'relative', 'sticky'];
+const FLEX_RELATED_CLASSES = ['flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse', 'flex-wrap', 'flex-wrap-reverse', 'flex-nowrap', 'justify-start', 'justify-end', 'justify-center', 'justify-between', 'justify-around', 'justify-evenly', 'items-start', 'items-end', 'items-center', 'items-baseline', 'items-stretch'];
+
+const JUSTIFY_CONTENT_CLASSES = ['justify-start', 'justify-center', 'justify-end', 'justify-between', 'justify-around', 'justify-evenly'];
+const ALIGN_ITEMS_CLASSES = ['items-start', 'items-center', 'items-end', 'items-baseline', 'items-stretch'];
 
 export default function Display({ units, selectedData, editorRef }: { units: string[], selectedData: any, editorRef: any }) {
     const [displayValue, setDisplayValue] = useState("block");
@@ -12,6 +17,8 @@ export default function Display({ units, selectedData, editorRef }: { units: str
     const [gridSpan, setGridSpan] = useState("");
     const [flexWrap, setFlexWrap] = useState("nowrap");
     const [flexDirection, setFlexDirection] = useState("row");
+    const [justifyContent, setJustifyContent] = useState("justify-start");
+    const [alignItems, setAlignItems] = useState("items-stretch");
     const [top, setTop] = useState("");
     const [bottom, setBottom] = useState("");
     const [left, setLeft] = useState("");
@@ -31,6 +38,8 @@ export default function Display({ units, selectedData, editorRef }: { units: str
             setGridSpan("");
             setFlexWrap("nowrap");
             setFlexDirection("row");
+            setJustifyContent("justify-start");
+            setAlignItems("items-stretch");
             setTop("");
             setBottom("");
             setLeft("");
@@ -85,6 +94,14 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         else if (flexDirClass?.includes("flex-col-reverse")) setFlexDirection("col-reverse");
         else setFlexDirection("row");
 
+        // Find justify-content class
+        const foundJustify = classes.find(c => JUSTIFY_CONTENT_CLASSES.includes(c));
+        setJustifyContent(foundJustify || "justify-start");
+
+        // Find align-items class
+        const foundAlignItems = classes.find(c => ALIGN_ITEMS_CLASSES.includes(c));
+        setAlignItems(foundAlignItems || "items-stretch");
+
         // Find position offset classes
         const topClass = classes.find(c => c.startsWith("top-["));
         const bottomClass = classes.find(c => c.startsWith("bottom-["));
@@ -103,10 +120,13 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         setDisplayValue(newValue);
 
         if (selectedData?.elementId) {
+            const prefixesToRemove = newValue !== 'flex' ? ['justify', 'items', 'flex'] : [];
+
             updateStyles({
                 elementId: selectedData.elementId,
                 stylesToAdd: [newValue === 'none' ? 'hidden' : newValue],
-                simpleClassesToRemove: DISPLAY_CLASSES
+                simpleClassesToRemove: DISPLAY_CLASSES,
+                prefixesToRemove: newValue !== 'flex' ? ['justify', 'items', 'flex'] : undefined
             });
         }
     };
@@ -179,6 +199,14 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         stylesToAdd.push(flexDirMap[flexDirection]);
         simpleClassesToRemove.push('flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse');
 
+        // Add justify-content class
+        stylesToAdd.push(justifyContent);
+        simpleClassesToRemove.push(...JUSTIFY_CONTENT_CLASSES);
+
+        // Add align-items class
+        stylesToAdd.push(alignItems);
+        simpleClassesToRemove.push(...ALIGN_ITEMS_CLASSES);
+
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
@@ -245,6 +273,43 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         // Reapply offsets with new unit
         if (selectedData?.elementId && (top || bottom || left || right)) {
             setTimeout(() => applyPositionOffsets(), 0);
+        }
+    };
+
+    // Handle justify content change
+    const handleJustifyContentChange = (justifyClass: string) => {
+        setJustifyContent(justifyClass);
+        if (selectedData?.elementId) {
+            updateStyles({
+                elementId: selectedData.elementId,
+                stylesToAdd: [justifyClass],
+                simpleClassesToRemove: JUSTIFY_CONTENT_CLASSES
+            });
+        }
+    };
+
+    // Handle align items change
+    const handleAlignItemsChange = (alignClass: string) => {
+        setAlignItems(alignClass);
+        if (selectedData?.elementId) {
+            updateStyles({
+                elementId: selectedData.elementId,
+                stylesToAdd: [alignClass],
+                simpleClassesToRemove: ALIGN_ITEMS_CLASSES
+            });
+        }
+    };
+
+    // Handle icon click for alignment combinations
+    const handleAlignmentIconClick = (justify: string, align: string) => {
+        setJustifyContent(justify);
+        setAlignItems(align);
+        if (selectedData?.elementId) {
+            updateStyles({
+                elementId: selectedData.elementId,
+                stylesToAdd: [justify, align],
+                simpleClassesToRemove: [...JUSTIFY_CONTENT_CLASSES, ...ALIGN_ITEMS_CLASSES]
+            });
         }
     };
 
@@ -324,20 +389,113 @@ export default function Display({ units, selectedData, editorRef }: { units: str
             {displayValue === 'flex' && (
                 <div className="px-2 pb-2 space-y-2">
                     <div className="space-y-2">
-                        <p className="text-xs font-semibold">Flex Direction</p>
-                        <select
-                            value={flexDirection}
-                            onChange={(e) => {
-                                setFlexDirection(e.target.value);
-                                setTimeout(() => applyFlexChanges(), 0);
-                            }}
-                            className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full"
-                        >
-                            <option className="bg-black/80" value="row">Row</option>
-                            <option className="bg-black/80" value="col">Column</option>
-                            <option className="bg-black/80" value="row-reverse">Row Reverse</option>
-                            <option className="bg-black/80" value="col-reverse">Column Reverse</option>
-                        </select>
+                        <p className="text-xs font-semibold">Alignment</p>
+                        
+                        <div className="flex justify-between gap-2">
+                            <div className="grid grid-cols-3 gap-5 space-y-0 border p-2 rounded border-white/15">
+                                {/* Row 1: items-start combinations */}
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-start', 'items-start')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-start' && alignItems === 'items-start' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Start, Start"
+                                >
+                                    <MdOutlineAlignHorizontalLeft />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-center', 'items-start')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-center' && alignItems === 'items-start' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Center, Start"
+                                >
+                                    <MdAlignHorizontalCenter />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-end', 'items-start')}
+                                    className={`text-center transition-colors ${justifyContent === 'justify-end' && alignItems === 'items-start' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="End, Start"
+                                >
+                                    <MdOutlineAlignHorizontalRight />
+                                </button>
+
+                                {/* Row 2: items-center combinations */}
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-start', 'items-center')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-start' && alignItems === 'items-center' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Start, Center"
+                                >
+                                    <MdOutlineAlignHorizontalLeft />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-center', 'items-center')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-center' && alignItems === 'items-center' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Center, Center"
+                                >
+                                    <MdAlignHorizontalCenter />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-end', 'items-center')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-end' && alignItems === 'items-center' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="End, Center"
+                                >
+                                    <MdOutlineAlignHorizontalRight />
+                                </button>
+
+                                {/* Row 3: items-end combinations */}
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-start', 'items-end')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-start' && alignItems === 'items-end' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Start, End"
+                                >
+                                    <MdOutlineAlignHorizontalLeft />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-center', 'items-end')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-center' && alignItems === 'items-end' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="Center, End"
+                                >
+                                    <MdAlignHorizontalCenter />
+                                </button>
+                                <button
+                                    onClick={() => handleAlignmentIconClick('justify-end', 'items-end')}
+                                    className={`text-center text-[14px] transition-colors ${justifyContent === 'justify-end' && alignItems === 'items-end' ? 'text-purple-400' : 'text-white/60 hover:text-purple-400'}`}
+                                    title="End, End"
+                                >
+                                    <MdOutlineAlignHorizontalRight />
+                                </button>
+                            </div>
+
+                            <div className="space-y-2 w-full max-w-[100px]">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-semibold">Vertical</p>
+                                    <select
+                                        value={justifyContent}
+                                        onChange={(e) => handleJustifyContentChange(e.target.value)}
+                                        className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full text-sm"
+                                    >
+                                        <option className="bg-black/80" value="justify-start">Start</option>
+                                        <option className="bg-black/80" value="justify-center">Center</option>
+                                        <option className="bg-black/80" value="justify-end">End</option>
+                                        <option className="bg-black/80" value="justify-between">Between</option>
+                                        <option className="bg-black/80" value="justify-around">Around</option>
+                                        <option className="bg-black/80" value="justify-evenly">Evenly</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <p className="text-xs font-semibold">Horizontal</p>
+                                    <select
+                                        value={alignItems}
+                                        onChange={(e) => handleAlignItemsChange(e.target.value)}
+                                        className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full text-sm"
+                                    >
+                                        <option className="bg-black/80" value="items-start">Start</option>
+                                        <option className="bg-black/80" value="items-center">Center</option>
+                                        <option className="bg-black/80" value="items-end">End</option>
+                                        <option className="bg-black/80" value="items-baseline">Baseline</option>
+                                        <option className="bg-black/80" value="items-stretch">Stretch</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div className="space-y-2">
