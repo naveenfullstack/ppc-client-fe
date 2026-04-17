@@ -2,6 +2,9 @@ import { useState, useRef, useEffect } from "react";
 import { IoChevronDownSharp } from "react-icons/io5";
 import { MdAdd, MdClose } from "react-icons/md";
 
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
+import { useParams } from "next/navigation";
+
 interface Breakpoint {
     id: string;
     name: string;
@@ -11,12 +14,18 @@ interface Breakpoint {
 
 interface BreakpointManagerProps {
     onAddBreakpoint?: (css: string) => void;
+    onBreakpointChange?: (prefix: string) => void;
 }
 
-export default function BreakpointManager({ onAddBreakpoint }: BreakpointManagerProps) {
+export default function BreakpointManager({ onAddBreakpoint, onBreakpointChange }: BreakpointManagerProps) {
+    const params = useParams();
+    const projectId = params?.id as string;
+
     const [breakpoints, setBreakpoints] = useState<Breakpoint[]>([
         { id: "desktop", name: "Desktop" },
     ]);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -29,6 +38,57 @@ export default function BreakpointManager({ onAddBreakpoint }: BreakpointManager
         minWidth: "",
         maxWidth: "",
     });
+
+    // Generate breakpoint prefix for Tailwind classes
+    const getBreakpointPrefix = (breakpointId: string): string => {
+        const breakpoint = breakpoints.find((bp) => bp.id === breakpointId);
+        if (!breakpoint || breakpointId === "desktop") {
+            return ""; // Desktop has no prefix
+        }
+
+        const conditions = [];
+        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+
+        return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+    };
+
+    // Fetch breakpoints from API
+    const fetchBreakpoints = async () => {
+        if (!projectId) return;
+        setLoading(true);
+        setError(null);
+        try {
+            const endpoint = API_ENDPOINTS.BREAKPOINT(projectId);
+            const response = await apiClient.get(endpoint);
+            
+            // Always start with default Desktop breakpoint (no width constraints)
+            const defaultDesktop: Breakpoint = { id: "desktop", name: "Desktop" };
+            
+            if (response.data && Array.isArray(response.data.breakpoints)) {
+                // Append API breakpoints after the default Desktop breakpoint
+                setBreakpoints([defaultDesktop, ...response.data.breakpoints]);
+            } else {
+                setBreakpoints([defaultDesktop]);
+            }
+        } catch (err) {
+            console.error("Error fetching breakpoints:", err);
+            setError("Failed to fetch breakpoints");
+            // Fallback to default Desktop if API fails
+            setBreakpoints([{ id: "desktop", name: "Desktop" }]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Fetch breakpoints on component mount
+    useEffect(() => {
+        fetchBreakpoints();
+        // Initialize with desktop prefix (empty string)
+        if (onBreakpointChange) {
+            onBreakpointChange("");
+        }
+    }, [projectId]);
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -44,42 +104,77 @@ export default function BreakpointManager({ onAddBreakpoint }: BreakpointManager
         }
     }, [isDropdownOpen]);
 
-    const handleAddBreakpoint = () => {
+    const handleAddBreakpoint = async () => {
         if (!newBreakpointForm.name.trim()) {
             alert("Please enter a breakpoint name");
             return;
         }
 
-        const newBreakpoint: Breakpoint = {
-            id: newBreakpointForm.name.toLowerCase().replace(/\s+/g, "-"),
-            name: newBreakpointForm.name,
-            minWidth: newBreakpointForm.minWidth ? parseInt(newBreakpointForm.minWidth) : undefined,
-            maxWidth: newBreakpointForm.maxWidth ? parseInt(newBreakpointForm.maxWidth) : undefined,
-        };
-
-        // Generate CSS media query
-        let conditions = [];
-        if (newBreakpoint.minWidth) conditions.push(`(min-width: ${newBreakpoint.minWidth}px)`);
-        if (newBreakpoint.maxWidth) conditions.push(`(max-width: ${newBreakpoint.maxWidth}px)`);
-
-        let cssCode = "";
-        if (conditions.length > 0) {
-            cssCode = `@media screen and ${conditions.join(" and ")} {\n\n}`;
+        // Validate that at least one of minWidth or maxWidth is provided
+        if (!newBreakpointForm.minWidth && !newBreakpointForm.maxWidth) {
+            alert("Please provide either Min Width or Max Width (or both)");
+            return;
         }
 
-        // Call callback to add CSS to code editor
-        if (onAddBreakpoint && cssCode) {
-            onAddBreakpoint(cssCode);
+        if (!projectId) {
+            alert("Project ID is missing");
+            return;
         }
 
-        setBreakpoints([...breakpoints, newBreakpoint]);
-        setNewBreakpointForm({ name: "", minWidth: "", maxWidth: "" });
-        setIsAddModalOpen(false);
+        setLoading(true);
+        setError(null);
+
+        try {
+            const breakpointData = {
+                name: newBreakpointForm.name,
+                minWidth: newBreakpointForm.minWidth ? parseInt(newBreakpointForm.minWidth) : null,
+                maxWidth: newBreakpointForm.maxWidth ? parseInt(newBreakpointForm.maxWidth) : null,
+            };
+
+            // POST request to create breakpoint
+            const endpoint = API_ENDPOINTS.BREAKPOINT(projectId);
+            const response = await apiClient.post(endpoint, breakpointData);
+
+            if (response.data) {
+                const newBreakpoint: Breakpoint = {
+                    id: response.data.id || newBreakpointForm.name.toLowerCase().replace(/\s+/g, "-"),
+                    name: response.data.name || newBreakpointForm.name,
+                    minWidth: response.data.minWidth,
+                    maxWidth: response.data.maxWidth,
+                };
+
+                // Generate CSS media query
+                let conditions = [];
+                if (newBreakpoint.minWidth) conditions.push(`(min-width: ${newBreakpoint.minWidth}px)`);
+                if (newBreakpoint.maxWidth) conditions.push(`(max-width: ${newBreakpoint.maxWidth}px)`);
+
+                let cssCode = "";
+                if (conditions.length > 0) {
+                    cssCode = `@media screen and ${conditions.join(" and ")} {\n\n}`;
+                }
+
+                // Call callback to add CSS to code editor
+                if (onAddBreakpoint && cssCode) {
+                    onAddBreakpoint(cssCode);
+                }
+
+                setBreakpoints([...breakpoints, newBreakpoint]);
+                setNewBreakpointForm({ name: "", minWidth: "", maxWidth: "" });
+                setIsAddModalOpen(false);
+            }
+        } catch (err) {
+            console.error("Error adding breakpoint:", err);
+            setError("Failed to create breakpoint");
+            alert("Failed to create breakpoint. Please try again.");
+        } finally {
+            setLoading(false);
+        }
     };
 
     const handleDeleteBreakpoint = (id: string) => {
-        if (breakpoints.length === 1) {
-            alert("You must have at least one breakpoint");
+        // Desktop breakpoint cannot be deleted
+        if (id === "desktop") {
+            alert("Desktop breakpoint cannot be deleted");
             return;
         }
         setBreakpoints(breakpoints.filter((bp) => bp.id !== id));
@@ -113,11 +208,15 @@ export default function BreakpointManager({ onAddBreakpoint }: BreakpointManager
                                 onClick={() => {
                                     setActiveBreakpoint(breakpoint.id);
                                     setIsDropdownOpen(false);
+                                    // Call callback with breakpoint prefix for style application
+                                    if (onBreakpointChange) {
+                                        onBreakpointChange(getBreakpointPrefix(breakpoint.id));
+                                    }
                                 }}
                                 className="flex items-center justify-between p-1.5 hover:bg-white/10 rounded cursor-pointer text-white/60 hover:text-white"
                             >
                                 <div className="flex-1">
-                                    <p className="text-xs">{breakpoint.name}</p>
+                                    <p className="text-xs capitalize">{breakpoint.name}</p>
                                     <p className="text-[10px] text-white/40">
                                         {breakpoint.minWidth && breakpoint.maxWidth
                                             ? `${breakpoint.minWidth}px - ${breakpoint.maxWidth}px`
@@ -128,15 +227,6 @@ export default function BreakpointManager({ onAddBreakpoint }: BreakpointManager
                                                     : "Default (no @media)"}
                                     </p>
                                 </div>
-                                {breakpoints.length > 1 && (
-                                    <MdClose
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDeleteBreakpoint(breakpoint.id);
-                                        }}
-                                        className="text-sm hover:text-red-400"
-                                    />
-                                )}
                             </div>
                         ))}
 
@@ -244,3 +334,16 @@ export default function BreakpointManager({ onAddBreakpoint }: BreakpointManager
         </>
     );
 }
+
+// Utility function to generate breakpoint prefix for Tailwind classes
+export const generateBreakpointPrefix = (breakpoint?: Breakpoint): string => {
+    if (!breakpoint || !breakpoint.minWidth && !breakpoint.maxWidth) {
+        return ""; // Default/Desktop has no prefix
+    }
+
+    const conditions = [];
+    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+
+    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+};

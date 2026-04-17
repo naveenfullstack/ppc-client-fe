@@ -22,11 +22,12 @@ const CodeEditorPopup: React.FC = () => {
     const [isSaving, setIsSaving] = useState(false);
     const editorRef = useRef<any>(null);
 
-    // Helper function to clean HTML content
+    // Helper function to clean HTML body content
+    // Only removes nested body/script tags from BODY content, NOT head/style tags
     const cleanHTML = (html: string): string => {
-        // Remove nested body tags, script tags, and style tags
+        // Only remove nested body tags and script tags from body content
+        // DO NOT remove <style> tags as they might be legitimate content
         html = html.replace(/<script[\s\S]*?<\/script>/g, "").trim();
-        html = html.replace(/<style[\s\S]*?<\/style>/g, "").trim();
         html = html.replace(/<\/?body\s*>/gi, "").trim();
         return html;
     };
@@ -57,16 +58,27 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
 
     // Parse combined code back into HTML, CSS, JS
     const parseCombinedCode = (code: string): CodeState => {
-        const styleMatch = code.match(/<style\s*>([\s\S]*?)<\/style>/);
-        const bodyMatch = code.match(/<body\s*>([\s\S]*?)<\/body>/);
-        const scriptMatch = code.match(/<script\s*>([\s\S]*?)<\/script>/);
+        // Extract styles from <head><style>
+        const styleMatch = code.match(/<head\s*>[\s\S]*?<style\s*>([\s\S]*?)<\/style>/i);
+        // Extract body content
+        const bodyMatch = code.match(/<body\s*>([\s\S]*?)<\/body>/i);
+        // Extract scripts (prefer ones NOT inside body, then fall back to any)
+        const scriptMatch = code.match(/<\/body>\s*<script\s*>([\s\S]*?)<\/script>/i) || 
+                            code.match(/<script\s*>([\s\S]*?)<\/script>/i);
 
         let html = bodyMatch ? bodyMatch[1].trim() : "";
         const css = styleMatch ? styleMatch[1].trim() : "";
         const js = scriptMatch ? scriptMatch[1].trim() : "";
 
-        // Clean up HTML using helper function
+        // Clean up HTML - only remove nested body tags and script tags
+        // Preserve any inline <style> tags or style attributes in the HTML
         html = cleanHTML(html);
+
+        console.log('📝 Parsed code:', { 
+            htmlLength: html.length, 
+            cssLength: css.length, 
+            jsLength: js.length 
+        });
 
         return { html, css, js };
     };
@@ -78,8 +90,15 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         if (storedCode) {
             try {
                 const code = JSON.parse(storedCode);
-                // Clean HTML on load
-                code.html = cleanHTML(code.html);
+                // DO NOT clean the stored HTML - it should already be clean body content
+                // Only sanitize if it contains the full document structure
+                if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
+                    code.html = cleanHTML(code.html);
+                }
+                console.log('✅ Loaded code from sessionStorage:', { 
+                    htmlLength: code.html.length, 
+                    cssLength: code.css?.length || 0 
+                });
                 setCurrentCode(code);
             } catch (error) {
                 console.error("Failed to load code from sessionStorage:", error);
@@ -93,14 +112,26 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
 
             if (event.data.type === "INIT_CODE") {
                 const code = event.data.code;
-                // Clean HTML on load
-                code.html = cleanHTML(code.html);
+                // Only clean if full document structure is detected
+                if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
+                    code.html = cleanHTML(code.html);
+                }
+                console.log('📥 Received INIT_CODE message:', { 
+                    htmlLength: code.html.length, 
+                    cssLength: code.css?.length || 0 
+                });
                 setCurrentCode(code);
                 sessionStorage.setItem("editorCode", JSON.stringify(code));
             } else if (event.data.type === "CODE_UPDATED") {
                 // Update code when breakpoint or other changes are made in main editor
                 const code = event.data.code;
-                code.html = cleanHTML(code.html);
+                if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
+                    code.html = cleanHTML(code.html);
+                }
+                console.log('🔄 Received CODE_UPDATED message:', { 
+                    htmlLength: code.html.length, 
+                    cssLength: code.css?.length || 0 
+                });
                 setCurrentCode(code);
                 sessionStorage.setItem("editorCode", JSON.stringify(code));
             }
@@ -123,6 +154,18 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         // Parse the combined code
         const parsed = parseCombinedCode(pendingCode);
 
+        // Ensure CSS is preserved - if not in parsed, use current CSS
+        if (!parsed.css && currentCode.css) {
+            parsed.css = currentCode.css;
+            console.log('✅ Preserved CSS from previous state:', parsed.css.length, 'characters');
+        }
+
+        console.log('💾 Saving code:', { 
+            htmlLength: parsed.html.length, 
+            cssLength: parsed.css.length, 
+            jsLength: parsed.js.length 
+        });
+
         // Update current code
         setCurrentCode(parsed);
 
@@ -133,6 +176,7 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         Object.entries(parsed).forEach(([type, value]) => {
             if (value !== currentCode[type as keyof CodeState]) {
                 if (window.opener && !window.opener.closed) {
+                    console.log(`📤 Sending ${type} to parent window (${(value as string).length} characters)`);
                     window.opener.postMessage(
                         {
                             type: "CODE_CHANGED",

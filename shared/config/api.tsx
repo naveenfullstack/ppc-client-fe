@@ -162,7 +162,11 @@ export const API_ENDPOINTS = {
   // Visual Builder
   CREATE_PROJECTS: `${API_BASE_URLS.MAIN}/main/workplaces/projects`,
   GET_PROJECTS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/all/${workspaceId}`,
-  DELETE_PROJECT : (projectId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/${projectId}`,
+  DELETE_PROJECT: (projectId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/${projectId}`,
+
+  BREAKPOINT: (projectId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/${projectId}/breakpoints`,
+
+  GET_PAGE_DETAILS: (projectId: string, pageId: string, stageId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/projects/${projectId}/stages/${stageId}/pages/${pageId}`,
 
   // APPS
 

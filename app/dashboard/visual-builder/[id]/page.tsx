@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import "grapesjs/dist/css/grapes.min.css";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import "./styles.css";
@@ -29,23 +30,46 @@ import {
 import Link from "next/link";
 import { BiSolidMap } from "react-icons/bi";
 import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
+import { usePageDetails, DEFAULT_HTML, DEFAULT_CSS, DEFAULT_JS } from "./hook/usePageDetails";
+import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/shared/config/api";
+import Cookies from 'js-cookie';
 import { TbSection } from "react-icons/tb";
 import RightPanel from "./components/rightPanel/rightPanel";
 import LayersTab from "./components/layers";
 import { formatAllCode } from "./utils/codeFormatter";
 import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
 import { LuVariable } from "react-icons/lu";
+import { useToast, ToastProvider } from "@/shared/components/alerts";
+
+// Type definition for code state
+interface CodeState {
+    html: string;
+    css: string;
+    js: string;
+}
 
 // Components
 import BlocksTab from "./components/blocks";
 import PagesTab from "./components/pages";
 import BreakpointManager from "./components/BreakpointManager";
 
-export default function WebsiteEditPage() {
+function WebsiteEditPageContent() {
     const [activeTab, setActiveTab] = useState("blocks");
     const [importedJS, setImportedJS] = useState("");
+    const [pageLoaded, setPageLoaded] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
     const popupWindowRef = useRef<Window | null>(null);
     const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
+
+    // Get URL parameters
+    const params = useParams();
+    const searchParams = useSearchParams();
+
+    // Toast notifications
+    const { success, error } = useToast();
+
+    // Fetch page details from API
+    const { pageData, loading: pageLoading, error: pageError } = usePageDetails();
 
     // Block icons mapping - supports both React icons and SVG strings
     // Memoized to prevent re-initialization of GrapesJS on every component render
@@ -82,24 +106,37 @@ export default function WebsiteEditPage() {
                 // Code changed from popup window - update canvas in real-time
                 const { codeType, value } = event.data;
                 handleCodeChange(codeType, value);
+
+                // Also update sessionStorage to ensure CSS is persisted
+                const currentStoredCode = sessionStorage.getItem("editorCode");
+                if (currentStoredCode) {
+                    try {
+                        const code = JSON.parse(currentStoredCode);
+                        code[codeType as keyof CodeState] = value;
+                        sessionStorage.setItem("editorCode", JSON.stringify(code));
+                        console.log(`💾 Updated sessionStorage ${codeType}, total size:`, JSON.stringify(code).length);
+                    } catch (error) {
+                        console.warn("Failed to update sessionStorage:", error);
+                    }
+                }
             } else if (event.data.type === "REQUEST_LATEST_CODE") {
                 // Code editor is requesting the latest code - send current state
                 if (editorRef.current && popupWindowRef.current && !popupWindowRef.current.closed) {
                     const html = editorRef.current.getHtml();
                     const css = fullCSSRef.current || editorRef.current.getCss();
-                    const js = importedJS || `// Your JavaScript code here
-// Initialize event listeners and interactive features
-
-document.addEventListener('DOMContentLoaded', function() {
-    // Add your custom JavaScript code below
-    console.log('Page loaded');
-});`;
+                    const js = importedJS || DEFAULT_JS;
 
                     formatAllCode(html, css, js).then((formattedCode) => {
+                        // Ensure we send the CSS field
+                        const codeToSend = {
+                            html: formattedCode.html || html,
+                            css: formattedCode.css || css,
+                            js: formattedCode.js || js
+                        };
                         popupWindowRef.current?.postMessage(
                             {
                                 type: "CODE_UPDATED",
-                                code: formattedCode,
+                                code: codeToSend,
                             },
                             window.location.origin
                         );
@@ -111,6 +148,121 @@ document.addEventListener('DOMContentLoaded', function() {
         window.addEventListener("message", handlePopupMessage);
         return () => window.removeEventListener("message", handlePopupMessage);
     }, []);
+
+    // Load page details from API on mount
+    useEffect(() => {
+        console.log('🔄 Page loading effect triggered:', { pageLoading, pageLoaded, hasEditor: !!editorRef.current, pageData: !!pageData, pageError });
+
+        if (pageLoading || pageLoaded || !editorRef.current) return;
+
+        if (pageError) {
+            console.error("❌ Error loading page details:", pageError);
+            // Still initialize with default content on error
+            initializeWithDefaultContent();
+            return;
+        }
+
+        if (pageData) {
+            console.log("✅ Page data received from API:", pageData);
+            // Determine which HTML and CSS to use
+            let htmlContent = pageData.html && pageData.html.trim() ? pageData.html : null;
+            const cssContent = pageData.css && pageData.css.trim() ? pageData.css : null;
+            const jsContent = DEFAULT_JS;
+
+            console.log("📋 Content sources:", { hasHtml: !!htmlContent, hasCss: !!cssContent, hasJs: !!jsContent });
+
+            // If we have HTML from API, use it
+            if (!htmlContent) {
+                console.log("📄 Using default HTML template");
+                const defaultBodyHtml = DEFAULT_HTML.match(/<body\s*>([\s\S]*?)<\/body>/i)?.[1] || '';
+                htmlContent = DEFAULT_HTML.replace(/<body[^>]*>[\s\S]*?<\/body>/i, `<body>${defaultBodyHtml.trim()}</body>`);
+            } else {
+                console.log("📄 Loading HTML from API");
+            }
+
+            // Inject CSS from API into the HTML's <head><style> tag
+            // This reconstructs the full HTML with CSS in the proper location
+            if (cssContent) {
+                console.log("🎨 Injecting CSS from API into <head><style>");
+                htmlContent = injectStylesIntoHead(htmlContent, cssContent);
+                fullCSSRef.current = cssContent;
+            } else {
+                console.log("🎨 No CSS from API, using default CSS");
+                htmlContent = injectStylesIntoHead(htmlContent, DEFAULT_CSS);
+                fullCSSRef.current = DEFAULT_CSS;
+            }
+
+            // Load the reconstructed HTML (with CSS injected in <head>) into editor
+            handleCodeChange("html", htmlContent);
+
+            // IMPORTANT: Explicitly apply CSS to the canvas
+            // This ensures styles from <head><style> are visible immediately
+            if (editorRef.current && fullCSSRef.current) {
+                console.log('🎨 Applying CSS to canvas initially:', fullCSSRef.current.length, 'characters');
+                editorRef.current.setStyle(fullCSSRef.current);
+            }
+
+            // Initialize code editor with current state
+            initializeCodeEditor();
+            setPageLoaded(true);
+        } else if (!pageLoading) {
+            // No data received, use defaults
+            console.log("⚠️ No page data received, initializing with defaults");
+            initializeWithDefaultContent();
+        }
+    }, [pageData, pageLoading, pageError, editorRef.current]);
+
+    // Initialize with default content
+    const initializeWithDefaultContent = () => {
+        if (!editorRef.current || pageLoaded) return;
+
+        const defaultBodyHtml = DEFAULT_HTML.match(/<body\s*>([\s\S]*?)<\/body>/i)?.[1] || '';
+        handleCodeChange("html", defaultBodyHtml.trim());
+        fullCSSRef.current = DEFAULT_CSS;
+        editorRef.current.setStyle(DEFAULT_CSS);
+        initializeCodeEditor();
+        setPageLoaded(true);
+    };
+
+    // Initialize code editor with current values
+    const initializeCodeEditor = async () => {
+        if (!editorRef.current) return;
+
+        try {
+            const html = editorRef.current.getHtml();
+            const css = fullCSSRef.current || editorRef.current.getCss() || DEFAULT_CSS;
+            const js = importedJS || DEFAULT_JS;
+
+            console.log('📝 Initializing code editor:', {
+                htmlLength: html.length,
+                cssLength: css.length,
+                jsLength: js.length
+            });
+
+            // Ensure we explicitly preserve the CSS field
+            let codeToSave: any = { html, css, js };
+
+            try {
+                const formattedCode = await formatAllCode(html, css, js);
+                // If formatAllCode returns something, merge it with our structure to ensure CSS is preserved
+                codeToSave = {
+                    html: formattedCode.html || html,
+                    css: formattedCode.css || css,  // <-- ENSURE CSS IS PRESERVED
+                    js: formattedCode.js || js
+                };
+            } catch (error) {
+                console.warn("formatAllCode failed, using raw code structure:", error);
+                // Fall back to raw code structure - CSS is still preserved
+            }
+
+            sessionStorage.setItem("editorCode", JSON.stringify(codeToSave));
+            console.log("✅ Code editor initialized - saved to sessionStorage:", {
+                cssSaved: codeToSave.css?.length || 0
+            });
+        } catch (error) {
+            console.error("Error initializing code editor:", error);
+        }
+    };
 
     // Handle code import
 
@@ -134,8 +286,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     editor.addComponents(html);
                 }
             } else if (type === "css") {
-                // Direct CSS update
+                // Direct CSS update - IMPORTANT: Save to fullCSSRef so it persists
                 editor.setStyle(value);
+                fullCSSRef.current = value;  // <-- PERSIST CSS SO IT'S NOT LOST
+                console.log('✅ CSS updated and saved to fullCSSRef:', value.length, 'characters');
             } else if (type === "js") {
                 // Store and execute JS
                 setImportedJS(value);
@@ -159,16 +313,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Use stored CSS with breakpoints, or fall back to editor CSS
                 const css = fullCSSRef.current || editorRef.current.getCss();
 
-                // Use imported JS if available, otherwise use a template
-                const js =
-                    importedJS ||
-                    `// Your JavaScript code here
-// Initialize event listeners and interactive features
-
-document.addEventListener('DOMContentLoaded', function() {
-    // Add your custom JavaScript code below
-    console.log('Page loaded');
-});`;
+                // Use imported JS if available, otherwise use default
+                const js = importedJS || DEFAULT_JS;
 
                 // Format all code automatically
                 const formattedCode = await formatAllCode(html, css, js);
@@ -226,16 +372,8 @@ document.addEventListener('DOMContentLoaded', function() {
             // Get HTML from editor
             const html = editor.getHtml();
 
-            // Use imported JS if available, otherwise use a template
-            const js =
-                importedJS ||
-                `// Your JavaScript code here
-// Initialize event listeners and interactive features
-
-document.addEventListener('DOMContentLoaded', function() {
-    // Add your custom JavaScript code below
-    console.log('Page loaded');
-});`;
+            // Use imported JS if available, otherwise use default
+            const js = importedJS || DEFAULT_JS;
 
             // Format all code automatically (same as handleShowCode)
             const formattedCode = await formatAllCode(html, updatedCSS, js);
@@ -260,6 +398,153 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (error) {
             console.error("❌ Error adding breakpoint:", error);
+        }
+    };
+
+
+
+    // Utility function to extract styles from <head><style> tags ONLY
+    // Keeps inline styles (style="...") in the HTML intact
+    const extractStylesFromHead = (htmlContent: string): { html: string; extractedStyles: string } => {
+        // Match <head>...</head> section
+        const headMatch = htmlContent.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
+        if (!headMatch) {
+            console.log('📝 No <head> section found');
+            return { html: htmlContent, extractedStyles: '' };
+        }
+
+        const headContent = headMatch[1];
+        const styleRegex = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+        let extractedStyles = '';
+
+        // Extract all <style> tags from <head>
+        const matches = headContent.matchAll(styleRegex);
+        for (const match of matches) {
+            if (match[1]) {
+                extractedStyles += (extractedStyles ? '\n\n' : '') + match[1].trim();
+            }
+        }
+
+        console.log('📝 Extracted styles from <head><style>:', extractedStyles ? `${extractedStyles.length} characters` : 'none');
+        console.log('✅ Inline styles (style="...") preserved in HTML');
+
+        return { html: htmlContent, extractedStyles };
+    };
+
+    // Utility function to inject CSS into <head><style> tag
+    const injectStylesIntoHead = (htmlContent: string, styles: string): string => {
+        if (!styles || !styles.trim()) {
+            console.log('⚠️ No styles to inject');
+            return htmlContent;
+        }
+
+        // Check if there's already a <head> section
+        const headRegex = /<head[^>]*>([\s\S]*?)<\/head>/i;
+        const headMatch = htmlContent.match(headRegex);
+
+        if (headMatch) {
+            // <head> exists, check if there's already a <style> tag
+            const headContent = headMatch[1];
+            const styleTagRegex = /<style[^>]*>[\s\S]*?<\/style>/i;
+
+            if (styleTagRegex.test(headContent)) {
+                // Replace existing <style> tag with new one
+                const updatedHead = headContent.replace(styleTagRegex, `<style>\n${styles}\n</style>`);
+                const result = htmlContent.replace(headRegex, `<head>${updatedHead}</head>`);
+                console.log('🔄 Updated existing <style> tag in <head>');
+                return result;
+            } else {
+                // No <style> tag, add one before </head>
+                const updatedHead = headContent.replace(/<\/head>/i, `    <style>\n${styles}\n    </style>\n</head>`);
+                const result = htmlContent.replace(headRegex, `<head>${updatedHead}`);
+                console.log('➕ Injected new <style> tag into <head>');
+                return result;
+            }
+        } else {
+            // No <head> section at all, just return as is
+            console.log('⚠️ No <head> section found to inject styles');
+            return htmlContent;
+        }
+    };
+
+    // Save page HTML to database using PUT request
+    const handleSaveCurrentPage = async () => {
+        if (!editorRef.current || isSaving) return;
+
+        try {
+            setIsSaving(true);
+
+            // Get URL parameters
+            const projectId = Array.isArray(params.id) ? params.id[0] : params.id;
+            const stageId = searchParams.get('stage');
+            const pageId = searchParams.get('page');
+
+            if (!projectId || !stageId || !pageId) {
+                error('Missing required parameters');
+                setIsSaving(false);
+                return;
+            }
+
+            // Get current HTML from editor
+            const html = editorRef.current.getHtml();
+
+            if (!html || html.trim() === '') {
+                error('No HTML content to save');
+                setIsSaving(false);
+                return;
+            }
+
+            // Extract styles from <head><style> tags only
+            // Inline styles like style="..." stay in the HTML
+            const { extractedStyles } = extractStylesFromHead(html);
+
+            // Combine extracted <head> styles with current CSS (fullCSSRef has all breakpoints and editor CSS)
+            let cssToSave = fullCSSRef.current || DEFAULT_CSS;
+            if (extractedStyles) {
+                // Extracted styles come first, then editor CSS
+                cssToSave = extractedStyles + (cssToSave && cssToSave !== DEFAULT_CSS ? '\n\n' + cssToSave : '');
+            }
+
+            console.log('💾 CSS components:', {
+                extractedFromHead: extractedStyles.length,
+                editorCSS: fullCSSRef.current?.length || 0,
+                totalCSS: cssToSave.length
+            });
+
+            // Get bearer token
+            const token = Cookies.get('pepcut_auth_token');
+            if (!token) {
+                error('Authentication token not found');
+                setIsSaving(false);
+                return;
+            }
+
+            // Build the API endpoint
+            const endpoint = API_ENDPOINTS.GET_PAGE_DETAILS(projectId, pageId, stageId);
+
+            console.log('💾 Saving page to:', endpoint);
+
+            // Make PUT request with HTML and CSS
+            // HTML: contains inline styles (style="...") preserved
+            // CSS: contains all <head><style> content + editor breakpoint CSS
+            const response = await apiClient.put(endpoint, {
+                html: html,
+                css: cssToSave,
+            }, {
+                headers: {
+                    ...API_HEADERS,
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            console.log('✅ Page saved successfully:', response.data);
+            success('Page saved successfully');
+        } catch (err: any) {
+            console.error('❌ Error saving page:', err);
+            const errorMessage = err.response?.data?.message || err.message || 'Failed to save page';
+            error(errorMessage);
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -416,9 +701,18 @@ document.addEventListener('DOMContentLoaded', function() {
                                 title="Redo"
                                 onClick={() => editorRef.current?.UndoManager.redo()}
                             />
-                            <button className="bg-purple-400 text-white px-3 py-0.5 rounded text-xs hover:bg-purple-500 duration-300 hover:cursor-pointer">
-                                Publish
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={handleSaveCurrentPage}
+                                    disabled={isSaving}
+                                    className="bg-gray-600 text-white px-3 py-0.5 rounded text-xs hover:bg-gray-500 duration-300 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {isSaving ? 'Saving...' : 'Save Current'}
+                                </button>
+                                <button className="bg-purple-400 text-white px-3 py-0.5 rounded text-xs hover:bg-purple-500 duration-300 hover:cursor-pointer">
+                                    Publish
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -458,5 +752,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 <RightPanel selectedData={selectedData} editorRef={editorRef} />
             </div>
         </DashboardLayout>
+    );
+}
+
+// Wrap with ToastProvider for toast functionality
+export default function WebsiteEditPage() {
+    return (
+        <ToastProvider>
+            <WebsiteEditPageContent />
+        </ToastProvider>
     );
 }
