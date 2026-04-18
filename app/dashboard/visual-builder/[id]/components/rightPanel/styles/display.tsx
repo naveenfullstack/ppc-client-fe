@@ -3,16 +3,24 @@ import { useTailwindClasses } from '../../../hook/useTailwindClasses';
 import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineAlignVerticalTop, MdAlignVerticalBottom, MdAlignHorizontalCenter } from "react-icons/md";
 
 // Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any): string => {
+const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
+    let prefix = "";
+    
     if (!breakpoint || breakpoint.id === "desktop") {
-        return "";
+        prefix = "";
+    } else {
+        const conditions = [];
+        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
     }
 
-    const conditions = [];
-    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+    // Add hover state if selected
+    if (stateType === "hover") {
+        prefix += "hover:";
+    }
 
-    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+    return prefix;
 };
 
 const DISPLAY_CLASSES = ['block', 'inline', 'inline-block', 'flex', 'grid', 'hidden'];
@@ -22,7 +30,18 @@ const FLEX_RELATED_CLASSES = ['flex-row', 'flex-col', 'flex-row-reverse', 'flex-
 const JUSTIFY_CONTENT_CLASSES = ['justify-start', 'justify-center', 'justify-end', 'justify-between', 'justify-around', 'justify-evenly'];
 const ALIGN_ITEMS_CLASSES = ['items-start', 'items-center', 'items-end', 'items-baseline', 'items-stretch'];
 
-export default function Display({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
+// Helper to check if a class has hover prefix
+const hasHoverPrefix = (className: string): boolean => {
+    return className.includes('hover:');
+};
+
+// Helper to extract breakpoint prefix from class (everything before the property name)
+const getClassBreakpointPrefix = (className: string): string => {
+    const match = className.match(/^(((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?(hover:)?)?/);
+    return match ? match[0] : "";
+};
+
+export default function Display({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
     const [displayValue, setDisplayValue] = useState("block");
     const [positionValue, setPositionValue] = useState("static");
     const [gridType, setGridType] = useState("column");
@@ -42,29 +61,27 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
 
     /**
-     * Filter classes by current breakpoint
-     * Only show styles for the selected breakpoint
+     * Filter classes by current breakpoint and state type
+     * Only show styles for the selected breakpoint and state
      */
-    const filterByBreakpoint = (classes: string[], breakpoint?: any): string[] => {
-        const bpPrefix = getBreakpointPrefix(breakpoint);
+    const filterByBreakpoint = (classes: string[], breakpoint?: any, state: string = "state"): string[] => {
+        const bpPrefix = getBreakpointPrefix(breakpoint, state);
         
-        return classes.filter(cls => {
-            if (bpPrefix === "") {
-                // Desktop - show only classes WITHOUT breakpoint prefix
-                return !/^(min-\[|max-\[)/.test(cls);
-            } else {
-                // Specific breakpoint - show only classes WITH this breakpoint prefix
-                return cls.startsWith(bpPrefix);
-            }
-        });
+        if (bpPrefix === "") {
+            // Desktop/state - show classes WITHOUT breakpoint or hover prefix
+            return classes.filter(cls => !cls.match(/^(min-\[|max-\[|hover:)/));
+        } else {
+            // Specific breakpoint/state - show only classes WITH this prefix
+            return classes.filter(cls => cls.startsWith(bpPrefix));
+        }
     };
 
     /**
-     * Strip breakpoint prefix from class name for display
-     * e.g., "max-[769px]:flex" -> "flex"
+     * Strip breakpoint and hover prefix from class name for display
+     * e.g., "max-[769px]:hover:flex" -> "flex"
      */
     const stripBreakpointPrefix = (className: string): string => {
-        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?hover:/, '').replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
     };
 
     // Populate UI with current values whenever element changes
@@ -88,10 +105,8 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
         const classes = getTailwindClasses(selectedData.elementId);
         
-        // Filter classes by current breakpoint
-        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint);
-        
-        // Strip breakpoint prefix from classes for matching
+        // Filter classes by current breakpoint and state type
+        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint, stateType || "state");
         const cleanedClasses = filteredClasses.map(stripBreakpointPrefix);
 
         // Find display class
@@ -157,20 +172,50 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         setBottom(bottomClass ? extractValue(bottomClass) : "");
         setLeft(leftClass ? extractValue(leftClass) : "");
         setRight(rightClass ? extractValue(rightClass) : "");
-    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Apply display change
     const handleDisplayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newValue = e.target.value;
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         setDisplayValue(newValue);
 
         if (selectedData?.elementId) {
             const displayClass = newValue === 'none' ? 'hidden' : newValue;
+            
+            // Build specific class patterns to remove based on current state/breakpoint
+            const classes = getTailwindClasses(selectedData.elementId);
+            const classesToRemove: string[] = [];
+            
+            classes.forEach(cls => {
+                // Check if this class has hover prefix
+                const classHasHover = hasHoverPrefix(cls);
+                // Get the breakpoint prefix this class has
+                const classPrefix = getClassBreakpointPrefix(cls);
+                
+                // Determine if this class matches the current state (hover or not)
+                const isCurrentState = stateType === 'hover' ? classHasHover : !classHasHover;
+                
+                // Check if breakpoint prefix matches current breakpoint/state
+                const expectedPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
+                const isPrefixMatch = classPrefix === expectedPrefix;
+                
+                // Strip ALL prefixes to check if it's a display class
+                const classWithoutPrefixes = cls
+                  .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
+                  .replace(/^hover:/, ''); // Remove hover
+                
+                const isDisplayClass = DISPLAY_CLASSES.includes(classWithoutPrefixes);
+                
+                if (isCurrentState && isPrefixMatch && isDisplayClass) {
+                    classesToRemove.push(cls);
+                }
+            });
+
             updateStyles({
                 elementId: selectedData.elementId,
                 stylesToAdd: [bpPrefix ? `${bpPrefix}${displayClass}` : displayClass],
-                simpleClassesToRemove: DISPLAY_CLASSES,
+                simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : DISPLAY_CLASSES,
                 prefixesToRemove: newValue !== 'flex' ? ['justify', 'items', 'flex'] : undefined
             });
         }
@@ -179,14 +224,43 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     // Apply position change
     const handlePositionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newValue = e.target.value;
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         setPositionValue(newValue);
 
         if (selectedData?.elementId) {
+            // Build specific class patterns to remove based on current state/breakpoint
+            const classes = getTailwindClasses(selectedData.elementId);
+            const classesToRemove: string[] = [];
+            
+            classes.forEach(cls => {
+                // Check if this class has hover prefix
+                const classHasHover = hasHoverPrefix(cls);
+                // Get the breakpoint prefix this class has
+                const classPrefix = getClassBreakpointPrefix(cls);
+                
+                // Determine if this class matches the current state (hover or not)
+                const isCurrentState = stateType === 'hover' ? classHasHover : !classHasHover;
+                
+                // Check if breakpoint prefix matches current breakpoint/state
+                const expectedPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
+                const isPrefixMatch = classPrefix === expectedPrefix;
+                
+                // Strip ALL prefixes to check if it's a position class
+                const classWithoutPrefixes = cls
+                  .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
+                  .replace(/^hover:/, ''); // Remove hover
+                
+                const isPositionClass = POSITION_CLASSES.includes(classWithoutPrefixes);
+                
+                if (isCurrentState && isPrefixMatch && isPositionClass) {
+                    classesToRemove.push(cls);
+                }
+            });
+
             updateStyles({
                 elementId: selectedData.elementId,
                 stylesToAdd: [bpPrefix ? `${bpPrefix}${newValue}` : newValue],
-                simpleClassesToRemove: POSITION_CLASSES
+                simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : POSITION_CLASSES
             });
         }
     };
@@ -195,7 +269,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     const applyGridChanges = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
 
@@ -222,7 +296,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     const applyFlexChanges = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const simpleClassesToRemove: string[] = [];
 
@@ -266,7 +340,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     const applyPositionOffsets = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
 
@@ -327,7 +401,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
     // Handle justify content change
     const handleJustifyContentChange = (justifyClass: string) => {
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         setJustifyContent(justifyClass);
         if (selectedData?.elementId) {
             updateStyles({
@@ -340,7 +414,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
     // Handle align items change
     const handleAlignItemsChange = (alignClass: string) => {
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         setAlignItems(alignClass);
         if (selectedData?.elementId) {
             updateStyles({
@@ -353,7 +427,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
     // Handle icon click for alignment combinations
     const handleAlignmentIconClick = (justify: string, align: string) => {
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         setJustifyContent(justify);
         setAlignItems(align);
         if (selectedData?.elementId) {

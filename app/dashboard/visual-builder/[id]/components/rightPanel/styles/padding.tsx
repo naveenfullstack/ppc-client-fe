@@ -4,19 +4,27 @@ import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
 // Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any): string => {
+const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
+    let prefix = "";
+    
     if (!breakpoint || breakpoint.id === "desktop") {
-        return "";
+        prefix = "";
+    } else {
+        const conditions = [];
+        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
     }
 
-    const conditions = [];
-    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+    // Add hover state if selected
+    if (stateType === "hover") {
+        prefix += "hover:";
+    }
 
-    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+    return prefix;
 };
 
-export default function Padding({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
+export default function Padding({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
     const [paddingUnit, setPaddingUnit] = useState("px");
     const [spacingUnit, setSpacingUnit] = useState("px");
     const [verticalSpacing, setVerticalSpacing] = useState("");
@@ -70,7 +78,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             return;
         }
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
 
         // Extract value from class like "p-[10px]" -> "10"
@@ -79,18 +87,18 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             return match ? match[1].replace(/px|%|em|rem|vw|vh/, "") : "";
         };
 
-        // Filter classes by breakpoint prefix
+        // Filter classes by breakpoint and state prefix
         // If breakpoint is active (has prefix), only match classes with that prefix
         // If breakpoint is desktop (no prefix), only match classes without prefix
         const filterByBreakpoint = (classesToFilter: string[]): string[] => {
             if (bpPrefix) {
-                // Filter for this specific breakpoint
+                // Filter for this specific breakpoint and state
                 return classesToFilter.filter(c => c.startsWith(bpPrefix));
             } else {
-                // Desktop breakpoint - only classes WITHOUT any breakpoint prefix
+                // Desktop/state breakpoint - only classes WITHOUT any breakpoint or hover prefix
                 return classesToFilter.filter(c => {
-                    // Exclude classes that have any min/max prefix
-                    return !c.match(/^(min-|max-)\[/);
+                    // Exclude classes that have any min/max or hover prefix
+                    return !c.match(/^(min-|max-|hover:)/);
                 });
             }
         };
@@ -163,7 +171,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         setVerticalSpacing(spaceY ? extractValue(stripBreakpointPrefix(spaceY)) : "");
         setHorizontalSpacing(spaceX ? extractValue(stripBreakpointPrefix(spaceX)) : "");
         setGapValue(gap ? extractValue(stripBreakpointPrefix(gap)) : "");
-    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Handle padding value change for any side
     const handlePaddingChange = (side: keyof typeof individualPadding, value: string) => {
@@ -200,8 +208,9 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
     const applySpacing = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
+        const classesToRemove: string[] = [];
 
         if (verticalSpacing) {
             stylesToAdd.push(`${bpPrefix}space-y-[${verticalSpacing}${spacingUnit}]`);
@@ -217,10 +226,22 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
 
         if (stylesToAdd.length === 0) return;
 
+        // Build specific class patterns to remove based on current state/breakpoint
+        const classes = getTailwindClasses(selectedData.elementId);
+        classes.forEach(cls => {
+            const isHoverState = cls.includes(':hover:');
+            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
+            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            
+            if (isCurrentState && isCurrentBreakpoint && (cls.includes('space-y-[') || cls.includes('space-x-[') || cls.includes('gap-['))) {
+                classesToRemove.push(cls);
+            }
+        });
+
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            prefixesToRemove: ['space-y', 'space-x', 'gap']
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : ['space-y', 'space-x', 'gap']
         });
     };
 
@@ -228,8 +249,9 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
     const applyPadding = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
+        const classesToRemove: string[] = [];
 
         const map = {
             top: 'pt',
@@ -269,10 +291,22 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             });
         }
 
+        // Build specific class patterns to remove based on current state/breakpoint
+        const classes = getTailwindClasses(selectedData.elementId);
+        classes.forEach(cls => {
+            const isHoverState = cls.includes(':hover:');
+            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
+            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            
+            if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
+                classesToRemove.push(cls);
+            }
+        });
+
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            prefixesToRemove: ['pt', 'pr', 'pb', 'pl']
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : Object.values(map)
         });
     };
 

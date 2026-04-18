@@ -4,19 +4,27 @@ import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
 // Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any): string => {
+const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
+    let prefix = "";
+    
     if (!breakpoint || breakpoint.id === "desktop") {
-        return "";
+        prefix = "";
+    } else {
+        const conditions = [];
+        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
     }
 
-    const conditions = [];
-    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+    // Add hover state if selected
+    if (stateType === "hover") {
+        prefix += "hover:";
+    }
 
-    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+    return prefix;
 };
 
-export default function Margin({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
+export default function Margin({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
     const [marginUnit, setMarginUnit] = useState("px");
     const [individualMargin, setIndividualMargin] = useState({
         top: "",
@@ -54,29 +62,27 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
     };
 
     /**
-     * Filter classes by current breakpoint
-     * Only show styles for the selected breakpoint
+     * Filter classes by current breakpoint and state type
+     * Only show styles for the selected breakpoint and state
      */
-    const filterByBreakpoint = (classes: string[], breakpoint?: any): string[] => {
-        const bpPrefix = getBreakpointPrefix(breakpoint);
+    const filterByBreakpoint = (classes: string[], breakpoint?: any, state: string = "state"): string[] => {
+        const bpPrefix = getBreakpointPrefix(breakpoint, state);
         
-        return classes.filter(cls => {
-            if (bpPrefix === "") {
-                // Desktop - show only classes WITHOUT breakpoint prefix
-                return !/^(min-\[|max-\[)/.test(cls);
-            } else {
-                // Specific breakpoint - show only classes WITH this breakpoint prefix
-                return cls.startsWith(bpPrefix);
-            }
-        });
+        if (bpPrefix === "") {
+            // Desktop/state - show classes WITHOUT breakpoint or hover prefix
+            return classes.filter(cls => !cls.match(/^(min-\[|max-\[|hover:)/));
+        } else {
+            // Specific breakpoint/state - show only classes WITH this prefix
+            return classes.filter(cls => cls.startsWith(bpPrefix));
+        }
     };
 
     /**
-     * Strip breakpoint prefix from class name for display
-     * e.g., "max-[769px]:mt-[10px]" -> "mt-[10px]"
+     * Strip breakpoint and hover prefix from class name for display
+     * e.g., "max-[769px]:hover:mt-[10px]" -> "mt-[10px]"
      */
     const stripBreakpointPrefix = (className: string): string => {
-        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?hover:/, '').replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
     };
 
     /**
@@ -90,8 +96,8 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
 
         const classes = getTailwindClasses(selectedData.elementId);
         
-        // Filter classes by current breakpoint
-        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint);
+        // Filter classes by current breakpoint and state type
+        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint, stateType || "state");
 
         // Extract value from class like "m-[10px]" -> "10"
         const extractValue = (className: string) => {
@@ -126,7 +132,7 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
             // No classes
             setIndividualMargin({ top: "", right: "", bottom: "", left: "" });
         }
-    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Handle margin value change for any side
     const handleMarginChange = (side: keyof typeof individualMargin, value: string) => {
@@ -163,8 +169,9 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
     const applyMargin = () => {
         if (!selectedData?.elementId) return;
 
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
+        const classesToRemove: string[] = [];
 
         const map = {
             top: 'mt',
@@ -189,10 +196,22 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
             });
         }
 
+        // Build specific class patterns to remove based on current state/breakpoint
+        const classes = getTailwindClasses(selectedData.elementId);
+        classes.forEach(cls => {
+            const isHoverState = cls.includes(':hover:');
+            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
+            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            
+            if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
+                classesToRemove.push(cls);
+            }
+        });
+
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            prefixesToRemove: ['mt', 'mr', 'mb', 'ml']
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : Object.values(map)
         });
     };
 

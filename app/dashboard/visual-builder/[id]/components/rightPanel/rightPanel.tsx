@@ -5,9 +5,11 @@ import { IoChevronDownOutline } from "react-icons/io5";
 import Padding from "./styles/padding";
 import Margin from "./styles/margin";
 import Display from "./styles/display";
+import Size from "./styles/size";
 
 export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
+    const [stateType, setStateType] = useState("state");
 
     const units = ["px", "%", "em", "rem", "vw", "vh"];
 
@@ -16,7 +18,18 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             id: "layout",
             label: "Layout",
             defaultOpen: true,
-            content: <Display units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />,
+            content: <Display units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />,
+        },
+        {
+            id: "spacing",
+            label: "Spacing",
+            defaultOpen: true,
+            content: (
+                <>
+                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
         },
         {
             id: "size",
@@ -24,8 +37,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             defaultOpen: true,
             content: (
                 <>
-                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
-                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
+                    <Size units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
                 </>
             ),
         },
@@ -91,11 +103,12 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                 <div className="text-xs text-white/60">
                     <div className="flex justify-between w-full items-center mb-2 px-1">
                         <p className="px-1 text-gray-400 mb-1">Selection</p>
-                        <select className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
-                            <option className="bg-black/80" selected value="state">State</option>
+                        <select 
+                            value={stateType}
+                            onChange={(e) => setStateType(e.target.value)}
+                            className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
+                            <option className="bg-black/80" value="state">State</option>
                             <option className="bg-black/80" value="hover">Hover</option>
-                            <option className="bg-black/80" value="active">Active</option>
-                            <option className="bg-black/80" value="focus">Focus</option>
                         </select>
                     </div>
 
