@@ -3,7 +3,20 @@ import { useTailwindClasses } from '../../../hook/useTailwindClasses';
 import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
-export default function Padding({ units, selectedData, editorRef }: { units: string[], selectedData: any, editorRef: any }) {
+// Helper function to generate breakpoint prefix
+const getBreakpointPrefix = (breakpoint?: any): string => {
+    if (!breakpoint || breakpoint.id === "desktop") {
+        return "";
+    }
+
+    const conditions = [];
+    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+
+    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+};
+
+export default function Padding({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [paddingUnit, setPaddingUnit] = useState("px");
     const [spacingUnit, setSpacingUnit] = useState("px");
     const [verticalSpacing, setVerticalSpacing] = useState("");
@@ -46,6 +59,7 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
 
     /**
      * Load padding values from element's Tailwind classes
+     * Filters by selected breakpoint prefix to show only relevant styles
      */
     useEffect(() => {
         if (!selectedData?.elementId) {
@@ -56,33 +70,75 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
             return;
         }
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const classes = getTailwindClasses(selectedData.elementId);
 
         // Extract value from class like "p-[10px]" -> "10"
         const extractValue = (className: string) => {
             const match = className.match(/\[(.+?)\]$/);
-            return match ? match[1].replace(/px|%/, "") : "";
+            return match ? match[1].replace(/px|%|em|rem|vw|vh/, "") : "";
         };
 
-        // Load padding values
-        const top = classes.find(c => c.startsWith("pt-["));
-        const right = classes.find(c => c.startsWith("pr-["));
-        const bottom = classes.find(c => c.startsWith("pb-["));
-        const left = classes.find(c => c.startsWith("pl-["));
-        const all = classes.find(c => c.startsWith("p-["));
+        // Filter classes by breakpoint prefix
+        // If breakpoint is active (has prefix), only match classes with that prefix
+        // If breakpoint is desktop (no prefix), only match classes without prefix
+        const filterByBreakpoint = (classesToFilter: string[]): string[] => {
+            if (bpPrefix) {
+                // Filter for this specific breakpoint
+                return classesToFilter.filter(c => c.startsWith(bpPrefix));
+            } else {
+                // Desktop breakpoint - only classes WITHOUT any breakpoint prefix
+                return classesToFilter.filter(c => {
+                    // Exclude classes that have any min/max prefix
+                    return !c.match(/^(min-|max-)\[/);
+                });
+            }
+        };
+
+        const filteredClasses = filterByBreakpoint(classes);
+
+        // Extract the class name without the breakpoint prefix
+        const stripBreakpointPrefix = (className: string): string => {
+            if (bpPrefix && className.startsWith(bpPrefix)) {
+                return className.substring(bpPrefix.length);
+            }
+            return className;
+        };
+
+        // Load padding values from filtered classes
+        const top = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("pt-[");
+        });
+        const right = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("pr-[");
+        });
+        const bottom = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("pb-[");
+        });
+        const left = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("pl-[");
+        });
+        const all = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("p-[");
+        });
 
         if (all && !top && !right && !bottom && !left) {
             // All sides same
-            const val = extractValue(all);
+            const val = extractValue(stripBreakpointPrefix(all));
             setIndividualPadding({ top: val, right: val, bottom: val, left: val });
             setAllSidesSame(true);
         } else if (top || right || bottom || left) {
             // Individual sides
             setIndividualPadding({
-                top: top ? extractValue(top) : "",
-                right: right ? extractValue(right) : "",
-                bottom: bottom ? extractValue(bottom) : "",
-                left: left ? extractValue(left) : ""
+                top: top ? extractValue(stripBreakpointPrefix(top)) : "",
+                right: right ? extractValue(stripBreakpointPrefix(right)) : "",
+                bottom: bottom ? extractValue(stripBreakpointPrefix(bottom)) : "",
+                left: left ? extractValue(stripBreakpointPrefix(left)) : ""
             });
             setAllSidesSame(false);
         } else {
@@ -91,14 +147,23 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
         }
 
         // Load spacing values
-        const spaceY = classes.find(c => c.startsWith("space-y-["));
-        const spaceX = classes.find(c => c.startsWith("space-x-["));
-        const gap = classes.find(c => c.startsWith("gap-["));
+        const spaceY = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("space-y-[");
+        });
+        const spaceX = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("space-x-[");
+        });
+        const gap = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.startsWith("gap-[");
+        });
 
-        setVerticalSpacing(spaceY ? extractValue(spaceY) : "");
-        setHorizontalSpacing(spaceX ? extractValue(spaceX) : "");
-        setGapValue(gap ? extractValue(gap) : "");
-    }, [selectedData?.elementId, getTailwindClasses]);
+        setVerticalSpacing(spaceY ? extractValue(stripBreakpointPrefix(spaceY)) : "");
+        setHorizontalSpacing(spaceX ? extractValue(stripBreakpointPrefix(spaceX)) : "");
+        setGapValue(gap ? extractValue(stripBreakpointPrefix(gap)) : "");
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
 
     // Handle padding value change for any side
     const handlePaddingChange = (side: keyof typeof individualPadding, value: string) => {
@@ -135,18 +200,19 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
     const applySpacing = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
 
         if (verticalSpacing) {
-            stylesToAdd.push(`space-y-[${verticalSpacing}${spacingUnit}]`);
+            stylesToAdd.push(`${bpPrefix}space-y-[${verticalSpacing}${spacingUnit}]`);
         }
 
         if (horizontalSpacing) {
-            stylesToAdd.push(`space-x-[${horizontalSpacing}${spacingUnit}]`);
+            stylesToAdd.push(`${bpPrefix}space-x-[${horizontalSpacing}${spacingUnit}]`);
         }
 
         if (gapValue) {
-            stylesToAdd.push(`gap-[${gapValue}${spacingUnit}]`);
+            stylesToAdd.push(`${bpPrefix}gap-[${gapValue}${spacingUnit}]`);
         }
 
         if (stylesToAdd.length === 0) return;
@@ -162,6 +228,7 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
     const applyPadding = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
 
         const map = {
@@ -175,21 +242,21 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
             const val = individualPadding.top;
             if (val) {
                 Object.values(map).forEach(prefix => {
-                    stylesToAdd.push(`${prefix}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${paddingUnit}]`);
                 });
             }
         } else if (paddingVertical) {
             ['top', 'bottom'].forEach((side) => {
                 const val = individualPadding[side as keyof typeof individualPadding];
                 if (val) {
-                    stylesToAdd.push(`${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
                 }
             });
         } else if (paddingHorizontal) {
             ['left', 'right'].forEach((side) => {
                 const val = individualPadding[side as keyof typeof individualPadding];
                 if (val) {
-                    stylesToAdd.push(`${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
                 }
             });
         } else {
@@ -197,7 +264,7 @@ export default function Padding({ units, selectedData, editorRef }: { units: str
             (Object.keys(map) as (keyof typeof map)[]).forEach(side => {
                 const val = individualPadding[side];
                 if (val) {
-                    stylesToAdd.push(`${map[side]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${paddingUnit}]`);
                 }
             });
         }

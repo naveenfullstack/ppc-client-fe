@@ -60,6 +60,7 @@ export function useTailwindClasses(editorRef: any) {
   /**
    * Centralized style update function
    * Handles both bracket-based styles (mt-[10px]) and simple classes (block, flex)
+   * Also handles breakpoint-prefixed classes without removing styles from other breakpoints
    */
   const updateStyles = useCallback(
     (options: CentralizedStyleUpdateOptions) => {
@@ -76,19 +77,50 @@ export function useTailwindClasses(editorRef: any) {
       let currentClasses: string[] = component.getClasses() || [];
       const updatedClasses = [...currentClasses];
 
+      // Extract the breakpoint prefix from the first style to add (if any)
+      const getBreakpointPrefixFromClass = (className: string): string => {
+        const match = className.match(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/);
+        return match ? match[0] : "";
+      };
+
+      const currentBpPrefix = options.stylesToAdd.length > 0 
+        ? getBreakpointPrefixFromClass(options.stylesToAdd[0])
+        : "";
+
       // Step 1: Remove classes by prefix (for bracket styles like mt-[10px])
+      // But ONLY remove classes with the SAME breakpoint prefix
       if (options.prefixesToRemove && options.prefixesToRemove.length > 0) {
         options.prefixesToRemove.forEach(prefix => {
-          const regex = new RegExp(`^${prefix}-\\[.*\\]$`);
-          const filteredClasses = updatedClasses.filter(cls => !regex.test(cls));
-          updatedClasses.splice(0, updatedClasses.length, ...filteredClasses);
+          // Build regex to match classes with the current breakpoint prefix + this property prefix
+          const prefixPattern = currentBpPrefix 
+            ? `^${currentBpPrefix.replace(/[[\]]/g, '\\$&')}${prefix}-\\[.*\\]$`
+            : `^${prefix}-\\[.*\\]$`;
+          const regex = new RegExp(prefixPattern);
+          
+          // Also check if we're removing unprefixed versions (for desktop)
+          if (!currentBpPrefix) {
+            // For desktop, also exclude classes that HAVE breakpoint prefixes
+            const filteredClasses = updatedClasses.filter(cls => {
+              const isMatchingProperty = regex.test(cls);
+              const hasBreakpointPrefix = /^(min-\[|max-\[)/.test(cls);
+              return !isMatchingProperty || hasBreakpointPrefix;
+            });
+            updatedClasses.splice(0, updatedClasses.length, ...filteredClasses);
+          } else {
+            // For specific breakpoints, only remove classes with that breakpoint prefix
+            const filteredClasses = updatedClasses.filter(cls => !regex.test(cls));
+            updatedClasses.splice(0, updatedClasses.length, ...filteredClasses);
+          }
         });
       }
 
       // Step 2: Remove simple classes by exact match (for display utilities)
       if (options.simpleClassesToRemove && options.simpleClassesToRemove.length > 0) {
         options.simpleClassesToRemove.forEach(className => {
-          const index = updatedClasses.indexOf(className);
+          // Only remove if it doesn't have a breakpoint prefix (desktop only)
+          const index = updatedClasses.findIndex(cls => 
+            cls === className && !getBreakpointPrefixFromClass(cls)
+          );
           if (index !== -1) {
             updatedClasses.splice(index, 1);
           }
@@ -98,18 +130,24 @@ export function useTailwindClasses(editorRef: any) {
       // Step 3: Add or replace new styles
       options.stylesToAdd.forEach(newClass => {
         if (newClass.includes('[')) {
-          // Bracket-based style: extract prefix and check if it exists
-          const prefixMatch = newClass.match(/^([a-z]+-?[a-z]*)-\[/);
+          // Bracket-based style: extract prefix and check if it exists with SAME breakpoint prefix
+          const classWithoutBpPrefix = newClass.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+          const prefixMatch = classWithoutBpPrefix.match(/^([a-z]+-?[a-z]*)-\[/);
+          
           if (prefixMatch) {
             const prefix = prefixMatch[1];
-            const regex = new RegExp(`^${prefix}-\\[.*\\]$`);
+            // Build regex that matches ONLY classes with the same breakpoint prefix
+            const prefixPattern = currentBpPrefix 
+              ? `^${currentBpPrefix.replace(/[[\]]/g, '\\$&')}${prefix}-\\[.*\\]$`
+              : `^${prefix}-\\[.*\\]$`;
+            const regex = new RegExp(prefixPattern);
             const existingIndex = updatedClasses.findIndex(cls => regex.test(cls));
 
             if (existingIndex !== -1) {
-              // Replace existing
+              // Replace existing class with same breakpoint prefix
               updatedClasses[existingIndex] = newClass;
             } else {
-              // Add new
+              // Add new class
               updatedClasses.push(newClass);
             }
           }

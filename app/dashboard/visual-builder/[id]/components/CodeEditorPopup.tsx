@@ -34,6 +34,9 @@ const CodeEditorPopup: React.FC = () => {
 
     // Generate combined code view
     const getCombinedCode = (): string => {
+        // Ensure HTML doesn't have body tags to avoid duplicates
+        const cleanedHtml = currentCode.html.replace(/<\/?body\s*>/gi, "").trim();
+
         return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,7 +50,7 @@ ${currentCode.css ? currentCode.css.split('\n').map(line => `        ${line}`).j
     </style>
 </head>
 <body>
-${currentCode.html ? currentCode.html.split('\n').map(line => `    ${line}`).join('\n') : '    <!-- Add your HTML here -->'}
+${cleanedHtml ? cleanedHtml.split('\n').map(line => `    ${line}`).join('\n') : '    <!-- Add your HTML here -->'}
 
     <script>
 ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).join('\n') : '        // Add your JavaScript here'}
@@ -63,8 +66,8 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         // Extract body content
         const bodyMatch = code.match(/<body\s*>([\s\S]*?)<\/body>/i);
         // Extract scripts (prefer ones NOT inside body, then fall back to any)
-        const scriptMatch = code.match(/<\/body>\s*<script\s*>([\s\S]*?)<\/script>/i) || 
-                            code.match(/<script\s*>([\s\S]*?)<\/script>/i);
+        const scriptMatch = code.match(/<\/body>\s*<script\s*>([\s\S]*?)<\/script>/i) ||
+            code.match(/<script\s*>([\s\S]*?)<\/script>/i);
 
         let html = bodyMatch ? bodyMatch[1].trim() : "";
         const css = styleMatch ? styleMatch[1].trim() : "";
@@ -74,10 +77,10 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         // Preserve any inline <style> tags or style attributes in the HTML
         html = cleanHTML(html);
 
-        console.log('📝 Parsed code:', { 
-            htmlLength: html.length, 
-            cssLength: css.length, 
-            jsLength: js.length 
+        console.log('📝 Parsed code:', {
+            htmlLength: html.length,
+            cssLength: css.length,
+            jsLength: js.length
         });
 
         return { html, css, js };
@@ -95,9 +98,9 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
                 if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
                     code.html = cleanHTML(code.html);
                 }
-                console.log('✅ Loaded code from sessionStorage:', { 
-                    htmlLength: code.html.length, 
-                    cssLength: code.css?.length || 0 
+                console.log('✅ Loaded code from sessionStorage:', {
+                    htmlLength: code.html.length,
+                    cssLength: code.css?.length || 0
                 });
                 setCurrentCode(code);
             } catch (error) {
@@ -116,9 +119,9 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
                 if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
                     code.html = cleanHTML(code.html);
                 }
-                console.log('📥 Received INIT_CODE message:', { 
-                    htmlLength: code.html.length, 
-                    cssLength: code.css?.length || 0 
+                console.log('📥 Received INIT_CODE message:', {
+                    htmlLength: code.html.length,
+                    cssLength: code.css?.length || 0
                 });
                 setCurrentCode(code);
                 sessionStorage.setItem("editorCode", JSON.stringify(code));
@@ -128,9 +131,9 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
                 if (code.html.includes('<html') || code.html.includes('<!DOCTYPE')) {
                     code.html = cleanHTML(code.html);
                 }
-                console.log('🔄 Received CODE_UPDATED message:', { 
-                    htmlLength: code.html.length, 
-                    cssLength: code.css?.length || 0 
+                console.log('🔄 Received CODE_UPDATED message:', {
+                    htmlLength: code.html.length,
+                    cssLength: code.css?.length || 0
                 });
                 setCurrentCode(code);
                 sessionStorage.setItem("editorCode", JSON.stringify(code));
@@ -154,16 +157,10 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         // Parse the combined code
         const parsed = parseCombinedCode(pendingCode);
 
-        // Ensure CSS is preserved - if not in parsed, use current CSS
-        if (!parsed.css && currentCode.css) {
-            parsed.css = currentCode.css;
-            console.log('✅ Preserved CSS from previous state:', parsed.css.length, 'characters');
-        }
-
-        console.log('💾 Saving code:', { 
-            htmlLength: parsed.html.length, 
-            cssLength: parsed.css.length, 
-            jsLength: parsed.js.length 
+        console.log('💾 Saving code:', {
+            htmlLength: parsed.html.length,
+            cssLength: parsed.css.length,
+            jsLength: parsed.js.length
         });
 
         // Update current code
@@ -172,7 +169,7 @@ ${currentCode.js ? currentCode.js.split('\n').map(line => `        ${line}`).joi
         // Save to sessionStorage
         sessionStorage.setItem("editorCode", JSON.stringify(parsed));
 
-        // Send all changes to parent window
+        // Send all changes to parent window - including when CSS is cleared
         Object.entries(parsed).forEach(([type, value]) => {
             if (value !== currentCode[type as keyof CodeState]) {
                 if (window.opener && !window.opener.closed) {

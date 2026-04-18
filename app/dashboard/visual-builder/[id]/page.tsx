@@ -54,10 +54,12 @@ import PagesTab from "./components/pages";
 import BreakpointManager from "./components/BreakpointManager";
 
 function WebsiteEditPageContent() {
-    const [activeTab, setActiveTab] = useState("blocks");
+    const [activeTab, setActiveTab] = useState("loading");
     const [importedJS, setImportedJS] = useState("");
     const [pageLoaded, setPageLoaded] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [loadingProgress, setLoadingProgress] = useState(0);
+    const [activeBreakpoint, setActiveBreakpoint] = useState<any>({ id: "desktop", name: "Desktop" });
     const popupWindowRef = useRef<Window | null>(null);
     const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
 
@@ -211,6 +213,54 @@ function WebsiteEditPageContent() {
             initializeWithDefaultContent();
         }
     }, [pageData, pageLoading, pageError, editorRef.current]);
+
+    // Auto-hide loader after 10 seconds
+    useEffect(() => {
+        if (activeTab === "loading") {
+            setLoadingProgress(0);
+
+            const interval = setInterval(() => {
+                setLoadingProgress(prev => {
+                    if (prev >= 100) {
+                        clearInterval(interval);
+                        return 100;
+                    }
+                    return prev + (100 / 100); // Increment by 1% every 100ms to reach 100% in 10 seconds
+                });
+            }, 100);
+
+            const loaderTimeout = setTimeout(() => {
+                setActiveTab("blocks");
+                setLoadingProgress(0);
+            }, 10000); // 10 seconds
+
+            return () => {
+                clearInterval(interval);
+                clearTimeout(loaderTimeout);
+            };
+        }
+    }, [activeTab]);
+
+    // Generate canvas width style based on selected breakpoint
+    const getCanvasWidthStyle = (): any => {
+        // Desktop breakpoint or no constraints - use full width
+        if (!activeBreakpoint || activeBreakpoint.id === "desktop") {
+            return {};
+        }
+
+        // Has maxWidth - apply it as max-width minus 1px to see styles at breakpoint
+        if (activeBreakpoint.maxWidth) {
+            return { maxWidth: `${activeBreakpoint.maxWidth - 1}px` };
+        }
+
+        // Has only minWidth - treat as the viewport width to display, minus 1px
+        if (activeBreakpoint.minWidth) {
+            return { maxWidth: `${activeBreakpoint.minWidth - 1}px` };
+        }
+
+        // Fallback to no constraints
+        return {};
+    };
 
     // Initialize with default content
     const initializeWithDefaultContent = () => {
@@ -669,6 +719,31 @@ function WebsiteEditPageContent() {
                     </div>
                 )}
 
+                {activeTab === "loading" && (
+                    <div className="p-2 absolute bg-[#181919] w-screen h-screen z-99 flex justify-center items-center">
+                        <div className="space-y-6">
+                            <div className="flex justify-center items-center gap-4">
+                                <img src="/images/logo/fav-fav.png" className="w-[70px]" />
+                            </div>
+                            <div className="flex justify-center items-center gap-2">
+                                <div className="bg-white/10 w-[300px] h-1 rounded-full relative">
+                                    <div
+                                        className="bg-blue-500 h-full rounded-full absolute left-0 top-0 duration-300"
+                                        style={{
+                                            width: `${loadingProgress}%`,
+                                            boxShadow: '0 0 8px 2px rgba(71, 131, 226, 0.8), 0 0 20px 4px rgba(59, 130, 246, 0.5)',
+                                        }}
+                                    />
+                                </div>
+                                <p className="text-white/80 text-xs">{Math.round(loadingProgress)}%</p>
+                            </div>
+                            <div className="flex justify-center items-center">
+                                <p className="text-white/80 text-sm animate-pulse">Loading Editor</p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Canvas */}
                 <div className="h-screen w-full flex flex-col">
                     {/* Toolbar */}
@@ -677,7 +752,12 @@ function WebsiteEditPageContent() {
                             className="cursor-pointer hover:text-white"
                             onClick={() => setActiveTab(activeTab ? "" : "blocks")}
                         />
-                        <BreakpointManager onAddBreakpoint={handleAddBreakpoint} />
+                        <BreakpointManager
+                            onAddBreakpoint={handleAddBreakpoint}
+                            onBreakpointChange={(prefix, breakpoint) => {
+                                if (breakpoint) setActiveBreakpoint(breakpoint);
+                            }}
+                        />
 
                         <div className="flex items-center text-sm gap-4">
                             <Link href={`/dashboard/visual-builder/editor/preview`} target="_blank">
@@ -717,12 +797,13 @@ function WebsiteEditPageContent() {
                     </div>
 
                     {/* GrapesJS canvas */}
-                    <div id="gjs" className="flex-1 w-full" />
+                    <div id="gjs" className="flex-1 w-full mx-auto" style={getCanvasWidthStyle()} />
+
                 </div>
 
                 <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
 
-                    <div className="bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
+                    <div className="border border-white/15 bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
 
                         <IoMdAdd className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
 
@@ -741,7 +822,7 @@ function WebsiteEditPageContent() {
 
                     </div>
 
-                    <button className="bg-black/80 h-fit px-3 py-2 rounded-full text-white/80 text-sm duration-300 hover:cursor-pointer flex items-center gap-2">
+                    <button className="border border-white/15 bg-black/80 h-fit px-3 py-2 rounded-full text-white/80 text-sm duration-300 hover:cursor-pointer flex items-center gap-2">
                         <MdOutlineAddCard className="text-[18px]" />
                         Components
                     </button>
@@ -749,7 +830,7 @@ function WebsiteEditPageContent() {
                 </div>
 
                 {/* Right panel — traits */}
-                <RightPanel selectedData={selectedData} editorRef={editorRef} />
+                <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
             </div>
         </DashboardLayout>
     );

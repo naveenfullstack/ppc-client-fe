@@ -3,7 +3,20 @@ import { useTailwindClasses } from '../../../hook/useTailwindClasses';
 import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
-export default function Margin({ units, selectedData, editorRef }: { units: string[], selectedData: any, editorRef: any }) {
+// Helper function to generate breakpoint prefix
+const getBreakpointPrefix = (breakpoint?: any): string => {
+    if (!breakpoint || breakpoint.id === "desktop") {
+        return "";
+    }
+
+    const conditions = [];
+    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+
+    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+};
+
+export default function Margin({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [marginUnit, setMarginUnit] = useState("px");
     const [individualMargin, setIndividualMargin] = useState({
         top: "",
@@ -41,6 +54,32 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
     };
 
     /**
+     * Filter classes by current breakpoint
+     * Only show styles for the selected breakpoint
+     */
+    const filterByBreakpoint = (classes: string[], breakpoint?: any): string[] => {
+        const bpPrefix = getBreakpointPrefix(breakpoint);
+        
+        return classes.filter(cls => {
+            if (bpPrefix === "") {
+                // Desktop - show only classes WITHOUT breakpoint prefix
+                return !/^(min-\[|max-\[)/.test(cls);
+            } else {
+                // Specific breakpoint - show only classes WITH this breakpoint prefix
+                return cls.startsWith(bpPrefix);
+            }
+        });
+    };
+
+    /**
+     * Strip breakpoint prefix from class name for display
+     * e.g., "max-[769px]:mt-[10px]" -> "mt-[10px]"
+     */
+    const stripBreakpointPrefix = (className: string): string => {
+        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+    };
+
+    /**
      * Load margin values from element's Tailwind classes
      */
     useEffect(() => {
@@ -50,6 +89,9 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
         }
 
         const classes = getTailwindClasses(selectedData.elementId);
+        
+        // Filter classes by current breakpoint
+        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint);
 
         // Extract value from class like "m-[10px]" -> "10"
         const extractValue = (className: string) => {
@@ -57,11 +99,14 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
             return match ? match[1].replace(/px|%/, "") : "";
         };
 
-        const top = classes.find(c => c.startsWith("mt-["));
-        const right = classes.find(c => c.startsWith("mr-["));
-        const bottom = classes.find(c => c.startsWith("mb-["));
-        const left = classes.find(c => c.startsWith("ml-["));
-        const all = classes.find(c => c.startsWith("m-["));
+        // Strip breakpoint prefix before searching
+        const cleanedClasses = filteredClasses.map(stripBreakpointPrefix);
+
+        const top = cleanedClasses.find(c => c.startsWith("mt-["));
+        const right = cleanedClasses.find(c => c.startsWith("mr-["));
+        const bottom = cleanedClasses.find(c => c.startsWith("mb-["));
+        const left = cleanedClasses.find(c => c.startsWith("ml-["));
+        const all = cleanedClasses.find(c => c.startsWith("m-["));
 
         if (all && !top && !right && !bottom && !left) {
             // All sides same
@@ -81,7 +126,7 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
             // No classes
             setIndividualMargin({ top: "", right: "", bottom: "", left: "" });
         }
-    }, [selectedData?.elementId, getTailwindClasses]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
 
     // Handle margin value change for any side
     const handleMarginChange = (side: keyof typeof individualMargin, value: string) => {
@@ -118,6 +163,7 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
     const applyMargin = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
 
         const map = {
@@ -131,14 +177,14 @@ export default function Margin({ units, selectedData, editorRef }: { units: stri
             const val = individualMargin.top;
             if (val) {
                 Object.values(map).forEach(prefix => {
-                    stylesToAdd.push(`${prefix}-[${val}${marginUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${marginUnit}]`);
                 });
             }
         } else {
             (Object.keys(map) as (keyof typeof map)[]).forEach(side => {
                 const val = individualMargin[side];
                 if (val) {
-                    stylesToAdd.push(`${map[side]}-[${val}${marginUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${marginUnit}]`);
                 }
             });
         }

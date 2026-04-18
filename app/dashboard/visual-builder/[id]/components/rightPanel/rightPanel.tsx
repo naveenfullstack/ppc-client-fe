@@ -6,7 +6,7 @@ import Padding from "./styles/padding";
 import Margin from "./styles/margin";
 import Display from "./styles/display";
 
-export default function RightPanel({ selectedData, editorRef }: { selectedData: any, editorRef: any }) {
+export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
 
     const units = ["px", "%", "em", "rem", "vw", "vh"];
@@ -16,7 +16,7 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
             id: "layout",
             label: "Layout",
             defaultOpen: true,
-            content: <Display units={units} selectedData={selectedData} editorRef={editorRef} />,
+            content: <Display units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />,
         },
         {
             id: "size",
@@ -24,8 +24,8 @@ export default function RightPanel({ selectedData, editorRef }: { selectedData: 
             defaultOpen: true,
             content: (
                 <>
-                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} />
-                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} />
+                    <Padding units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
+                    <Margin units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
                 </>
             ),
         },

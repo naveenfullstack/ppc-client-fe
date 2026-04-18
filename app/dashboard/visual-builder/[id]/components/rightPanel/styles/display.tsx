@@ -2,6 +2,19 @@ import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
 import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineAlignVerticalTop, MdAlignVerticalBottom, MdAlignHorizontalCenter } from "react-icons/md";
 
+// Helper function to generate breakpoint prefix
+const getBreakpointPrefix = (breakpoint?: any): string => {
+    if (!breakpoint || breakpoint.id === "desktop") {
+        return "";
+    }
+
+    const conditions = [];
+    if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+    if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+
+    return conditions.length > 0 ? `${conditions.join(":")}:` : "";
+};
+
 const DISPLAY_CLASSES = ['block', 'inline', 'inline-block', 'flex', 'grid', 'hidden'];
 const POSITION_CLASSES = ['static', 'fixed', 'absolute', 'relative', 'sticky'];
 const FLEX_RELATED_CLASSES = ['flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse', 'flex-wrap', 'flex-wrap-reverse', 'flex-nowrap', 'justify-start', 'justify-end', 'justify-center', 'justify-between', 'justify-around', 'justify-evenly', 'items-start', 'items-end', 'items-center', 'items-baseline', 'items-stretch'];
@@ -9,7 +22,7 @@ const FLEX_RELATED_CLASSES = ['flex-row', 'flex-col', 'flex-row-reverse', 'flex-
 const JUSTIFY_CONTENT_CLASSES = ['justify-start', 'justify-center', 'justify-end', 'justify-between', 'justify-around', 'justify-evenly'];
 const ALIGN_ITEMS_CLASSES = ['items-start', 'items-center', 'items-end', 'items-baseline', 'items-stretch'];
 
-export default function Display({ units, selectedData, editorRef }: { units: string[], selectedData: any, editorRef: any }) {
+export default function Display({ units, selectedData, editorRef, activeBreakpoint }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [displayValue, setDisplayValue] = useState("block");
     const [positionValue, setPositionValue] = useState("static");
     const [gridType, setGridType] = useState("column");
@@ -27,6 +40,32 @@ export default function Display({ units, selectedData, editorRef }: { units: str
 
     // Use Tailwind classes hook
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+
+    /**
+     * Filter classes by current breakpoint
+     * Only show styles for the selected breakpoint
+     */
+    const filterByBreakpoint = (classes: string[], breakpoint?: any): string[] => {
+        const bpPrefix = getBreakpointPrefix(breakpoint);
+        
+        return classes.filter(cls => {
+            if (bpPrefix === "") {
+                // Desktop - show only classes WITHOUT breakpoint prefix
+                return !/^(min-\[|max-\[)/.test(cls);
+            } else {
+                // Specific breakpoint - show only classes WITH this breakpoint prefix
+                return cls.startsWith(bpPrefix);
+            }
+        });
+    };
+
+    /**
+     * Strip breakpoint prefix from class name for display
+     * e.g., "max-[769px]:flex" -> "flex"
+     */
+    const stripBreakpointPrefix = (className: string): string => {
+        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+    };
 
     // Populate UI with current values whenever element changes
     useEffect(() => {
@@ -48,11 +87,17 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         }
 
         const classes = getTailwindClasses(selectedData.elementId);
+        
+        // Filter classes by current breakpoint
+        const filteredClasses = filterByBreakpoint(classes, activeBreakpoint);
+        
+        // Strip breakpoint prefix from classes for matching
+        const cleanedClasses = filteredClasses.map(stripBreakpointPrefix);
 
         // Find display class
         let foundDisplay = "block";
         for (const displayClass of DISPLAY_CLASSES) {
-            if (classes.includes(displayClass)) {
+            if (cleanedClasses.includes(displayClass)) {
                 foundDisplay = displayClass;
                 break;
             }
@@ -62,7 +107,7 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         // Find position class
         let foundPosition = "static";
         for (const posClass of POSITION_CLASSES) {
-            if (classes.includes(posClass)) {
+            if (cleanedClasses.includes(posClass)) {
                 foundPosition = posClass;
                 break;
             }
@@ -76,14 +121,14 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         };
 
         // Find grid-related classes
-        const gridColsClass = classes.find(c => c.startsWith("grid-cols-["));
-        const gridSpanClass = classes.find(c => c.startsWith("col-span-["));
+        const gridColsClass = cleanedClasses.find(c => c.startsWith("grid-cols-["));
+        const gridSpanClass = cleanedClasses.find(c => c.startsWith("col-span-["));
         setGridColumns(gridColsClass ? extractValue(gridColsClass) : "");
         setGridSpan(gridSpanClass ? extractValue(gridSpanClass) : "");
 
         // Find flex-related classes
-        const flexWrapClass = classes.find(c => c.startsWith("flex-wrap") || c.startsWith("flex-nowrap") || c.startsWith("flex-wrap-reverse"));
-        const flexDirClass = classes.find(c => c.startsWith("flex-row") || c.startsWith("flex-col") || c.startsWith("flex-row-reverse") || c.startsWith("flex-col-reverse"));
+        const flexWrapClass = cleanedClasses.find(c => c.startsWith("flex-wrap") || c.startsWith("flex-nowrap") || c.startsWith("flex-wrap-reverse"));
+        const flexDirClass = cleanedClasses.find(c => c.startsWith("flex-row") || c.startsWith("flex-col") || c.startsWith("flex-row-reverse") || c.startsWith("flex-col-reverse"));
 
         if (flexWrapClass?.includes("wrap")) setFlexWrap("wrap");
         else if (flexWrapClass?.includes("wrap-reverse")) setFlexWrap("wrap-reverse");
@@ -95,36 +140,36 @@ export default function Display({ units, selectedData, editorRef }: { units: str
         else setFlexDirection("row");
 
         // Find justify-content class
-        const foundJustify = classes.find(c => JUSTIFY_CONTENT_CLASSES.includes(c));
+        const foundJustify = cleanedClasses.find(c => JUSTIFY_CONTENT_CLASSES.includes(c));
         setJustifyContent(foundJustify || "justify-start");
 
         // Find align-items class
-        const foundAlignItems = classes.find(c => ALIGN_ITEMS_CLASSES.includes(c));
+        const foundAlignItems = cleanedClasses.find(c => ALIGN_ITEMS_CLASSES.includes(c));
         setAlignItems(foundAlignItems || "items-stretch");
 
         // Find position offset classes
-        const topClass = classes.find(c => c.startsWith("top-["));
-        const bottomClass = classes.find(c => c.startsWith("bottom-["));
-        const leftClass = classes.find(c => c.startsWith("left-["));
-        const rightClass = classes.find(c => c.startsWith("right-["));
+        const topClass = cleanedClasses.find(c => c.startsWith("top-["));
+        const bottomClass = cleanedClasses.find(c => c.startsWith("bottom-["));
+        const leftClass = cleanedClasses.find(c => c.startsWith("left-["));
+        const rightClass = cleanedClasses.find(c => c.startsWith("right-["));
 
         setTop(topClass ? extractValue(topClass) : "");
         setBottom(bottomClass ? extractValue(bottomClass) : "");
         setLeft(leftClass ? extractValue(leftClass) : "");
         setRight(rightClass ? extractValue(rightClass) : "");
-    }, [selectedData?.elementId, getTailwindClasses]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint]);
 
     // Apply display change
     const handleDisplayChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newValue = e.target.value;
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         setDisplayValue(newValue);
 
         if (selectedData?.elementId) {
-            const prefixesToRemove = newValue !== 'flex' ? ['justify', 'items', 'flex'] : [];
-
+            const displayClass = newValue === 'none' ? 'hidden' : newValue;
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [newValue === 'none' ? 'hidden' : newValue],
+                stylesToAdd: [bpPrefix ? `${bpPrefix}${displayClass}` : displayClass],
                 simpleClassesToRemove: DISPLAY_CLASSES,
                 prefixesToRemove: newValue !== 'flex' ? ['justify', 'items', 'flex'] : undefined
             });
@@ -134,12 +179,13 @@ export default function Display({ units, selectedData, editorRef }: { units: str
     // Apply position change
     const handlePositionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const newValue = e.target.value;
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         setPositionValue(newValue);
 
         if (selectedData?.elementId) {
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [newValue],
+                stylesToAdd: [bpPrefix ? `${bpPrefix}${newValue}` : newValue],
                 simpleClassesToRemove: POSITION_CLASSES
             });
         }
@@ -149,16 +195,17 @@ export default function Display({ units, selectedData, editorRef }: { units: str
     const applyGridChanges = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
 
         if (gridColumns) {
-            stylesToAdd.push(`grid-cols-[${gridColumns}]`);
+            stylesToAdd.push(`${bpPrefix}grid-cols-[${gridColumns}]`);
             prefixesToRemove.push('grid-cols');
         }
 
         if (gridSpan) {
-            stylesToAdd.push(`col-span-[${gridSpan}]`);
+            stylesToAdd.push(`${bpPrefix}col-span-[${gridSpan}]`);
             prefixesToRemove.push('col-span');
         }
 
@@ -175,6 +222,7 @@ export default function Display({ units, selectedData, editorRef }: { units: str
     const applyFlexChanges = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
         const simpleClassesToRemove: string[] = [];
 
@@ -185,7 +233,7 @@ export default function Display({ units, selectedData, editorRef }: { units: str
             'wrap-reverse': 'flex-wrap-reverse'
         };
 
-        stylesToAdd.push(flexWrapMap[flexWrap]);
+        stylesToAdd.push(`${bpPrefix}${flexWrapMap[flexWrap]}`);
         simpleClassesToRemove.push('flex-nowrap', 'flex-wrap', 'flex-wrap-reverse');
 
         // Add/remove flex direction classes
@@ -196,15 +244,15 @@ export default function Display({ units, selectedData, editorRef }: { units: str
             'col-reverse': 'flex-col-reverse'
         };
 
-        stylesToAdd.push(flexDirMap[flexDirection]);
+        stylesToAdd.push(`${bpPrefix}${flexDirMap[flexDirection]}`);
         simpleClassesToRemove.push('flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse');
 
         // Add justify-content class
-        stylesToAdd.push(justifyContent);
+        stylesToAdd.push(`${bpPrefix}${justifyContent}`);
         simpleClassesToRemove.push(...JUSTIFY_CONTENT_CLASSES);
 
         // Add align-items class
-        stylesToAdd.push(alignItems);
+        stylesToAdd.push(`${bpPrefix}${alignItems}`);
         simpleClassesToRemove.push(...ALIGN_ITEMS_CLASSES);
 
         updateStyles({
@@ -218,26 +266,27 @@ export default function Display({ units, selectedData, editorRef }: { units: str
     const applyPositionOffsets = () => {
         if (!selectedData?.elementId) return;
 
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
 
         if (top) {
-            stylesToAdd.push(`top-[${top}${posUnit}]`);
+            stylesToAdd.push(`${bpPrefix}top-[${top}${posUnit}]`);
             prefixesToRemove.push('top');
         }
 
         if (bottom) {
-            stylesToAdd.push(`bottom-[${bottom}${posUnit}]`);
+            stylesToAdd.push(`${bpPrefix}bottom-[${bottom}${posUnit}]`);
             prefixesToRemove.push('bottom');
         }
 
         if (left) {
-            stylesToAdd.push(`left-[${left}${posUnit}]`);
+            stylesToAdd.push(`${bpPrefix}left-[${left}${posUnit}]`);
             prefixesToRemove.push('left');
         }
 
         if (right) {
-            stylesToAdd.push(`right-[${right}${posUnit}]`);
+            stylesToAdd.push(`${bpPrefix}right-[${right}${posUnit}]`);
             prefixesToRemove.push('right');
         }
 
@@ -278,11 +327,12 @@ export default function Display({ units, selectedData, editorRef }: { units: str
 
     // Handle justify content change
     const handleJustifyContentChange = (justifyClass: string) => {
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         setJustifyContent(justifyClass);
         if (selectedData?.elementId) {
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [justifyClass],
+                stylesToAdd: [bpPrefix ? `${bpPrefix}${justifyClass}` : justifyClass],
                 simpleClassesToRemove: JUSTIFY_CONTENT_CLASSES
             });
         }
@@ -290,11 +340,12 @@ export default function Display({ units, selectedData, editorRef }: { units: str
 
     // Handle align items change
     const handleAlignItemsChange = (alignClass: string) => {
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         setAlignItems(alignClass);
         if (selectedData?.elementId) {
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [alignClass],
+                stylesToAdd: [bpPrefix ? `${bpPrefix}${alignClass}` : alignClass],
                 simpleClassesToRemove: ALIGN_ITEMS_CLASSES
             });
         }
@@ -302,12 +353,16 @@ export default function Display({ units, selectedData, editorRef }: { units: str
 
     // Handle icon click for alignment combinations
     const handleAlignmentIconClick = (justify: string, align: string) => {
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint);
         setJustifyContent(justify);
         setAlignItems(align);
         if (selectedData?.elementId) {
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [justify, align],
+                stylesToAdd: [
+                    bpPrefix ? `${bpPrefix}${justify}` : justify,
+                    bpPrefix ? `${bpPrefix}${align}` : align
+                ],
                 simpleClassesToRemove: [...JUSTIFY_CONTENT_CLASSES, ...ALIGN_ITEMS_CLASSES]
             });
         }

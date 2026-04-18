@@ -14,7 +14,7 @@ interface Breakpoint {
 
 interface BreakpointManagerProps {
     onAddBreakpoint?: (css: string) => void;
-    onBreakpointChange?: (prefix: string) => void;
+    onBreakpointChange?: (prefix: string, breakpoint?: Breakpoint) => void;
 }
 
 export default function BreakpointManager({ onAddBreakpoint, onBreakpointChange }: BreakpointManagerProps) {
@@ -84,9 +84,9 @@ export default function BreakpointManager({ onAddBreakpoint, onBreakpointChange 
     // Fetch breakpoints on component mount
     useEffect(() => {
         fetchBreakpoints();
-        // Initialize with desktop prefix (empty string)
+        // Initialize with desktop prefix (empty string) and breakpoint object
         if (onBreakpointChange) {
-            onBreakpointChange("");
+            onBreakpointChange("", { id: "desktop", name: "Desktop" });
         }
     }, [projectId]);
 
@@ -208,9 +208,9 @@ export default function BreakpointManager({ onAddBreakpoint, onBreakpointChange 
                                 onClick={() => {
                                     setActiveBreakpoint(breakpoint.id);
                                     setIsDropdownOpen(false);
-                                    // Call callback with breakpoint prefix for style application
+                                    // Call callback with breakpoint prefix and breakpoint object for style application
                                     if (onBreakpointChange) {
-                                        onBreakpointChange(getBreakpointPrefix(breakpoint.id));
+                                        onBreakpointChange(getBreakpointPrefix(breakpoint.id), breakpoint);
                                     }
                                 }}
                                 className="flex items-center justify-between p-1.5 hover:bg-white/10 rounded cursor-pointer text-white/60 hover:text-white"
