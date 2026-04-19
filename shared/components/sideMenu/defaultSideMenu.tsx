@@ -214,6 +214,13 @@ export default function DefaultSideMenu() {
                             isActive={isPathActive("/dashboard/marketplace")}
                         />
 
+                        <MenuItem
+                            icon={<FiImage className={IconSize} />}
+                            label="Media"
+                            href="/dashboard/media"
+                            isActive={isPathActive("/dashboard/media")}
+                        />
+
                         {/* Build Hub - 3 Level Menu */}
                         <MenuItem
                             icon={<LuHammer className={IconSize} />}
@@ -231,8 +238,8 @@ export default function DefaultSideMenu() {
 
                         {/* Visual Builder */}
                         <MenuItem
-                             icon={<MdOutlineDesignServices className={IconSize} />}
-                             label="Visual Builder"
+                            icon={<MdOutlineDesignServices className={IconSize} />}
+                            label="Visual Builder"
                             href="/dashboard/visual-builder"
                             isActive={isPathActive("/dashboard/visual-builder")}
                         />
@@ -258,15 +265,6 @@ export default function DefaultSideMenu() {
                                     label="Password Manager"
                                     href="/dashboard/password-manager"
                                     isActive={isPathActive("/dashboard/password-manager")}
-                                />
-                            )}
-
-                            {hasAppAccess((APP_IDS as any).MEDIA_MANAGER) && (
-                                <MenuItem
-                                    icon={<FiImage className={IconSize} />}
-                                    label="Media"
-                                    href="/dashboard/media"
-                                    isActive={isPathActive("/dashboard/media")}
                                 />
                             )}
 

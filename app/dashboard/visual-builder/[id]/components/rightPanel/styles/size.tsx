@@ -228,7 +228,7 @@ export default function Size({ selectedData, editorRef, activeBreakpoint, stateT
     };
 
     return (
-        <div className="space-y-2 px-2 pt-2">
+        <div className="space-y-2 p-2">
             <div className="grid grid-cols-2 gap-2">
                 {/* Width */}
                 <div className="space-y-2">

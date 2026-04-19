@@ -87,8 +87,8 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     // Populate UI with current values whenever element changes
     useEffect(() => {
         if (!selectedData?.elementId || !editorRef?.current) {
-            setDisplayValue("block");
-            setPositionValue("static");
+            setDisplayValue("Select");
+            setPositionValue("Select");
             setGridType("column");
             setGridColumns("");
             setGridSpan("");
@@ -110,7 +110,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         const cleanedClasses = filteredClasses.map(stripBreakpointPrefix);
 
         // Find display class
-        let foundDisplay = "block";
+        let foundDisplay = "Select";
         for (const displayClass of DISPLAY_CLASSES) {
             if (cleanedClasses.includes(displayClass)) {
                 foundDisplay = displayClass;
@@ -120,7 +120,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         setDisplayValue(foundDisplay);
 
         // Find position class
-        let foundPosition = "static";
+        let foundPosition = "Select";
         for (const posClass of POSITION_CLASSES) {
             if (cleanedClasses.includes(posClass)) {
                 foundPosition = posClass;
@@ -181,7 +181,13 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         setDisplayValue(newValue);
 
         if (selectedData?.elementId) {
-            const displayClass = newValue === 'none' ? 'hidden' : newValue;
+            let stylesToAdd: string[] = [];
+            const simpleClassesToRemove: string[] = [];
+            
+            if (newValue !== 'Select') {
+                const displayClass = newValue === 'none' ? 'hidden' : newValue;
+                stylesToAdd = [bpPrefix ? `${bpPrefix}${displayClass}` : displayClass];
+            }
             
             // Build specific class patterns to remove based on current state/breakpoint
             const classes = getTailwindClasses(selectedData.elementId);
@@ -214,9 +220,9 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [bpPrefix ? `${bpPrefix}${displayClass}` : displayClass],
+                stylesToAdd,
                 simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : DISPLAY_CLASSES,
-                prefixesToRemove: newValue !== 'flex' ? ['justify', 'items', 'flex'] : undefined
+                prefixesToRemove: newValue !== 'flex' && newValue !== 'Select' ? ['justify', 'items', 'flex'] : undefined
             });
         }
     };
@@ -228,6 +234,12 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         setPositionValue(newValue);
 
         if (selectedData?.elementId) {
+            let stylesToAdd: string[] = [];
+            
+            if (newValue !== 'Select') {
+                stylesToAdd = [bpPrefix ? `${bpPrefix}${newValue}` : newValue];
+            }
+
             // Build specific class patterns to remove based on current state/breakpoint
             const classes = getTailwindClasses(selectedData.elementId);
             const classesToRemove: string[] = [];
@@ -259,31 +271,36 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
             updateStyles({
                 elementId: selectedData.elementId,
-                stylesToAdd: [bpPrefix ? `${bpPrefix}${newValue}` : newValue],
+                stylesToAdd,
                 simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : POSITION_CLASSES
             });
         }
     };
 
     // Apply grid changes
-    const applyGridChanges = () => {
+    const applyGridChanges = (cols?: string, span?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
 
-        if (gridColumns) {
-            stylesToAdd.push(`${bpPrefix}grid-cols-[${gridColumns}]`);
+        const columnsValue = cols !== undefined ? cols : gridColumns;
+        const spanValue = span !== undefined ? span : gridSpan;
+
+        if (columnsValue) {
+            stylesToAdd.push(`${bpPrefix}grid-cols-[${columnsValue}]`);
+            prefixesToRemove.push('grid-cols');
+        } else {
             prefixesToRemove.push('grid-cols');
         }
 
-        if (gridSpan) {
-            stylesToAdd.push(`${bpPrefix}col-span-[${gridSpan}]`);
+        if (spanValue) {
+            stylesToAdd.push(`${bpPrefix}col-span-[${spanValue}]`);
+            prefixesToRemove.push('col-span');
+        } else {
             prefixesToRemove.push('col-span');
         }
-
-        if (stylesToAdd.length === 0) return;
 
         updateStyles({
             elementId: selectedData.elementId,
@@ -293,12 +310,18 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     };
 
     // Apply flex changes
-    const applyFlexChanges = () => {
+    const applyFlexChanges = (wrap?: string, direction?: string, justify?: string, align?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const simpleClassesToRemove: string[] = [];
+
+        // Use provided values or state values
+        const wrapValue = wrap !== undefined ? wrap : flexWrap;
+        const dirValue = direction !== undefined ? direction : flexDirection;
+        const justifyValue = justify !== undefined ? justify : justifyContent;
+        const alignValue = align !== undefined ? align : alignItems;
 
         // Add/remove flex wrap classes
         const flexWrapMap: { [key: string]: string } = {
@@ -307,7 +330,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
             'wrap-reverse': 'flex-wrap-reverse'
         };
 
-        stylesToAdd.push(`${bpPrefix}${flexWrapMap[flexWrap]}`);
+        stylesToAdd.push(`${bpPrefix}${flexWrapMap[wrapValue]}`);
         simpleClassesToRemove.push('flex-nowrap', 'flex-wrap', 'flex-wrap-reverse');
 
         // Add/remove flex direction classes
@@ -318,15 +341,15 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
             'col-reverse': 'flex-col-reverse'
         };
 
-        stylesToAdd.push(`${bpPrefix}${flexDirMap[flexDirection]}`);
+        stylesToAdd.push(`${bpPrefix}${flexDirMap[dirValue]}`);
         simpleClassesToRemove.push('flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse');
 
         // Add justify-content class
-        stylesToAdd.push(`${bpPrefix}${justifyContent}`);
+        stylesToAdd.push(`${bpPrefix}${justifyValue}`);
         simpleClassesToRemove.push(...JUSTIFY_CONTENT_CLASSES);
 
         // Add align-items class
-        stylesToAdd.push(`${bpPrefix}${alignItems}`);
+        stylesToAdd.push(`${bpPrefix}${alignValue}`);
         simpleClassesToRemove.push(...ALIGN_ITEMS_CLASSES);
 
         updateStyles({
@@ -337,34 +360,46 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
     };
 
     // Apply position offset changes
-    const applyPositionOffsets = () => {
+    const applyPositionOffsets = (topVal?: string, bottomVal?: string, leftVal?: string, rightVal?: string, unit?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
+        
+        const currentUnit = unit !== undefined ? unit : posUnit;
+        const topValue = topVal !== undefined ? topVal : top;
+        const bottomValue = bottomVal !== undefined ? bottomVal : bottom;
+        const leftValue = leftVal !== undefined ? leftVal : left;
+        const rightValue = rightVal !== undefined ? rightVal : right;
 
-        if (top) {
-            stylesToAdd.push(`${bpPrefix}top-[${top}${posUnit}]`);
+        if (topValue) {
+            stylesToAdd.push(`${bpPrefix}top-[${topValue}${currentUnit}]`);
+            prefixesToRemove.push('top');
+        } else {
             prefixesToRemove.push('top');
         }
 
-        if (bottom) {
-            stylesToAdd.push(`${bpPrefix}bottom-[${bottom}${posUnit}]`);
+        if (bottomValue) {
+            stylesToAdd.push(`${bpPrefix}bottom-[${bottomValue}${currentUnit}]`);
+            prefixesToRemove.push('bottom');
+        } else {
             prefixesToRemove.push('bottom');
         }
 
-        if (left) {
-            stylesToAdd.push(`${bpPrefix}left-[${left}${posUnit}]`);
+        if (leftValue) {
+            stylesToAdd.push(`${bpPrefix}left-[${leftValue}${currentUnit}]`);
+            prefixesToRemove.push('left');
+        } else {
             prefixesToRemove.push('left');
         }
 
-        if (right) {
-            stylesToAdd.push(`${bpPrefix}right-[${right}${posUnit}]`);
+        if (rightValue) {
+            stylesToAdd.push(`${bpPrefix}right-[${rightValue}${currentUnit}]`);
+            prefixesToRemove.push('right');
+        } else {
             prefixesToRemove.push('right');
         }
-
-        if (stylesToAdd.length === 0) return;
 
         updateStyles({
             elementId: selectedData.elementId,
@@ -373,29 +408,13 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         });
     };
 
-    const handleGridInputBlur = () => {
-        applyGridChanges();
-    };
 
-    const handleFlexChange = () => {
-        applyFlexChanges();
-    };
-
-    const handlePositionOffsetBlur = () => {
-        applyPositionOffsets();
-    };
-
-    const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>, callback: () => void) => {
-        if (e.key === "Enter") {
-            callback();
-        }
-    };
 
     const handlePosUnitChange = (newUnit: string) => {
         setPosUnit(newUnit);
         // Reapply offsets with new unit
-        if (selectedData?.elementId && (top || bottom || left || right)) {
-            setTimeout(() => applyPositionOffsets(), 0);
+        if (selectedData?.elementId) {
+            applyPositionOffsets(top, bottom, left, right, newUnit);
         }
     };
 
@@ -452,6 +471,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                     onChange={handleDisplayChange}
                     className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full"
                 >
+                    <option className="bg-black/80" value="Select">Select</option>
                     <option className="bg-black/80" value="block">Block</option>
                     <option className="bg-black/80" value="inline">Inline</option>
                     <option className="bg-black/80" value="inline-block">Inline-block</option>
@@ -469,6 +489,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                     onChange={handlePositionChange}
                     className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full"
                 >
+                    <option className="bg-black/80" value="Select">Select</option>
                     <option className="bg-black/80" value="static">Static</option>
                     <option className="bg-black/80" value="fixed">Fixed</option>
                     <option className="bg-black/80" value="absolute">Absolute</option>
@@ -486,9 +507,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={gridColumns}
-                                    onChange={(e) => setGridColumns(e.target.value)}
-                                    onBlur={handleGridInputBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyGridChanges)}
+                                    onChange={(e) => {
+                                        setGridColumns(e.target.value);
+                                        applyGridChanges(e.target.value, gridSpan);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"
@@ -501,9 +523,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={gridSpan}
-                                    onChange={(e) => setGridSpan(e.target.value)}
-                                    onBlur={handleGridInputBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyGridChanges)}
+                                    onChange={(e) => {
+                                        setGridSpan(e.target.value);
+                                        applyGridChanges(gridColumns, e.target.value);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"
@@ -633,7 +656,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             value={flexWrap}
                             onChange={(e) => {
                                 setFlexWrap(e.target.value);
-                                setTimeout(() => applyFlexChanges(), 0);
+                                applyFlexChanges(e.target.value, flexDirection, justifyContent, alignItems);
                             }}
                             className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full"
                         >
@@ -654,9 +677,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={top}
-                                    onChange={(e) => setTop(e.target.value)}
-                                    onBlur={handlePositionOffsetBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyPositionOffsets)}
+                                    onChange={(e) => {
+                                        setTop(e.target.value);
+                                        applyPositionOffsets(e.target.value, bottom, left, right, posUnit);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"
@@ -680,9 +704,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={bottom}
-                                    onChange={(e) => setBottom(e.target.value)}
-                                    onBlur={handlePositionOffsetBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyPositionOffsets)}
+                                    onChange={(e) => {
+                                        setBottom(e.target.value);
+                                        applyPositionOffsets(top, e.target.value, left, right, posUnit);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"
@@ -706,9 +731,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={left}
-                                    onChange={(e) => setLeft(e.target.value)}
-                                    onBlur={handlePositionOffsetBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyPositionOffsets)}
+                                    onChange={(e) => {
+                                        setLeft(e.target.value);
+                                        applyPositionOffsets(top, bottom, e.target.value, right, posUnit);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"
@@ -732,9 +758,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                             <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
                                     value={right}
-                                    onChange={(e) => setRight(e.target.value)}
-                                    onBlur={handlePositionOffsetBlur}
-                                    onKeyDown={(e) => handleInputKeyDown(e, applyPositionOffsets)}
+                                    onChange={(e) => {
+                                        setRight(e.target.value);
+                                        applyPositionOffsets(top, bottom, left, e.target.value, posUnit);
+                                    }}
                                     className="outline-none w-[68px]"
                                     type="number"
                                     placeholder="0"

@@ -6,6 +6,7 @@ import Padding from "./styles/padding";
 import Margin from "./styles/margin";
 import Display from "./styles/display";
 import Size from "./styles/size";
+import Borders from "./styles/borders";
 
 export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
@@ -38,6 +39,16 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             content: (
                 <>
                     <Size units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
+        },
+        {
+            id: "borders",
+            label: "Borders",
+            defaultOpen: true,
+            content: (
+                <>
+                    <Borders units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
                 </>
             ),
         },
@@ -101,19 +112,21 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             )}
             {active === "styles" && (
                 <div className="text-xs text-white/60">
-                    <div className="flex justify-between w-full items-center mb-2 px-1">
-                        <p className="px-1 text-gray-400 mb-1">Selection</p>
-                        <select 
-                            value={stateType}
-                            onChange={(e) => setStateType(e.target.value)}
-                            className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
-                            <option className="bg-black/80" value="state">State</option>
-                            <option className="bg-black/80" value="hover">Hover</option>
-                        </select>
-                    </div>
+                    <div className="sticky top-[41px] z-10 bg-[#181919]">
+                        <div className="flex justify-between w-full items-center mb-2 px-1">
+                            <p className="px-1 text-gray-400 mb-1">Selection</p>
+                            <select
+                                value={stateType}
+                                onChange={(e) => setStateType(e.target.value)}
+                                className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
+                                <option className="bg-black/80" value="state">State</option>
+                                <option className="bg-black/80" value="hover">Hover</option>
+                            </select>
+                        </div>
 
-                    <div className="border border-white/15 rounded p-0.5 mb-2 mx-1">
-                        <p className="text-gray-400 bg-blue-500 w-fit text-white rounded px-3 py-0.5">{selectedData?.tagName?.toLowerCase()}</p>
+                        <div className="border border-white/15 rounded p-0.5 mb-2 mx-1">
+                            <p className="text-gray-400 bg-blue-500 w-fit text-white rounded px-3 py-0.5">{selectedData?.tagName?.toLowerCase()}</p>
+                        </div>
                     </div>
 
                     {dropdownSections.map((section) => (

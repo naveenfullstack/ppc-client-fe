@@ -118,7 +118,7 @@ export function useTailwindClasses(editorRef: any) {
             // For desktop, also exclude classes that HAVE breakpoint prefixes
             const filteredClasses = updatedClasses.filter(cls => {
               const isMatchingProperty = regex.test(cls);
-              const hasBreakpointPrefix = /^(min-\[|max-\[|hover:)/.test(cls);
+              const hasBreakpointPrefix = /^(min-\[|max-\[)/.test(cls);
               return !isMatchingProperty || hasBreakpointPrefix;
             });
             updatedClasses.splice(0, updatedClasses.length, ...filteredClasses);

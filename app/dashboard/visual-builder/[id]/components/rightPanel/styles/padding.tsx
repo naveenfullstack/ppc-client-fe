@@ -204,54 +204,76 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         }
     };
 
-    // Apply spacing to element
-    const applySpacing = () => {
+    // Helper to detect if a class has hover modifier (works for both desktop and breakpoint formats)
+    const hasHoverModifier = (className: string): boolean => {
+        // Check for hover: prefix (works for both "hover:space-y-[5px]" and "max-[769px]:hover:space-y-[5px]")
+        return /hover:/.test(className);
+    };
+
+    // Apply spacing to element - called immediately on change
+    const applySpacing = (vertical?: string, horizontal?: string, gap?: string, unit?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const classesToRemove: string[] = [];
 
-        if (verticalSpacing) {
-            stylesToAdd.push(`${bpPrefix}space-y-[${verticalSpacing}${spacingUnit}]`);
+        const currentUnit = unit !== undefined ? unit : spacingUnit;
+        const vertVal = vertical !== undefined ? vertical : verticalSpacing;
+        const horizVal = horizontal !== undefined ? horizontal : horizontalSpacing;
+        const gapVal = gap !== undefined ? gap : gapValue;
+
+        if (vertVal) {
+            stylesToAdd.push(`${bpPrefix}space-y-[${vertVal}${currentUnit}]`);
+        } else {
+            classesToRemove.push('space-y');
         }
 
-        if (horizontalSpacing) {
-            stylesToAdd.push(`${bpPrefix}space-x-[${horizontalSpacing}${spacingUnit}]`);
+        if (horizVal) {
+            stylesToAdd.push(`${bpPrefix}space-x-[${horizVal}${currentUnit}]`);
+        } else {
+            classesToRemove.push('space-x');
         }
 
-        if (gapValue) {
-            stylesToAdd.push(`${bpPrefix}gap-[${gapValue}${spacingUnit}]`);
+        if (gapVal) {
+            stylesToAdd.push(`${bpPrefix}gap-[${gapVal}${currentUnit}]`);
+        } else {
+            classesToRemove.push('gap');
         }
-
-        if (stylesToAdd.length === 0) return;
 
         // Build specific class patterns to remove based on current state/breakpoint
         const classes = getTailwindClasses(selectedData.elementId);
+        const classesToRemoveActual: string[] = [];
         classes.forEach(cls => {
-            const isHoverState = cls.includes(':hover:');
+            const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
             
             if (isCurrentState && isCurrentBreakpoint && (cls.includes('space-y-[') || cls.includes('space-x-[') || cls.includes('gap-['))) {
-                classesToRemove.push(cls);
+                classesToRemoveActual.push(cls);
             }
         });
 
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : ['space-y', 'space-x', 'gap']
+            simpleClassesToRemove: classesToRemoveActual.length > 0 ? classesToRemoveActual : classesToRemove
         });
     };
 
-    // Apply padding to element - called on blur or Enter
-    const applyPadding = () => {
+    // Apply padding to element - called immediately on change
+    const applyPadding = (top?: string, right?: string, bottom?: string, left?: string, unit?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const classesToRemove: string[] = [];
+
+        const currentUnit = unit !== undefined ? unit : paddingUnit;
+        const topVal = top !== undefined ? top : individualPadding.top;
+        const rightVal = right !== undefined ? right : individualPadding.right;
+        const bottomVal = bottom !== undefined ? bottom : individualPadding.bottom;
+        const leftVal = left !== undefined ? left : individualPadding.left;
 
         const map = {
             top: 'pt',
@@ -261,84 +283,66 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         };
 
         if (allSidesSame) {
-            const val = individualPadding.top;
+            const val = topVal;
             if (val) {
                 Object.values(map).forEach(prefix => {
-                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${currentUnit}]`);
                 });
+                Object.values(map).forEach(prefix => classesToRemove.push(prefix));
+            } else {
+                Object.values(map).forEach(prefix => classesToRemove.push(prefix));
             }
         } else if (paddingVertical) {
             ['top', 'bottom'].forEach((side) => {
-                const val = individualPadding[side as keyof typeof individualPadding];
+                const val = side === 'top' ? topVal : bottomVal;
                 if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${currentUnit}]`);
+                    classesToRemove.push(map[side as keyof typeof map]);
+                } else {
+                    classesToRemove.push(map[side as keyof typeof map]);
                 }
             });
         } else if (paddingHorizontal) {
             ['left', 'right'].forEach((side) => {
-                const val = individualPadding[side as keyof typeof individualPadding];
+                const val = side === 'left' ? leftVal : rightVal;
                 if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${currentUnit}]`);
+                    classesToRemove.push(map[side as keyof typeof map]);
+                } else {
+                    classesToRemove.push(map[side as keyof typeof map]);
                 }
             });
         } else {
-            // update all sides individually (only ones with values)
+            // update all sides individually
             (Object.keys(map) as (keyof typeof map)[]).forEach(side => {
-                const val = individualPadding[side];
+                const val = side === 'top' ? topVal : side === 'right' ? rightVal : side === 'bottom' ? bottomVal : leftVal;
                 if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${paddingUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${currentUnit}]`);
+                    classesToRemove.push(map[side]);
+                } else {
+                    classesToRemove.push(map[side]);
                 }
             });
         }
 
         // Build specific class patterns to remove based on current state/breakpoint
         const classes = getTailwindClasses(selectedData.elementId);
+        const classesToRemoveActual: string[] = [];
         classes.forEach(cls => {
-            const isHoverState = cls.includes(':hover:');
+            const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
             
             if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
-                classesToRemove.push(cls);
+                classesToRemoveActual.push(cls);
             }
         });
 
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : Object.values(map)
+            simpleClassesToRemove: classesToRemoveActual.length > 0 ? classesToRemoveActual : classesToRemove
         });
-    };
-
-    // Handle blur and Enter key for spacing
-    const handleSpacingBlur = () => {
-        applySpacing();
-    };
-
-    const handleSpacingKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") {
-            applySpacing();
-        }
-    };
-
-    // Handle blur and Enter key
-    const handlePaddingBlur = (side: keyof typeof individualPadding) => {
-        applyPadding();
-    };
-
-    const handlePaddingKeyDown = (side: keyof typeof individualPadding, e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") {
-            applyPadding();
-        }
-    };
-
-    // Handle unit change
-    const handleUnitChange = (newUnit: string) => {
-        setPaddingUnit(newUnit);
-        // Reapply with new unit
-        if (selectedData?.elementId && (individualPadding.top || individualPadding.right || individualPadding.bottom || individualPadding.left)) {
-            setTimeout(() => applyPadding(), 0);
-        }
     };
 
     return (
@@ -351,16 +355,20 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         <p className="text-xs">Vertical</p>
                         <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => setVerticalSpacing(e.target.value)}
-                                onBlur={handleSpacingBlur}
-                                onKeyDown={handleSpacingKeyDown}
+                                onChange={(e) => {
+                                    setVerticalSpacing(e.target.value);
+                                    applySpacing(e.target.value, horizontalSpacing, gapValue, spacingUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
                                 value={verticalSpacing}
                             />
                             <select
-                                onChange={(e) => setSpacingUnit(e.target.value)}
+                                onChange={(e) => {
+                                    setSpacingUnit(e.target.value);
+                                    applySpacing(verticalSpacing, horizontalSpacing, gapValue, e.target.value);
+                                }}
                                 className={`text-xs cursor-pointer mt-[-4px] bg-transparent border-0 outline-none appearance-none text-gray-400 hover:text-white`}
                                 value={spacingUnit}
                             >
@@ -377,16 +385,20 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         <p className="text-xs">Horizontal</p>
                         <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => setHorizontalSpacing(e.target.value)}
-                                onBlur={handleSpacingBlur}
-                                onKeyDown={handleSpacingKeyDown}
+                                onChange={(e) => {
+                                    setHorizontalSpacing(e.target.value);
+                                    applySpacing(verticalSpacing, e.target.value, gapValue, spacingUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
                                 value={horizontalSpacing}
                             />
                             <select
-                                onChange={(e) => setSpacingUnit(e.target.value)}
+                                onChange={(e) => {
+                                    setSpacingUnit(e.target.value);
+                                    applySpacing(verticalSpacing, horizontalSpacing, gapValue, e.target.value);
+                                }}
                                 className={`text-xs cursor-pointer mt-[-4px] bg-transparent border-0 outline-none appearance-none text-gray-400 hover:text-white`}
                                 value={spacingUnit}
                             >
@@ -403,16 +415,20 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         <p className="text-xs">Gap</p>
                         <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => setGapValue(e.target.value)}
-                                onBlur={handleSpacingBlur}
-                                onKeyDown={handleSpacingKeyDown}
+                                onChange={(e) => {
+                                    setGapValue(e.target.value);
+                                    applySpacing(verticalSpacing, horizontalSpacing, e.target.value, spacingUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
                                 value={gapValue}
                             />
                             <select
-                                onChange={(e) => setSpacingUnit(e.target.value)}
+                                onChange={(e) => {
+                                    setSpacingUnit(e.target.value);
+                                    applySpacing(verticalSpacing, horizontalSpacing, gapValue, e.target.value);
+                                }}
                                 className={`text-xs cursor-pointer mt-[-4px] bg-transparent border-0 outline-none appearance-none text-gray-400 hover:text-white`}
                                 value={spacingUnit}
                             >
@@ -431,7 +447,10 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                 <div className="bg-[#27272A] py-2 w-full rounded border border-white/15 p-1 space-y-2 relative">
                     <IoLinkOutline onClick={toggleallSidesSame} className={`${allSidesSame && 'text-purple-400'} text-lg hover:text-purple-400 absolute top-2 right-2`} />
                     <select
-                        onChange={(e) => handleUnitChange(e.target.value)}
+                        onChange={(e) => {
+                            setPaddingUnit(e.target.value);
+                            applyPadding(individualPadding.top, individualPadding.right, individualPadding.bottom, individualPadding.left, e.target.value);
+                        }}
                         className={`text-xs cursor-pointer absolute top-2 right-7 bg-transparent border-0 outline-none appearance-none text-gray-400 hover:text-white`}
                         value={paddingUnit}
                     >
@@ -445,9 +464,10 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         <p className="text-center text-xs">Top</p>
                         <div className="max-w-[100px] mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => handlePaddingChange("top", e.target.value)}
-                                onBlur={() => handlePaddingBlur("top")}
-                                onKeyDown={(e) => handlePaddingKeyDown("top", e)}
+                                onChange={(e) => {
+                                    handlePaddingChange("top", e.target.value);
+                                    applyPadding(e.target.value, individualPadding.right, individualPadding.bottom, individualPadding.left, paddingUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
@@ -461,9 +481,10 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                             <p className="text-center text-xs">Right</p>
                             <div className="border flex items-center justify-between bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
-                                    onChange={(e) => handlePaddingChange("right", e.target.value)}
-                                    onBlur={() => handlePaddingBlur("right")}
-                                    onKeyDown={(e) => handlePaddingKeyDown("right", e)}
+                                    onChange={(e) => {
+                                        handlePaddingChange("right", e.target.value);
+                                        applyPadding(individualPadding.top, e.target.value, individualPadding.bottom, individualPadding.left, paddingUnit);
+                                    }}
                                     className="outline-none w-[50px]"
                                     type="number"
                                     placeholder="0"
@@ -481,9 +502,10 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                             <p className="text-center text-xs">Left</p>
                             <div className="border flex items-center justify-between bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
-                                    onChange={(e) => handlePaddingChange("left", e.target.value)}
-                                    onBlur={() => handlePaddingBlur("left")}
-                                    onKeyDown={(e) => handlePaddingKeyDown("left", e)}
+                                    onChange={(e) => {
+                                        handlePaddingChange("left", e.target.value);
+                                        applyPadding(individualPadding.top, individualPadding.right, individualPadding.bottom, e.target.value, paddingUnit);
+                                    }}
                                     className="outline-none w-[50px]"
                                     type="number"
                                     placeholder="0"
@@ -497,9 +519,10 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         <p className="text-center text-xs">Bottom</p>
                         <div className="max-w-[100px] flex items-center justify-between mx-auto border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => handlePaddingChange("bottom", e.target.value)}
-                                onBlur={() => handlePaddingBlur("bottom")}
-                                onKeyDown={(e) => handlePaddingKeyDown("bottom", e)}
+                                onChange={(e) => {
+                                    handlePaddingChange("bottom", e.target.value);
+                                    applyPadding(individualPadding.top, individualPadding.right, e.target.value, individualPadding.left, paddingUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"

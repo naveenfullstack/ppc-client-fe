@@ -165,13 +165,25 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         }
     };
 
-    // Apply margin to element - called on blur or Enter
-    const applyMargin = () => {
+    // Helper to detect if a class has hover modifier (works for both desktop and breakpoint formats)
+    const hasHoverModifier = (className: string): boolean => {
+        // Check for hover: prefix (works for both "hover:mt-[10px]" and "max-[769px]:hover:mt-[10px]")
+        return /hover:/.test(className);
+    };
+
+    // Apply margin to element - called immediately on change
+    const applyMargin = (top?: string, right?: string, bottom?: string, left?: string, unit?: string) => {
         if (!selectedData?.elementId) return;
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const classesToRemove: string[] = [];
+
+        const currentUnit = unit !== undefined ? unit : marginUnit;
+        const topVal = top !== undefined ? top : individualMargin.top;
+        const rightVal = right !== undefined ? right : individualMargin.right;
+        const bottomVal = bottom !== undefined ? bottom : individualMargin.bottom;
+        const leftVal = left !== undefined ? left : individualMargin.left;
 
         const map = {
             top: 'mt',
@@ -181,58 +193,45 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         };
 
         if (allSidesSame) {
-            const val = individualMargin.top;
+            const val = topVal;
             if (val) {
                 Object.values(map).forEach(prefix => {
-                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${marginUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${prefix}-[${val}${currentUnit}]`);
                 });
+                Object.values(map).forEach(prefix => classesToRemove.push(prefix));
+            } else {
+                Object.values(map).forEach(prefix => classesToRemove.push(prefix));
             }
         } else {
             (Object.keys(map) as (keyof typeof map)[]).forEach(side => {
-                const val = individualMargin[side];
+                const val = side === 'top' ? topVal : side === 'right' ? rightVal : side === 'bottom' ? bottomVal : leftVal;
                 if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${marginUnit}]`);
+                    stylesToAdd.push(`${bpPrefix}${map[side]}-[${val}${currentUnit}]`);
+                    classesToRemove.push(map[side]);
+                } else {
+                    classesToRemove.push(map[side]);
                 }
             });
         }
 
         // Build specific class patterns to remove based on current state/breakpoint
         const classes = getTailwindClasses(selectedData.elementId);
+        const classesToRemoveActual: string[] = [];
         classes.forEach(cls => {
-            const isHoverState = cls.includes(':hover:');
+            const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
             
             if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
-                classesToRemove.push(cls);
+                classesToRemoveActual.push(cls);
             }
         });
 
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : Object.values(map)
+            simpleClassesToRemove: classesToRemoveActual.length > 0 ? classesToRemoveActual : classesToRemove
         });
-    };
-
-    // Handle blur and Enter key
-    const handleMarginBlur = (side: keyof typeof individualMargin) => {
-        applyMargin();
-    };
-
-    const handleMarginKeyDown = (side: keyof typeof individualMargin, e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") {
-            applyMargin();
-        }
-    };
-
-    // Handle unit change
-    const handleUnitChange = (newUnit: string) => {
-        setMarginUnit(newUnit);
-        // Reapply with new unit
-        if (selectedData?.elementId && (individualMargin.top || individualMargin.right || individualMargin.bottom || individualMargin.left)) {
-            setTimeout(() => applyMargin(), 0);
-        }
     };
 
     return (
@@ -243,7 +242,10 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                 <div className="bg-[#27272A] py-2 w-full rounded border border-white/15 p-1 space-y-2 relative">
                     <IoLinkOutline onClick={toggleallSidesSame} className={`${allSidesSame && 'text-purple-400'} text-lg hover:text-purple-400 absolute top-2 right-2`} />
                     <select
-                        onChange={(e) => handleUnitChange(e.target.value)}
+                        onChange={(e) => {
+                            setMarginUnit(e.target.value);
+                            applyMargin(individualMargin.top, individualMargin.right, individualMargin.bottom, individualMargin.left, e.target.value);
+                        }}
                         className={`text-xs cursor-pointer absolute top-2 right-9 bg-transparent border-0 outline-none appearance-none ${marginUnit === 'px' ? 'text-purple-400' : 'text-gray-400 hover:text-white'}`}
                         value={marginUnit}
                     >
@@ -257,9 +259,10 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                         <p className="text-center text-xs">Top</p>
                         <div className="max-w-[100px] mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => handleMarginChange("top", e.target.value)}
-                                onBlur={() => handleMarginBlur("top")}
-                                onKeyDown={(e) => handleMarginKeyDown("top", e)}
+                                onChange={(e) => {
+                                    handleMarginChange("top", e.target.value);
+                                    applyMargin(e.target.value, individualMargin.right, individualMargin.bottom, individualMargin.left, marginUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
@@ -273,9 +276,10 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                             <p className="text-center text-xs">Right</p>
                             <div className="border flex items-center justify-between bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
-                                    onChange={(e) => handleMarginChange("right", e.target.value)}
-                                    onBlur={() => handleMarginBlur("right")}
-                                    onKeyDown={(e) => handleMarginKeyDown("right", e)}
+                                    onChange={(e) => {
+                                        handleMarginChange("right", e.target.value);
+                                        applyMargin(individualMargin.top, e.target.value, individualMargin.bottom, individualMargin.left, marginUnit);
+                                    }}
                                     className="outline-none w-[50px]"
                                     type="number"
                                     placeholder="0"
@@ -293,9 +297,10 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                             <p className="text-center text-xs">Left</p>
                             <div className="border flex items-center justify-between bg-black/60 rounded p-1 border-white/15 w-full">
                                 <input
-                                    onChange={(e) => handleMarginChange("left", e.target.value)}
-                                    onBlur={() => handleMarginBlur("left")}
-                                    onKeyDown={(e) => handleMarginKeyDown("left", e)}
+                                    onChange={(e) => {
+                                        handleMarginChange("left", e.target.value);
+                                        applyMargin(individualMargin.top, individualMargin.right, individualMargin.bottom, e.target.value, marginUnit);
+                                    }}
                                     className="outline-none w-[50px]"
                                     type="number"
                                     placeholder="0"
@@ -309,9 +314,10 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                         <p className="text-center text-xs">Bottom</p>
                         <div className="max-w-[100px] flex items-center justify-between mx-auto border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
-                                onChange={(e) => handleMarginChange("bottom", e.target.value)}
-                                onBlur={() => handleMarginBlur("bottom")}
-                                onKeyDown={(e) => handleMarginKeyDown("bottom", e)}
+                                onChange={(e) => {
+                                    handleMarginChange("bottom", e.target.value);
+                                    applyMargin(individualMargin.top, individualMargin.right, e.target.value, individualMargin.left, marginUnit);
+                                }}
                                 className="outline-none w-[68px]"
                                 type="number"
                                 placeholder="0"
