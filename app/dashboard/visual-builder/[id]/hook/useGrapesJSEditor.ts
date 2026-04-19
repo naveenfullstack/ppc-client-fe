@@ -72,6 +72,27 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
           },
         });
 
+        // Prevent double click on images from triggering default behavior (e.g. opening in new tab)
+        editor.on('load', () => {
+          const frame = editor.Canvas.getFrameEl();
+          const doc = frame?.contentDocument;
+
+          if (!doc) return;
+
+          doc.addEventListener(
+            'dblclick',
+            (e) => {
+              const target = e.target as HTMLElement;
+
+              if (target.tagName === 'IMG') {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            },
+            true
+          );
+        });
+
         // Register all blocks
         registerAllBlocks(editor);
 

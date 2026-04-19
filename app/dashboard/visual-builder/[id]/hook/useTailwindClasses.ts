@@ -85,9 +85,22 @@ export function useTailwindClasses(editorRef: any) {
         return match ? match[0] : "";
       };
 
-      const currentBpPrefix = options.stylesToAdd.length > 0
+      let currentBpPrefix = options.stylesToAdd.length > 0
         ? getBreakpointPrefixFromClass(options.stylesToAdd[0])
         : "";
+
+      // If we have no stylesToAdd but need to remove with a prefix, try to find the prefix from existing classes
+      if (!currentBpPrefix && options.prefixesToRemove && options.prefixesToRemove.length > 0) {
+        const firstPrefixToRemove = options.prefixesToRemove[0];
+        // Look for existing class with this prefix and extract its full prefix (including hover/breakpoint)
+        const existingClass = currentClasses.find(cls => {
+          const withoutPrefix = cls.replace(/^(((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?(hover:)?)?/, '');
+          return withoutPrefix.startsWith(`${firstPrefixToRemove}-[`);
+        });
+        if (existingClass) {
+          currentBpPrefix = getBreakpointPrefixFromClass(existingClass);
+        }
+      }
 
       // Step 1: Remove classes by prefix (for bracket styles like mt-[10px])
       // But ONLY remove classes with the SAME breakpoint AND hover prefix

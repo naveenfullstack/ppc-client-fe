@@ -808,7 +808,7 @@ function WebsiteEditPageContent() {
                         <IoMdAdd className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
 
                         <textarea
-                            placeholder="Create your Website"
+                            placeholder="Ask from Pepcut AI..."
                             rows={1}
                             className="text-sm max-h-[150px] overflow-y-auto text-white/80 outline-none w-full bg-transparent resize-none overflow-hidden leading-5 max-h-[150px]"
                             onInput={(e) => {
