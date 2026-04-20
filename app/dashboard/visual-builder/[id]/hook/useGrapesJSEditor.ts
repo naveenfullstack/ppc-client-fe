@@ -96,6 +96,41 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
         // Register all blocks
         registerAllBlocks(editor);
 
+        // ✅ Define Button Component Type
+        editor.DomComponents.addType('button', {
+          isComponent: (el: any) => {
+            return el?.tagName === 'BUTTON';
+          },
+          model: {
+            defaults: {
+              tagName: () => 'button',
+              droppable: true,
+              draggable: true,
+              traits: [
+                { type: 'text', name: 'type', label: 'Type', value: 'button' },
+              ],
+            },
+          },
+          view: {
+            tagName: () => 'button',
+          },
+        });
+
+        // ✅ Auto-detect button tags when loading content
+        editor.on('load', () => {
+          const canvas = editor.Canvas.getFrameEl();
+          if (canvas?.contentDocument) {
+            const buttons = canvas.contentDocument.querySelectorAll('button');
+            buttons.forEach((btn: any) => {
+              const components = editor.getComponents();
+              const buttonComponent = components?.find((comp: any) => comp.getEl() === btn);
+              if (buttonComponent) {
+                buttonComponent.set('type', 'button');
+              }
+            });
+          }
+        });
+
         // Inject Tailwind CSS into the canvas iframe
         const injectTailwind = () => {
           const iframe = document.querySelector('iframe[class*="gjs"]') as HTMLIFrameElement;
@@ -214,6 +249,7 @@ function injectBlockIcons(
           else if (labelText === 'divider') icon = blockIconMap.divider;
           else if (labelText === 'text') icon = blockIconMap.text;
           else if (labelText === 'link') icon = blockIconMap.link;
+          else if (labelText === 'button') icon = blockIconMap.button;
           else if (labelText === 'image') icon = blockIconMap.image;
           else if (labelText === 'video') icon = blockIconMap.video;
           else if (labelText === 'icon') icon = blockIconMap.icon;

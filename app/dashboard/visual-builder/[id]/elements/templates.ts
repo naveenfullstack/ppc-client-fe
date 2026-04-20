@@ -3,7 +3,7 @@ export const templates: Record<string, string> = {};
 const templateFiles = [
   'col1', 'col2', 'col3', 'col23',
   'section', 'divider',
-  'text', 'link',
+  'text', 'link', 'button',
   'image', 'video', 'icon', 'map'
 ];
 

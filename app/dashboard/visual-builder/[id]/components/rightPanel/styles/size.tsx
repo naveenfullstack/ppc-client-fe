@@ -2,10 +2,30 @@
 
 import { useState, useEffect } from 'react';
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
-import { generateBreakpointPrefix } from '../../BreakpointManager';
+
+// Helper function to generate breakpoint prefix (matching other style components)
+const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
+    let prefix = "";
+
+    if (!breakpoint || breakpoint.id === "desktop") {
+        prefix = "";
+    } else {
+        const conditions = [];
+        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
+        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
+        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
+    }
+
+    // Add hover state if selected
+    if (stateType === "hover") {
+        prefix += "hover:";
+    }
+
+    return prefix;
+};
 
 export default function Size({ selectedData, editorRef, activeBreakpoint, stateType, units }: { selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string, units: string[] }) {
-    const { updateStyles } = useTailwindClasses(editorRef);
+    const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
 
     // State for all size properties
     const [width, setWidth] = useState({ value: '', unit: 'px' });
@@ -19,13 +39,31 @@ export default function Size({ selectedData, editorRef, activeBreakpoint, stateT
     const [overflowX, setOverflowX] = useState('Select');
 
     // Get breakpoint prefix for Tailwind classes
-    const breakpointPrefix = generateBreakpointPrefix(activeBreakpoint);
+    const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType);
 
-    // Get hover prefix based on stateType
-    const hoverPrefix = stateType === 'hover' ? 'hover:' : '';
-    const fullPrefix = `${breakpointPrefix}${hoverPrefix}`;
+    // Full prefix includes both breakpoint and hover state
+    const fullPrefix = bpPrefix;
 
-    // Reset and reload values when stateType changes
+    // Filter classes by breakpoint and state prefix
+    const filterByBreakpoint = (classesToFilter: string[]): string[] => {
+        if (bpPrefix) {
+            return classesToFilter.filter(c => c.startsWith(bpPrefix));
+        } else {
+            // Only exclude classes with breakpoint prefixes (min-[Xpx], max-[Xpx]) and hover: prefix
+            // Don't exclude min-w-, max-w-, min-h-, max-h- which are dimension classes
+            return classesToFilter.filter(c => !c.match(/^(min-\[|max-\[|hover:)/));
+        }
+    };
+
+    // Strip breakpoint prefix from class name for parsing
+    const stripBreakpointPrefix = (className: string): string => {
+        if (bpPrefix && className.startsWith(bpPrefix)) {
+            return className.substring(bpPrefix.length);
+        }
+        return className;
+    };
+
+    // Reset and reload values when stateType or activeBreakpoint changes
     useEffect(() => {
         setWidth({ value: '', unit: 'px' });
         setHeight({ value: '', unit: 'px' });
@@ -36,82 +74,86 @@ export default function Size({ selectedData, editorRef, activeBreakpoint, stateT
         setOverflow('Select');
         setOverflowY('Select');
         setOverflowX('Select');
-    }, [stateType]);
+    }, [stateType, activeBreakpoint]);
 
     // Load current styles from selected element
     useEffect(() => {
-        if (!editorRef?.current || !selectedData?.elementId) return;
+        if (!selectedData?.elementId) {
+            setWidth({ value: '', unit: 'px' });
+            setHeight({ value: '', unit: 'px' });
+            setMinWidth({ value: '', unit: 'px' });
+            setMinHeight({ value: '', unit: 'px' });
+            setMaxWidth({ value: '', unit: 'px' });
+            setMaxHeight({ value: '', unit: 'px' });
+            setOverflow('Select');
+            setOverflowY('Select');
+            setOverflowX('Select');
+            return;
+        }
 
-        const component = editorRef.current.getSelected();
-        if (!component) return;
+        const classes = getTailwindClasses(selectedData.elementId);
+        const filteredClasses = filterByBreakpoint(classes);
 
-        const classes = component.getClasses() || [];
-        const classString = classes.join(' ');
-
-        // Extract values from existing Tailwind classes
-        const extractValue = (pattern: RegExp, classes: string[]): { value: string, unit: string } => {
-            for (const cls of classes) {
-                // When loading hover state, look for hover: prefix
-                if (stateType === 'hover' && !cls.includes('hover:')) continue;
-                // When loading normal state, skip hover prefixed classes
-                if (stateType === 'state' && cls.includes('hover:')) continue;
-
-                const match = cls.match(pattern);
-                if (match) {
-                    // Handle breakpoint prefixes
-                    const fullClass = match[1];
-                    const brackets = fullClass.match(/\[(.+)\]/);
-                    if (brackets) {
-                        const value = brackets[1];
-                        const unitMatch = value.match(/^([\d.]+)([a-z%]+)$/);
-                        if (unitMatch) {
-                            return { value: unitMatch[1], unit: unitMatch[2] };
-                        }
-                    }
+        // Extract value and unit from class like "w-[300px]" -> { value: "300", unit: "px" }
+        const extractValue = (className: string): { value: string, unit: string } => {
+            const match = className.match(/\[(.+?)\]$/);
+            if (match) {
+                const value = match[1];
+                const unitMatch = value.match(/^([\d.]+)([a-z%]+)$/);
+                if (unitMatch) {
+                    return { value: unitMatch[1], unit: unitMatch[2] };
                 }
             }
             return { value: '', unit: 'px' };
         };
 
-        // Load all current values
-        setWidth(extractValue(/w-\[(.+)\]/, classes));
-        setHeight(extractValue(/h-\[(.+)\]/, classes));
-        setMinWidth(extractValue(/min-w-\[(.+)\]/, classes));
-        setMinHeight(extractValue(/min-h-\[(.+)\]/, classes));
-        setMaxWidth(extractValue(/max-w-\[(.+)\]/, classes));
-        setMaxHeight(extractValue(/max-h-\[(.+)\]/, classes));
+        // Find and extract dimension values
+        const wClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("w-["));
+        const hClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("h-["));
+        const minWClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("min-w-["));
+        const minHClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("min-h-["));
+        const maxWClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("max-w-["));
+        const maxHClass = filteredClasses.find(c => stripBreakpointPrefix(c).startsWith("max-h-["));
+
+        // Set dimension values
+        setWidth(wClass ? extractValue(stripBreakpointPrefix(wClass)) : { value: '', unit: 'px' });
+        setHeight(hClass ? extractValue(stripBreakpointPrefix(hClass)) : { value: '', unit: 'px' });
+        setMinWidth(minWClass ? extractValue(stripBreakpointPrefix(minWClass)) : { value: '', unit: 'px' });
+        setMinHeight(minHClass ? extractValue(stripBreakpointPrefix(minHClass)) : { value: '', unit: 'px' });
+        setMaxWidth(maxWClass ? extractValue(stripBreakpointPrefix(maxWClass)) : { value: '', unit: 'px' });
+        setMaxHeight(maxHClass ? extractValue(stripBreakpointPrefix(maxHClass)) : { value: '', unit: 'px' });
 
         // Load overflow values
-        const overflowClass = classes.find((cls: string) => {
-            if (stateType === 'hover' && !cls.includes('hover:')) return false;
-            if (stateType === 'state' && cls.includes('hover:')) return false;
-            return cls.includes('overflow-') && !cls.includes('-y') && !cls.includes('-x');
+        const overflowClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.includes('overflow-') && !stripped.includes('-y') && !stripped.includes('-x');
         });
         if (overflowClass) {
-            const match = overflowClass.match(/overflow-(hidden|auto|visible|scroll)/);
+            const stripped = stripBreakpointPrefix(overflowClass);
+            const match = stripped.match(/overflow-(hidden|auto|visible|scroll)/);
             if (match) setOverflow(match[1]);
         }
 
-        const overflowYClass = classes.find((cls: string) => {
-            if (stateType === 'hover' && !cls.includes('hover:')) return false;
-            if (stateType === 'state' && cls.includes('hover:')) return false;
-            return cls.includes('overflow-y-');
+        const overflowYClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.includes('overflow-y-');
         });
         if (overflowYClass) {
-            const match = overflowYClass.match(/overflow-y-(hidden|auto|visible|scroll)/);
+            const stripped = stripBreakpointPrefix(overflowYClass);
+            const match = stripped.match(/overflow-y-(hidden|auto|visible|scroll)/);
             if (match) setOverflowY(match[1]);
         }
 
-        const overflowXClass = classes.find((cls: string) => {
-            if (stateType === 'hover' && !cls.includes('hover:')) return false;
-            if (stateType === 'state' && cls.includes('hover:')) return false;
-            return cls.includes('overflow-x-');
+        const overflowXClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.includes('overflow-x-');
         });
         if (overflowXClass) {
-            const match = overflowXClass.match(/overflow-x-(hidden|auto|visible|scroll)/);
+            const stripped = stripBreakpointPrefix(overflowXClass);
+            const match = stripped.match(/overflow-x-(hidden|auto|visible|scroll)/);
             if (match) setOverflowX(match[1]);
         }
-    }, [selectedData?.elementId, editorRef, stateType]);
+    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Handle dimension changes
     const handleDimensionChange = (property: string, value: string, unit: string) => {

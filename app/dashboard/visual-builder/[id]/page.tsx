@@ -9,7 +9,6 @@ import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import "./styles.css";
 import { IoDocumentTextOutline, IoLinkOutline } from "react-icons/io5";
 import { GoPlus, GoDatabase } from "react-icons/go";
-import { MdSend, MdOutlineAddCard } from "react-icons/md";
 import {
     IoHomeOutline,
     IoLayersOutline,
@@ -18,10 +17,9 @@ import {
     IoEyeOutline,
     IoCodeSlashOutline,
 } from "react-icons/io5";
-import { IoMdAdd } from "react-icons/io";
 import { AiOutlineApi } from "react-icons/ai";
 import { BsFiletypeCss, BsLayoutSidebarInset } from "react-icons/bs";
-import { MdMenuOpen } from "react-icons/md";
+import { MdMenuOpen, MdSmartButton } from "react-icons/md";
 import {
     RiArrowGoBackFill,
     RiArrowGoForwardFill,
@@ -38,6 +36,7 @@ import RightPanel from "./components/rightPanel/rightPanel";
 import LayersTab from "./components/layers";
 import { formatAllCode } from "./utils/codeFormatter";
 import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
+import { htmlToComponentJson, getComponentStats } from "./utils/htmlToComponentJson";
 import { LuVariable } from "react-icons/lu";
 import { useToast, ToastProvider } from "@/shared/components/alerts";
 
@@ -67,6 +66,10 @@ function WebsiteEditPageContent() {
     const params = useParams();
     const searchParams = useSearchParams();
 
+    const projectId = Array.isArray(params.id) ? params.id[0] : params.id;
+    const stageId = searchParams.get('stage');
+    const pageId = searchParams.get('page');
+
     // Toast notifications
     const { success, error } = useToast();
 
@@ -92,11 +95,16 @@ function WebsiteEditPageContent() {
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M8 12l6-4v8z" fill="currentColor" stroke="none"/></svg>',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linejoin="round"/></svg>',
         map: <BiSolidMap />,
+        button: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22 9c0-.6-.5-1-1.3-1H3.4C2.5 8 2 8.4 2 9v6c0 .6.5 1 1.3 1h17.4c.8 0 1.3-.4 1.3-1V9zm-1 6H3V9h18v6z"></path><path d="M4 11.5h16v1H4z"></path></svg>`
     }), []);
 
     // Initialize GrapesJS editor using unified custom hook
     // Now returns both editor reference and selected component data
     const { editorRef, selectedData } = useGrapesJSEditor({ blockIconMap });
+
+    function sideMenuClose() {
+        setActiveTab((prev) => (prev === "closed" ? "blocks" : "closed"));
+    }
 
     // Listen for messages from popup code editor window
     useEffect(() => {
@@ -561,6 +569,16 @@ function WebsiteEditPageContent() {
                 totalCSS: cssToSave.length
             });
 
+            // ✅ Convert HTML to component JSON structure for database storage
+            console.log('🔄 Converting HTML to component JSON...');
+            const componentsJson = htmlToComponentJson(html);
+            const stats = getComponentStats(componentsJson);
+            console.log('✅ Component JSON created:', {
+                totalElements: stats.totalElements,
+                maxDepth: stats.maxDepth,
+                elementTypes: stats.elementTypes
+            });
+
             // Get bearer token
             const token = Cookies.get('pepcut_auth_token');
             if (!token) {
@@ -574,12 +592,14 @@ function WebsiteEditPageContent() {
 
             console.log('💾 Saving page to:', endpoint);
 
-            // Make PUT request with HTML and CSS
+            // Make PUT request with HTML, CSS, and component JSON
             // HTML: contains inline styles (style="...") preserved
             // CSS: contains all <head><style> content + editor breakpoint CSS
+            // components: JSON structure with unlimited nested support
             const response = await apiClient.put(endpoint, {
                 html: html,
                 css: cssToSave,
+                components: componentsJson,
             }, {
                 headers: {
                     ...API_HEADERS,
@@ -694,7 +714,7 @@ function WebsiteEditPageContent() {
 
                 {/* Left panel */}
                 {activeTab && (
-                    <div className="bg-black/90 min-w-[220px] text-white/60 p-1 px-0 py-2 relative">
+                    <div className={`bg-black/90 text-white/60 p-1 px-0 py-2 flex-shrink-0 relative ${activeTab === "closed" ? "min-w-[0.1px]" : "min-w-[240px]"}"}`}>
                         {activeTab && (
                             <div className={`${activeTab === "blocks" ? "" : "hidden"}`}>
                                 <BlocksTab editor={editorRef.current} />
@@ -750,7 +770,7 @@ function WebsiteEditPageContent() {
                     <div className="h-[33px] w-full bg-black/90 flex justify-between items-center px-3 pr-0 text-white/60 shrink-0">
                         <MdMenuOpen
                             className="cursor-pointer hover:text-white"
-                            onClick={() => setActiveTab(activeTab ? "" : "blocks")}
+                            onClick={sideMenuClose}
                         />
                         <BreakpointManager
                             onAddBreakpoint={handleAddBreakpoint}
@@ -760,7 +780,7 @@ function WebsiteEditPageContent() {
                         />
 
                         <div className="flex items-center text-sm gap-4">
-                            <Link href={`/dashboard/visual-builder/editor/preview`} target="_blank">
+                            <Link href={`/dashboard/visual-builder/preview?projectId=${projectId}&stage=${stageId}&page=${pageId}`} target="_blank">
                                 <IoEyeOutline
                                     className="cursor-pointer hover:text-white"
                                     title="Preview"
@@ -798,10 +818,9 @@ function WebsiteEditPageContent() {
 
                     {/* GrapesJS canvas */}
                     <div id="gjs" className="flex-1 w-full mx-auto" style={getCanvasWidthStyle()} />
-
                 </div>
 
-                <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
+                {/* <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
 
                     <div className="border border-white/15 bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
 
@@ -827,7 +846,7 @@ function WebsiteEditPageContent() {
                         Components
                     </button>
 
-                </div>
+                </div> */}
 
                 {/* Right panel — traits */}
                 <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />

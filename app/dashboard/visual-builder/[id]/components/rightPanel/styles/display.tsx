@@ -5,7 +5,7 @@ import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineA
 // Helper function to generate breakpoint prefix
 const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
     let prefix = "";
-    
+
     if (!breakpoint || breakpoint.id === "desktop") {
         prefix = "";
     } else {
@@ -66,7 +66,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
      */
     const filterByBreakpoint = (classes: string[], breakpoint?: any, state: string = "state"): string[] => {
         const bpPrefix = getBreakpointPrefix(breakpoint, state);
-        
+
         if (bpPrefix === "") {
             // Desktop/state - show classes WITHOUT breakpoint or hover prefix
             return classes.filter(cls => !cls.match(/^(min-\[|max-\[|hover:)/));
@@ -104,7 +104,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         }
 
         const classes = getTailwindClasses(selectedData.elementId);
-        
+
         // Filter classes by current breakpoint and state type
         const filteredClasses = filterByBreakpoint(classes, activeBreakpoint, stateType || "state");
         const cleanedClasses = filteredClasses.map(stripBreakpointPrefix);
@@ -127,13 +127,52 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                 break;
             }
         }
-        setPositionValue(foundPosition);
 
         // Extract value from bracket classes
         const extractValue = (className: string) => {
             const match = className.match(/\[(.+?)\]$/);
             return match ? match[1] : "";
         };
+
+        // Extract numeric value and unit from position class like "top-[24px]" -> { value: "24", unit: "px" }
+        const extractPositionValue = (className: string): { value: string, unit: string } => {
+            const match = className.match(/\[(.+?)\]$/);
+            if (match) {
+                const fullValue = match[1];
+                const unitMatch = fullValue.match(/^([\d.]+)([a-z%]+)$/);
+                if (unitMatch) {
+                    return { value: unitMatch[1], unit: unitMatch[2] };
+                }
+            }
+            return { value: '', unit: 'px' };
+        };
+
+        // Find position offset classes
+        const topClass = cleanedClasses.find(c => c.startsWith("top-["));
+        const bottomClass = cleanedClasses.find(c => c.startsWith("bottom-["));
+        const leftClass = cleanedClasses.find(c => c.startsWith("left-["));
+        const rightClass = cleanedClasses.find(c => c.startsWith("right-["));
+
+        // Load position offset values with proper unit extraction
+        const topParsed = topClass ? extractPositionValue(topClass) : { value: '', unit: 'px' };
+        const bottomParsed = bottomClass ? extractPositionValue(bottomClass) : { value: '', unit: 'px' };
+        const leftParsed = leftClass ? extractPositionValue(leftClass) : { value: '', unit: 'px' };
+        const rightParsed = rightClass ? extractPositionValue(rightClass) : { value: '', unit: 'px' };
+
+        setTop(topParsed.value);
+        setBottom(bottomParsed.value);
+        setLeft(leftParsed.value);
+        setRight(rightParsed.value);
+
+        // Set unit from found values (use first non-empty value's unit)
+        const foundUnit = topParsed.unit || bottomParsed.unit || leftParsed.unit || rightParsed.unit || 'px';
+        setPosUnit(foundUnit);
+
+        // Auto-set position to absolute if any offset exists but position is not set
+        if ((topParsed.value || bottomParsed.value || leftParsed.value || rightParsed.value) && foundPosition === "Select") {
+            foundPosition = "absolute";
+        }
+        setPositionValue(foundPosition);
 
         // Find grid-related classes
         const gridColsClass = cleanedClasses.find(c => c.startsWith("grid-cols-["));
@@ -154,24 +193,13 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         else if (flexDirClass?.includes("flex-col-reverse")) setFlexDirection("col-reverse");
         else setFlexDirection("row");
 
-        // Find justify-content class
+        // Find justify-content class (horizontal alignment for flex-row)
         const foundJustify = cleanedClasses.find(c => JUSTIFY_CONTENT_CLASSES.includes(c));
         setJustifyContent(foundJustify || "justify-start");
 
-        // Find align-items class
+        // Find align-items class (vertical alignment for flex-row)
         const foundAlignItems = cleanedClasses.find(c => ALIGN_ITEMS_CLASSES.includes(c));
-        setAlignItems(foundAlignItems || "items-stretch");
-
-        // Find position offset classes
-        const topClass = cleanedClasses.find(c => c.startsWith("top-["));
-        const bottomClass = cleanedClasses.find(c => c.startsWith("bottom-["));
-        const leftClass = cleanedClasses.find(c => c.startsWith("left-["));
-        const rightClass = cleanedClasses.find(c => c.startsWith("right-["));
-
-        setTop(topClass ? extractValue(topClass) : "");
-        setBottom(bottomClass ? extractValue(bottomClass) : "");
-        setLeft(leftClass ? extractValue(leftClass) : "");
-        setRight(rightClass ? extractValue(rightClass) : "");
+        setAlignItems(foundAlignItems || "items-start");
     }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Apply display change
@@ -183,36 +211,36 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         if (selectedData?.elementId) {
             let stylesToAdd: string[] = [];
             const simpleClassesToRemove: string[] = [];
-            
+
             if (newValue !== 'Select') {
                 const displayClass = newValue === 'none' ? 'hidden' : newValue;
                 stylesToAdd = [bpPrefix ? `${bpPrefix}${displayClass}` : displayClass];
             }
-            
+
             // Build specific class patterns to remove based on current state/breakpoint
             const classes = getTailwindClasses(selectedData.elementId);
             const classesToRemove: string[] = [];
-            
+
             classes.forEach(cls => {
                 // Check if this class has hover prefix
                 const classHasHover = hasHoverPrefix(cls);
                 // Get the breakpoint prefix this class has
                 const classPrefix = getClassBreakpointPrefix(cls);
-                
+
                 // Determine if this class matches the current state (hover or not)
                 const isCurrentState = stateType === 'hover' ? classHasHover : !classHasHover;
-                
+
                 // Check if breakpoint prefix matches current breakpoint/state
                 const expectedPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
                 const isPrefixMatch = classPrefix === expectedPrefix;
-                
+
                 // Strip ALL prefixes to check if it's a display class
                 const classWithoutPrefixes = cls
-                  .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
-                  .replace(/^hover:/, ''); // Remove hover
-                
+                    .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
+                    .replace(/^hover:/, ''); // Remove hover
+
                 const isDisplayClass = DISPLAY_CLASSES.includes(classWithoutPrefixes);
-                
+
                 if (isCurrentState && isPrefixMatch && isDisplayClass) {
                     classesToRemove.push(cls);
                 }
@@ -235,7 +263,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
         if (selectedData?.elementId) {
             let stylesToAdd: string[] = [];
-            
+
             if (newValue !== 'Select') {
                 stylesToAdd = [bpPrefix ? `${bpPrefix}${newValue}` : newValue];
             }
@@ -243,27 +271,27 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
             // Build specific class patterns to remove based on current state/breakpoint
             const classes = getTailwindClasses(selectedData.elementId);
             const classesToRemove: string[] = [];
-            
+
             classes.forEach(cls => {
                 // Check if this class has hover prefix
                 const classHasHover = hasHoverPrefix(cls);
                 // Get the breakpoint prefix this class has
                 const classPrefix = getClassBreakpointPrefix(cls);
-                
+
                 // Determine if this class matches the current state (hover or not)
                 const isCurrentState = stateType === 'hover' ? classHasHover : !classHasHover;
-                
+
                 // Check if breakpoint prefix matches current breakpoint/state
                 const expectedPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
                 const isPrefixMatch = classPrefix === expectedPrefix;
-                
+
                 // Strip ALL prefixes to check if it's a position class
                 const classWithoutPrefixes = cls
-                  .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
-                  .replace(/^hover:/, ''); // Remove hover
-                
+                    .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint
+                    .replace(/^hover:/, ''); // Remove hover
+
                 const isPositionClass = POSITION_CLASSES.includes(classWithoutPrefixes);
-                
+
                 if (isCurrentState && isPrefixMatch && isPositionClass) {
                     classesToRemove.push(cls);
                 }
@@ -366,7 +394,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
         const prefixesToRemove: string[] = [];
-        
+
         const currentUnit = unit !== undefined ? unit : posUnit;
         const topValue = topVal !== undefined ? topVal : top;
         const bottomValue = bottomVal !== undefined ? bottomVal : bottom;
@@ -542,7 +570,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                 <div className="px-2 pb-2 space-y-2">
                     <div className="space-y-2">
                         <p className="text-xs font-semibold">Alignment</p>
-                        
+
                         <div className="flex justify-between gap-2">
                             <div className="grid grid-cols-3 gap-5 space-y-0 border p-2 rounded border-white/15">
                                 {/* Row 1: items-start combinations */}
@@ -619,6 +647,19 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                 <div className="space-y-1">
                                     <p className="text-xs font-semibold">Vertical</p>
                                     <select
+                                        value={alignItems}
+                                        onChange={(e) => handleAlignItemsChange(e.target.value)}
+                                        className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full text-sm"
+                                    >
+                                        <option className="bg-black/80" value="items-start">Start</option>
+                                        <option className="bg-black/80" value="items-center">Center</option>
+                                        <option className="bg-black/80" value="items-end">End</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <p className="text-xs font-semibold">Horizontal</p>
+                                    <select
                                         value={justifyContent}
                                         onChange={(e) => handleJustifyContentChange(e.target.value)}
                                         className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full text-sm"
@@ -627,23 +668,6 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                         <option className="bg-black/80" value="justify-center">Center</option>
                                         <option className="bg-black/80" value="justify-end">End</option>
                                         <option className="bg-black/80" value="justify-between">Between</option>
-                                        <option className="bg-black/80" value="justify-around">Around</option>
-                                        <option className="bg-black/80" value="justify-evenly">Evenly</option>
-                                    </select>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <p className="text-xs font-semibold">Horizontal</p>
-                                    <select
-                                        value={alignItems}
-                                        onChange={(e) => handleAlignItemsChange(e.target.value)}
-                                        className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5 w-full text-sm"
-                                    >
-                                        <option className="bg-black/80" value="items-start">Start</option>
-                                        <option className="bg-black/80" value="items-center">Center</option>
-                                        <option className="bg-black/80" value="items-end">End</option>
-                                        <option className="bg-black/80" value="items-baseline">Baseline</option>
-                                        <option className="bg-black/80" value="items-stretch">Stretch</option>
                                     </select>
                                 </div>
                             </div>
@@ -668,9 +692,10 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                 </div>
             )}
 
-            {/* Position Offsets - Only visible when absolute, fixed, or sticky is selected */}
-            {(positionValue === 'absolute' || positionValue === 'fixed' || positionValue === 'sticky') && (
+            {/* Position Offsets - Always visible when element is selected */}
+            {selectedData?.elementId && (
                 <div className="px-2 pb-2">
+                    <p className="text-xs font-semibold text-gray-400 mb-2">Position Offsets</p>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-2">
                             <p className="text-xs">Top</p>
@@ -681,7 +706,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                         setTop(e.target.value);
                                         applyPositionOffsets(e.target.value, bottom, left, right, posUnit);
                                     }}
-                                    className="outline-none w-[68px]"
+                                    className="outline-none w-[68px] bg-transparent text-white"
                                     type="number"
                                     placeholder="0"
                                 />
@@ -708,7 +733,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                         setBottom(e.target.value);
                                         applyPositionOffsets(top, e.target.value, left, right, posUnit);
                                     }}
-                                    className="outline-none w-[68px]"
+                                    className="outline-none w-[68px] bg-transparent text-white"
                                     type="number"
                                     placeholder="0"
                                 />
@@ -735,7 +760,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                         setLeft(e.target.value);
                                         applyPositionOffsets(top, bottom, e.target.value, right, posUnit);
                                     }}
-                                    className="outline-none w-[68px]"
+                                    className="outline-none w-[68px] bg-transparent text-white"
                                     type="number"
                                     placeholder="0"
                                 />
@@ -762,7 +787,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                         setRight(e.target.value);
                                         applyPositionOffsets(top, bottom, left, e.target.value, posUnit);
                                     }}
-                                    className="outline-none w-[68px]"
+                                    className="outline-none w-[68px] bg-transparent text-white"
                                     type="number"
                                     placeholder="0"
                                 />

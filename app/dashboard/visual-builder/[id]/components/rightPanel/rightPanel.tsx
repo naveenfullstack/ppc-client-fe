@@ -18,13 +18,13 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
         {
             id: "layout",
             label: "Layout",
-            defaultOpen: true,
+            defaultOpen: false,
             content: <Display units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />,
         },
         {
             id: "spacing",
             label: "Spacing",
-            defaultOpen: true,
+            defaultOpen: false,
             content: (
                 <>
                     <Padding units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
@@ -35,7 +35,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
         {
             id: "size",
             label: "Size",
-            defaultOpen: true,
+            defaultOpen: false,
             content: (
                 <>
                     <Size units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
@@ -45,7 +45,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
         {
             id: "borders",
             label: "Borders",
-            defaultOpen: true,
+            defaultOpen: false,
             content: (
                 <>
                     <Borders units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
@@ -77,7 +77,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
     }
 
     return (
-        <div className="bg-black/90 w-[320px] max-h-screen overflow-y-auto">
+        <div className="bg-black/90 w-full max-w-[240px] flex-shrink-0 max-h-screen overflow-y-auto">
             <style>{`
                 input[type="number"]::-webkit-outer-spin-button,
                 input[type="number"]::-webkit-inner-spin-button {
@@ -131,7 +131,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
 
                     {dropdownSections.map((section) => (
                         <div key={section.id}>
-                            <div onClick={() => toggleDropdown(section.id)} className="flex items-center justify-between bg-white/10 p-1 px-2 cursor-pointer">
+                            <div onClick={() => toggleDropdown(section.id)} className="flex items-center justify-between bg-white/10 p-1 px-2 cursor-pointer border-b border-white/10">
                                 <p className="text-gray-400 mb-1">{section.label}</p>
                                 <IoChevronDownOutline className={`${itemDropdown.includes(section.id) ? "rotate-180" : ""} duration-300`} />
                             </div>
