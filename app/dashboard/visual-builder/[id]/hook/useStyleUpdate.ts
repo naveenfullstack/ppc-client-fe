@@ -2,224 +2,115 @@ import { useCallback } from 'react';
 
 interface StyleUpdateOptions {
   elementId: string;
-  classes?: string[];
   styles: Record<string, string>;
   important?: boolean;
 }
 
-/**
- * Centralized style update hook for GrapesJS editor
- * Provides functions to update element styles and read existing styles with automatic deduplication
- * 
- * Usage:
- * const { styleUpdate, getElementStyles } = useStyleUpdate(editorRef);
- * styleUpdate({
- *   elementId: 'gjs-elem-1',
- *   classes: ['gjs-cls-2', 'gjs-cls-3'],
- *   styles: { padding: '10px', color: 'red' },
- *   important: true
- * });
- * 
- * const currentStyles = getElementStyles('gjs-elem-1');
- * console.log(currentStyles); // { padding: '10px', color: 'red' }
- */
 export function useStyleUpdate(editorRef: any) {
-  /**
-   * Deduplicate CSS by merging duplicate selectors
-   */
-  const deduplicateCSS = useCallback((css: string): string => {
-    if (!css.trim()) return "";
 
-    const selectorMap = new Map<string, Map<string, string>>();
-    const ruleRegex = /([^{]+)\s*\{\s*([^}]+)\s*\}/g;
-    let match;
-
-    while ((match = ruleRegex.exec(css)) !== null) {
-      const selector = match[1].trim();
-      const declarations = match[2].trim();
-
-      if (!selectorMap.has(selector)) {
-        selectorMap.set(selector, new Map());
-      }
-
-      const declMap = selectorMap.get(selector)!;
-      const propRegex = /([^:]+)\s*:\s*([^;]+);?/g;
-      let propMatch;
-
-      while ((propMatch = propRegex.exec(declarations)) !== null) {
-        const propName = propMatch[1].trim().toLowerCase();
-        const propValue = propMatch[2].trim();
-        declMap.set(propName, propValue);
-      }
-    }
-
-    let dedupedCss = "";
-    selectorMap.forEach((declMap, selector) => {
-      dedupedCss += `${selector} {\n`;
-      declMap.forEach((value, prop) => {
-        dedupedCss += `  ${prop}: ${value};\n`;
-      });
-      dedupedCss += "}\n\n";
-    });
-
-    return dedupedCss.trim();
-  }, []);
-
-  /**
-   * Main style update function
-   * Accepts element ID, classes, and styles - updates all matching selectors
-   */
   const styleUpdate = useCallback(
     (options: StyleUpdateOptions) => {
       if (!editorRef?.current) return;
 
-      const { elementId, classes = [], styles, important = false } = options;
+      const { styles, important = false } = options;
       const editor = editorRef.current;
-      let currentCSS = editor.getCss() || "";
 
-      // Build all selectors to target
-      const selectors: string[] = [];
-
-      // Add ID selector
-      if (elementId) {
-        selectors.push(`#${elementId}`);
+      const component = editor.getSelected();
+      if (!component) {
+        console.warn('⚠️ No component selected');
+        return;
       }
 
-      // Add class selectors
-      classes.forEach((cls) => {
-        selectors.push(`.${cls}`);
-      });
+      try {
+        // Step 1: Get existing inline style string from component attributes
+        const existingStyleAttr = component.getAttributes()['style'] || '';
 
-      // Add combined selectors (ID + class)
-      if (elementId && classes.length > 0) {
-        classes.forEach((cls) => {
-          selectors.push(`#${elementId}.${cls}`);
-        });
-      }
-
-      // Process each selector
-      let updatedCSS = currentCSS;
-      const processedSelectors = new Set<string>();
-
-      selectors.forEach((selector) => {
-        if (processedSelectors.has(selector)) return;
-        processedSelectors.add(selector);
-
-        const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const selectorPattern = new RegExp(`${escapedSelector}\\s*\\{[^}]*\\}`, "g");
-        const matches = updatedCSS.match(selectorPattern);
-
-        if (matches && matches.length > 0) {
-          // Selector exists - merge all properties
-          const propertyMap = new Map<string, string>();
-
-          // Parse existing properties
-          matches.forEach((match: string) => {
-            const contentStart = match.indexOf("{") + 1;
-            const contentEnd = match.lastIndexOf("}");
-            const content = match.substring(contentStart, contentEnd);
-
-            const propPattern = /([^:{}]+):\s*([^;]+);/g;
-            let propMatch;
-            while ((propMatch = propPattern.exec(content)) !== null) {
-              const propName = propMatch[1].trim().toLowerCase();
-              const propValue = propMatch[2].trim();
-              propertyMap.set(propName, propValue);
+        // Step 2: Parse existing inline styles into a map
+        const styleMap = new Map<string, string>();
+        if (existingStyleAttr.trim()) {
+          existingStyleAttr.split(';').forEach((decl: string) => {
+            const colonIndex = decl.indexOf(':');
+            if (colonIndex > 0) {
+              const prop = decl.substring(0, colonIndex).trim();
+              const val = decl.substring(colonIndex + 1).trim();
+              if (prop && val) styleMap.set(prop, val);
             }
           });
-
-          // Add/update new styles
-          Object.entries(styles).forEach(([key, value]) => {
-            const propValue = important && !value.includes("!important") ? `${value} !important` : value;
-            propertyMap.set(key.toLowerCase(), propValue);
-          });
-
-          // Build merged selector
-          let mergedRule = `${selector} {\n`;
-          propertyMap.forEach((val, key) => {
-            mergedRule += `  ${key}: ${val};\n`;
-          });
-          mergedRule += `}`;
-
-          // Remove all instances and add merged version
-          updatedCSS = updatedCSS.replace(selectorPattern, "").trim();
-          if (updatedCSS) {
-            updatedCSS += `\n${mergedRule}\n`;
-          } else {
-            updatedCSS = `${mergedRule}\n`;
-          }
-        } else {
-          // Selector doesn't exist - create it
-          let newRule = `${selector} {\n`;
-          Object.entries(styles).forEach(([key, value]) => {
-            const propValue = important && !value.includes("!important") ? `${value} !important` : value;
-            newRule += `  ${key.toLowerCase()}: ${propValue};\n`;
-          });
-          newRule += `}`;
-
-          if (updatedCSS.trim()) {
-            updatedCSS += `\n${newRule}\n`;
-          } else {
-            updatedCSS = `${newRule}\n`;
-          }
         }
-      });
 
-      // Deduplicate entire CSS
-      const finalCSS = deduplicateCSS(updatedCSS);
-      editor.setStyle(finalCSS);
-    },
-    [editorRef, deduplicateCSS]
-  );
+        // Step 3: Merge new styles into the map
+        Object.entries(styles).forEach(([key, value]) => {
+          const propValue = important && !value.includes('!important')
+            ? `${value} !important`
+            : value;
+          styleMap.set(key, propValue);
+        });
 
-  /**
-   * Get current styles for an element from CSS
-   * Returns object with property names as keys and values
-   */
-  const getElementStyles = useCallback(
-    (elementId: string, classes: string[] = []): Record<string, string> => {
-      if (!editorRef?.current) return {};
+        // Step 4: Build new style string
+        const newStyleString = Array.from(styleMap.entries())
+          .map(([prop, val]) => `${prop}: ${val}`)
+          .join('; ') + ';';
 
-      const editor = editorRef.current;
-      const currentCSS = editor.getCss() || "";
-      const styles: Record<string, string> = {};
+        // Step 5: ✅ Set as component attribute - this makes it appear in getHtml() output
+        component.set('style', newStyleString);
 
-      // Build selectors to search for
-      const selectors = [
-        `#${elementId}`,
-        ...classes.map((cls) => `.${cls}`),
-        ...classes.map((cls) => `#${elementId}.${cls}`),
-      ];
+        // Also sync DOM element directly for immediate visual feedback
+        const el = component.getEl();
+        if (el) el.setAttribute('style', newStyleString);
 
-      // Search for each selector in CSS
-      selectors.forEach((selector) => {
-        const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const selectorPattern = new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`, "g");
-        let match;
-
-        while ((match = selectorPattern.exec(currentCSS)) !== null) {
-          const declarations = match[1];
-
-          // Parse properties from this selector
-          const propPattern = /([^:;]+):\s*([^;]+);/g;
-          let propMatch;
-          while ((propMatch = propPattern.exec(declarations)) !== null) {
-            const propName = propMatch[1].trim().toLowerCase();
-            const propValue = propMatch[2].trim();
-            // Last found value wins (in order of selectors checked)
-            styles[propName] = propValue;
+        // Step 6: ✅ Send updated html+css to code editor popup
+        setTimeout(() => {
+          const updatedCSS = editor.getCss() || "";
+          const html = editor.getHtml() || "";
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({
+              type: 'CODE_UPDATED',
+              code: { html, css: updatedCSS, js: '' }
+            }, window.location.origin);
+            console.log('📤 Sent CODE_UPDATED with inline style');
           }
-        }
-      });
+        }, 100);
 
-      return styles;
+        console.log(`✅ Inline style set on component:`, newStyleString);
+      } catch (error) {
+        console.error('❌ Error applying inline styles:', error);
+      }
     },
     [editorRef]
   );
 
-  return {
-    styleUpdate,
-    getElementStyles,
-  };
-}
+  const getElementStyles = useCallback(
+    (elementId: string): Record<string, string> => {
+      if (!editorRef?.current) return {};
 
+      const editor = editorRef.current;
+      const component = editor.getSelected();
+      if (!component) return {};
+
+      try {
+        // ✅ Read from component attributes (same place we write to)
+        const styleAttr = component.getAttributes()['style'] || '';
+        const styles: Record<string, string> = {};
+
+        if (styleAttr.trim()) {
+          styleAttr.split(';').forEach((decl: string) => {
+            const colonIndex = decl.indexOf(':');
+            if (colonIndex > 0) {
+              const prop = decl.substring(0, colonIndex).trim();
+              const val = decl.substring(colonIndex + 1).trim();
+              if (prop && val) styles[prop] = val;
+            }
+          });
+        }
+
+        return styles;
+      } catch (error) {
+        console.error('❌ Error reading styles:', error);
+        return {};
+      }
+    },
+    [editorRef]
+  );
+
+  return { styleUpdate, getElementStyles };
+}

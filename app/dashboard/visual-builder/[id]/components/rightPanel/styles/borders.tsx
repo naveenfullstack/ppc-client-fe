@@ -1,9 +1,10 @@
 import { TbBorderCorners, TbRadiusTopLeft, TbRadiusTopRight, TbRadiusBottomRight, TbRadiusBottomLeft, TbBorderLeft, TbBorderRight, TbBorderBottom, TbBorderTop } from "react-icons/tb";
 import { BiRectangle } from "react-icons/bi";
 import { useState, useRef, useEffect } from "react";
-import { IoMdClose } from "react-icons/io";
-import { TfiLayoutLineSolid, TfiLineDashed, TfiLineDotted } from "react-icons/tfi";
 import { useTailwindClasses } from "../../../hook/useTailwindClasses";
+import { useStyleUpdate } from "../../../hook/useStyleUpdate";
+import { Chrome } from '@uiw/react-color';
+import { IoMdClose } from "react-icons/io";
 
 // Helper function to generate breakpoint prefix
 const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
@@ -28,7 +29,9 @@ const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): str
 
 export default function Borders({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { styleUpdate, getElementStyles } = useStyleUpdate(editorRef);
     const colorPickerRef = useRef<HTMLInputElement>(null);
+    const colorPaletteContainerRef = useRef<HTMLDivElement>(null);
 
     const [radiusTrigger, setRadiusTrigger] = useState(false);
     const [borderTrigger, setBorderTrigger] = useState(false);
@@ -76,6 +79,26 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
         }
         return className;
     };
+
+    // Close color palette on outside click
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (
+                colorPaletteContainerRef.current &&
+                !colorPaletteContainerRef.current.contains(event.target as Node)
+            ) {
+                setColorPaletteOpen(false);
+            }
+        };
+
+        if (colorPaletteOpen) {
+            document.addEventListener("mousedown", handleClickOutside);
+        }
+
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [colorPaletteOpen]);
 
     // Load existing styles on element selection or breakpoint change
     useEffect(() => {
@@ -187,36 +210,49 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
             }
         }
 
-        // Load border color
-        const borderColorClass = filteredClasses.find(c => {
-            const stripped = stripBreakpointPrefix(c);
-            return stripped.match(/^border-\[#[0-9A-Fa-f]{6}\]$/);
-        });
-        if (borderColorClass) {
-            const colorMatch = stripBreakpointPrefix(borderColorClass).match(/\[#[0-9A-Fa-f]{6}\]/);
-            if (colorMatch) {
-                const color = colorMatch[0].replace(/\[|\]/g, "");
-                setBorderColor(color);
+        // Load border color from Tailwind classes
+        if (selectedData?.elementId) {
+            const elementClasses = getTailwindClasses(selectedData.elementId);
+            const filteredClasses = filterByBreakpoint(elementClasses);
+
+            // ✅ Look for border-[#...] pattern only
+            const colorClass = filteredClasses.find(c => {
+                const stripped = stripBreakpointPrefix(c);
+                return stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/);
+            });
+
+            if (colorClass) {
+                const stripped = stripBreakpointPrefix(colorClass);
+                const colorMatch = stripped.match(/^border-\[(#[0-9A-Fa-f]{3,6})\]$/);
+                if (colorMatch && colorMatch[1]) {
+                    setBorderColor(colorMatch[1]);
+                } else {
+                    setBorderColor("#000000");
+                }
+            } else {
+                setBorderColor("#000000");
             }
+        } else {
+            setBorderColor("#000000");
         }
     }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
     // Helper: Detect what type of border class this is (width, color, or style)
-    // NOTE: Colors are ALWAYS in bracket notation: border-[#RRGGBB], never Tailwind color classes
+    // Colors use border-[#HEX] pattern only
     const detectBorderClassType = (borderClass: string): 'width' | 'color' | 'style' | 'none' => {
         const stripped = stripBreakpointPrefix(borderClass);
 
-        // Check for color: ALWAYS bracket notation like border-[#000000] or border-t-[#000000]
-        if (stripped.match(/^border(-[tlrb])?-\[#[0-9A-Fa-f]{6}\]$/)) {
+        // ✅ COLOR — border-[#HEX] pattern (e.g., border-[#ff0000])
+        if (stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/)) {
             return 'color';
         }
 
-        // Check for width: border-[10px] or border-t-[10px] (any unit like em, rem, %, etc)
-        if (stripped.match(/^border(-[tlrb])?-\[\d+[a-z%]+\]$/)) {
+        // ✅ WIDTH — border-[10px], border-t-[2px], etc
+        if (stripped.match(/^border(-[tlrb])?-\[\d+(\.\d+)?[a-z%]+\]$/)) {
             return 'width';
         }
 
-        // Check for style: border-solid, border-dashed, border-dotted, border-none
+        // ✅ STYLE
         if (stripped.match(/^border-(solid|dashed|dotted|none)$/)) {
             return 'style';
         }
@@ -267,11 +303,17 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
             simpleClassesToRemove.push(cls);
         });
 
-        if (simpleClassesToRemove.length > 0 || stylesToAdd.length > 0) {
+        // ✅ SAFEGUARD: Never remove any color class (border-[#...])
+        const safeClassesToRemove = simpleClassesToRemove.filter(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return !stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/);
+        });
+
+        if (safeClassesToRemove.length > 0 || stylesToAdd.length > 0) {
             updateStyles({
                 elementId: selectedData.elementId,
                 stylesToAdd: stylesToAdd.length > 0 ? stylesToAdd : [],
-                simpleClassesToRemove: simpleClassesToRemove.length > 0 ? simpleClassesToRemove : undefined
+                simpleClassesToRemove: safeClassesToRemove.length > 0 ? safeClassesToRemove : undefined
             });
         }
     };
@@ -333,54 +375,58 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
             });
         }
 
+        // ✅ SAFEGUARD: Never remove any color class (border-[#...])
+        const safeClassesToRemove = simpleClassesToRemove.filter(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return !stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/);
+        });
+
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            simpleClassesToRemove: simpleClassesToRemove.length > 0 ? simpleClassesToRemove : undefined
+            simpleClassesToRemove: safeClassesToRemove.length > 0 ? safeClassesToRemove : undefined
         });
     };
 
     const applyBorderColor = (color?: string) => {
         if (!selectedData?.elementId) return;
 
-        const prefix = getBreakpointPrefix(activeBreakpoint, stateType);
         const colorToApply = color || borderColor;
-        const stylesToAdd: string[] = [];
-        const simpleClassesToRemove: string[] = [];
+        if (!colorToApply) return;
+
+        const prefix = getBreakpointPrefix(activeBreakpoint, stateType);
+        const newColorClass = `${prefix}border-[${colorToApply}]`;
 
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
-        const borderClasses = getBorderClassesByType(filteredClasses);
 
-        // Only apply color if there's a border width (including "0")
-        const hasBorderWidth = borderClasses.width.length > 0;
+        // ✅ Only look for existing border-[#...] color classes
+        const existingColorClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/);
+        });
 
-        if (hasBorderWidth && colorToApply) {
-            // Explicitly remove only existing COLOR classes
-            borderClasses.color.forEach(colorClass => {
-                simpleClassesToRemove.push(colorClass);
-            });
+        // ✅ Manually add/replace the color class to avoid updateStyles prefix matching issue
+        const allClasses = getTailwindClasses(selectedData.elementId);
+        const updatedClasses = allClasses.filter(c => c !== existingColorClass); // Remove old color if exists
+        updatedClasses.push(newColorClass); // Add new color
 
-            // Add new color
-            stylesToAdd.push(`${prefix}border-[${colorToApply}]`);
+        // Use the component directly to set classes
+        const editor = editorRef.current;
+        if (!editor) return;
 
-            // Preserve all existing width and style classes
-            borderClasses.width.forEach(widthClass => {
-                stylesToAdd.push(widthClass);
-            });
-            borderClasses.style.forEach(styleClass => {
-                stylesToAdd.push(styleClass);
-            });
+        const component = editor.getSelected();
+        if (!component || component.getId() !== selectedData.elementId) return;
 
-            updateStyles({
-                elementId: selectedData.elementId,
-                stylesToAdd,
-                simpleClassesToRemove: simpleClassesToRemove.length > 0 ? simpleClassesToRemove : undefined
-            });
-        }
+        component.setClass(updatedClasses);
+
+        console.log(`✅ Border color applied: ${colorToApply}`);
     };
 
-    const applyBorderStyle = (allValue?: string, tValue?: string, lValue?: string, rValue?: string, bValue?: string, unit?: string, style?: string) => {
+    const applyBorderStyle = (
+        allValue?: string, tValue?: string, lValue?: string,
+        rValue?: string, bValue?: string, unit?: string, style?: string
+    ) => {
         if (!selectedData?.elementId) return;
 
         const prefix = getBreakpointPrefix(activeBreakpoint, stateType);
@@ -395,93 +441,53 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
         const unitVal = unit || borderUnit;
         const styleVal = style !== undefined ? style : borderStyle;
 
-        // Get existing border classes and separate by type
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
         const borderClasses = getBorderClassesByType(filteredClasses);
 
-        // Helper to check if value is not empty (including "0" as valid)
-        const hasValue = (val: string) => !!val;
+        // ✅ DO NOT touch color classes at all — not in stylesToAdd, not in simpleClassesToRemove
+        // Color is owned exclusively by applyBorderColor
 
         if (styleVal === "none") {
             stylesToAdd.push(`${prefix}border-none`);
-            // Remove width classes when setting to none
-            borderClasses.width.forEach(widthClass => {
-                simpleClassesToRemove.push(widthClass);
-            });
-            // Remove conflicting style classes
-            filteredClasses.forEach(c => {
-                const stripped = stripBreakpointPrefix(c);
-                if (stripped.match(/^border-(dashed|dotted|solid)$/)) {
-                    simpleClassesToRemove.push(c);
-                }
-            });
-
-            // Preserve color
-            borderClasses.color.forEach(colorClass => {
-                stylesToAdd.push(colorClass);
-            });
+            borderClasses.width.forEach(c => simpleClassesToRemove.push(c));
+            borderClasses.style
+                .filter(c => stripBreakpointPrefix(c) !== "border-none")
+                .forEach(c => simpleClassesToRemove.push(c));
         } else {
-            // Determine if we have individual sides or all sides
+            const hasValue = (val: string) => !!val;
             const hasIndividualSides = hasValue(tVal) || hasValue(lVal) || hasValue(rVal) || hasValue(bVal);
             const hasAllSides = hasValue(allVal);
 
             if (hasAllSides && !hasIndividualSides) {
-                // All sides mode - remove individual classes
-                filteredClasses.forEach(c => {
-                    const stripped = stripBreakpointPrefix(c);
-                    if (detectBorderClassType(c) === 'width' && stripped.match(/^border-[tlrb]-\[/)) {
-                        simpleClassesToRemove.push(c);
-                    }
-                });
+                borderClasses.width.forEach(c => simpleClassesToRemove.push(c));
                 stylesToAdd.push(`${prefix}border-[${allVal}${unitVal}]`);
             } else if (hasIndividualSides) {
-                // Individual sides mode - remove all-sides class
-                filteredClasses.forEach(c => {
-                    const stripped = stripBreakpointPrefix(c);
-                    if (detectBorderClassType(c) === 'width' && stripped.match(/^border-\[\d+/)) {
-                        simpleClassesToRemove.push(c);
-                    }
-                });
-
+                borderClasses.width.forEach(c => simpleClassesToRemove.push(c));
                 if (hasValue(tVal)) stylesToAdd.push(`${prefix}border-t-[${tVal}${unitVal}]`);
                 if (hasValue(lVal)) stylesToAdd.push(`${prefix}border-l-[${lVal}${unitVal}]`);
                 if (hasValue(rVal)) stylesToAdd.push(`${prefix}border-r-[${rVal}${unitVal}]`);
                 if (hasValue(bVal)) stylesToAdd.push(`${prefix}border-b-[${bVal}${unitVal}]`);
             } else {
-                // No values - remove all width classes
-                borderClasses.width.forEach(widthClass => {
-                    simpleClassesToRemove.push(widthClass);
-                });
+                borderClasses.width.forEach(c => simpleClassesToRemove.push(c));
             }
 
-            // Remove ALL conflicting border style classes (including border-none)
-            const allStyleClasses = ["border-dashed", "border-dotted", "border-solid", "border-none"];
-            allStyleClasses.forEach(styleClass => {
-                filteredClasses.forEach(c => {
-                    const stripped = stripBreakpointPrefix(c);
-                    if (stripped === styleClass && styleClass !== `border-${styleVal}`) {
-                        simpleClassesToRemove.push(c);
-                    }
-                });
-            });
-
-            if (styleVal === "dashed") {
-                stylesToAdd.push(`${prefix}border-dashed`);
-            } else if (styleVal === "dotted") {
-                stylesToAdd.push(`${prefix}border-dotted`);
-            }
-
-            // Preserve existing color
-            borderClasses.color.forEach(colorClass => {
-                stylesToAdd.push(colorClass);
-            });
+            borderClasses.style.forEach(c => simpleClassesToRemove.push(c));
+            if (styleVal === "dashed") stylesToAdd.push(`${prefix}border-dashed`);
+            else if (styleVal === "dotted") stylesToAdd.push(`${prefix}border-dotted`);
+            else if (styleVal === "solid") stylesToAdd.push(`${prefix}border-solid`);
         }
+
+        // ✅ SAFEGUARD: Even if a color class somehow ended up in the remove list, block it
+        const safeClassesToRemove = simpleClassesToRemove.filter(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return !stripped.match(/^border-\[#[0-9A-Fa-f]{3,6}\]$/);
+        });
 
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            simpleClassesToRemove: simpleClassesToRemove.length > 0 ? simpleClassesToRemove : undefined
+            simpleClassesToRemove: safeClassesToRemove.length > 0 ? safeClassesToRemove : undefined
         });
     };
 
@@ -868,7 +874,7 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
             </div>
 
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 relative">
                 <p className="text-xs font-semibold flex-shrink-0 min-w-[85px]">Border Color</p>
                 <div onClick={() => setColorPaletteOpen(!colorPaletteOpen)} className="w-full mx-auto flex items-center justify-start gap-2 border bg-black/60 rounded p-1 border-white/15 cursor-pointer hover:border-white/30">
                     <div style={{ backgroundColor: borderColor || "#000000" }} className={`border-white/15 border w-4 h-4 rounded-[3px] flex-shrink-0`}></div>
@@ -879,51 +885,59 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
                     type="color"
                     value={borderColor}
                     onChange={(e) => {
+                        // ✅ Update UI in real-time only
                         setBorderColor(e.target.value);
+                    }}
+                    onBlur={(e) => {
+                        // ✅ Apply to code only on blur (focus out)
                         applyBorderColor(e.target.value);
                     }}
                     className="cursor-pointer w-6 h-6"
                 />
-            </div>
 
-            {colorPaletteOpen && (
-                <div className="mt-2 p-3 bg-black/40 border border-white/15 rounded space-y-2">
-                    <p className="text-xs font-semibold text-gray-300 mb-2">Color Palette</p>
-                    <div className="grid grid-cols-6 gap-2">
-                        {['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2', '#F8B739', '#52B788'].map((color) => (
-                            <div
-                                key={color}
-                                onClick={() => {
-                                    setBorderColor(color);
-                                    applyBorderColor(color);
-                                    setColorPaletteOpen(false);
-                                }}
-                                style={{ backgroundColor: color }}
-                                className="w-8 h-8 rounded cursor-pointer hover:scale-110 transition-transform border border-white/20"
-                                title={color}
-                            />
-                        ))}
-                    </div>
-                    <div className="flex items-center gap-2 mt-3 pt-2 border-t border-white/10">
-                        <p className="text-xs text-gray-400">HEX:</p>
-                        <input
-                            type="text"
-                            value={borderColor}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                if (val.match(/^#[0-9A-F]{6}$/i) || val === "") {
-                                    setBorderColor(val);
-                                    if (val.match(/^#[0-9A-F]{6}$/i)) {
-                                        applyBorderStyle();
-                                    }
+                {colorPaletteOpen && (
+                    <div
+                        ref={colorPaletteContainerRef}
+                        className="fixed bottom-2 right-[244px] z-99"
+                        onMouseUp={() => {
+                            // ✅ Apply color to code when user releases mouse (finishes selecting)
+                            applyBorderColor(borderColor);
+                        }}
+                    >
+                        <div className="flex w-full justify-end"><IoMdClose onClick={() => {
+                            setColorPaletteOpen(false);
+                            // ✅ Apply color to code when closing palette
+                            applyBorderColor(borderColor);
+                        }} className="bg-black/30 hover:cursor-pointer rounded p-1 text-[20px] mb-2" /></div>
+                        <Chrome
+                            style={{ backgroundColor: 'black', }}
+                            color={borderColor}
+                            onChange={(color) => {
+                                // Extract hex value from color object
+                                let hexColor = '';
+
+                                // The @uiw/react-color Chrome component returns an object with hex property
+                                if (color?.hex) {
+                                    hexColor = color.hex;
+                                } else if (typeof color === 'string') {
+                                    hexColor = color;
+                                }
+
+                                // Ensure hex color starts with #
+                                if (hexColor && !hexColor.startsWith('#')) {
+                                    hexColor = `#${hexColor}`;
+                                }
+
+                                // ✅ Update UI only - do NOT apply to code yet (prevents lag)
+                                if (hexColor && hexColor.match(/^#[0-9A-Fa-f]{6}$/)) {
+                                    setBorderColor(hexColor);
                                 }
                             }}
-                            placeholder="#000000"
-                            className="outline-none bg-black/60 border border-white/15 rounded px-2 py-1 text-xs text-white placeholder:text-gray-600 w-full"
                         />
                     </div>
-                </div>
-            )}
+                )}
+            </div>
+
         </div>
     )
 }

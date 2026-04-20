@@ -77,7 +77,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
     }
 
     return (
-        <div className="bg-black/90 w-[300px] max-h-screen overflow-y-auto">
+        <div className="bg-black/90 w-[320px] max-h-screen overflow-y-auto">
             <style>{`
                 input[type="number"]::-webkit-outer-spin-button,
                 input[type="number"]::-webkit-inner-spin-button {
