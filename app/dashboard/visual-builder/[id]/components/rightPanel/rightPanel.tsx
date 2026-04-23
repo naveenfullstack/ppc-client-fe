@@ -7,6 +7,7 @@ import Margin from "./styles/margin";
 import Display from "./styles/display";
 import Size from "./styles/size";
 import Borders from "./styles/borders";
+import Background from "./styles/background";
 
 export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
@@ -52,6 +53,16 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                 </>
             ),
         },
+        {
+            id: "background",
+            label: "Background",
+            defaultOpen: false,
+            content: (
+                <>
+                    <Background units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
+        },
     ];
 
     // Initialize with all sections that have defaultOpen: true
@@ -77,7 +88,7 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
     }
 
     return (
-        <div className="bg-black/90 w-full max-w-[240px] flex-shrink-0 max-h-screen overflow-y-auto">
+        <div className="bg-black/90 w-full max-w-[248px] flex-shrink-0 max-h-screen overflow-y-auto">
             <style>{`
                 input[type="number"]::-webkit-outer-spin-button,
                 input[type="number"]::-webkit-inner-spin-button {

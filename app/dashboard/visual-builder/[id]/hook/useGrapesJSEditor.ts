@@ -79,6 +79,31 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
 
           if (!doc) return;
 
+          // Inject dark scrollbar CSS into iframe
+          const style = doc.createElement('style');
+          style.textContent = `
+            html, body {
+              scrollbar-color: #333 #1e1e1e !important;
+              scrollbar-width: thin !important;
+            }
+            ::-webkit-scrollbar {
+              width: 8px !important;
+              height: 8px !important;
+            }
+            ::-webkit-scrollbar-track {
+              background: #1e1e1e !important;
+            }
+            ::-webkit-scrollbar-thumb {
+              background: #333 !important;
+              border-radius: 4px !important;
+              border: 2px solid #1e1e1e !important;
+            }
+            ::-webkit-scrollbar-thumb:hover {
+              background: #444 !important;
+            }
+          `;
+          doc.head.appendChild(style);
+
           doc.addEventListener(
             'dblclick',
             (e) => {

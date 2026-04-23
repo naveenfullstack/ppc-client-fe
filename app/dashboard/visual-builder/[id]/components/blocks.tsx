@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { GoPlus } from "react-icons/go";
+import { LuExternalLink } from "react-icons/lu";
 
 export default function BlocksTab({ editor }: { editor?: any }) {
     const [searchTerm, setSearchTerm] = useState("");
@@ -31,9 +32,6 @@ export default function BlocksTab({ editor }: { editor?: any }) {
         <>
             <div className="flex items-center justify-between border-b border-white/15 pb-2 px-2">
                 <div><p className="text-xs font-semibold text-white">Blocks Library</p></div>
-                <div className="flex items-center gap-1 text-white/60 hover:text-white cursor-pointer">
-                    <GoPlus />
-                </div>
             </div>
 
             {/* GrapesJS BlockManager container */}

@@ -2,7 +2,6 @@ import { TbBorderCorners, TbRadiusTopLeft, TbRadiusTopRight, TbRadiusBottomRight
 import { BiRectangle } from "react-icons/bi";
 import { useState, useRef, useEffect } from "react";
 import { useTailwindClasses } from "../../../hook/useTailwindClasses";
-import { useStyleUpdate } from "../../../hook/useStyleUpdate";
 import { Chrome } from '@uiw/react-color';
 import { IoMdClose } from "react-icons/io";
 
@@ -29,7 +28,6 @@ const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): str
 
 export default function Borders({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
-    const { styleUpdate, getElementStyles } = useStyleUpdate(editorRef);
     const colorPickerRef = useRef<HTMLInputElement>(null);
     const colorPaletteContainerRef = useRef<HTMLDivElement>(null);
 

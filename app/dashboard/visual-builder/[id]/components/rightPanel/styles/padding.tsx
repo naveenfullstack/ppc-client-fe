@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
-import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
 // Helper function to generate breakpoint prefix
@@ -25,6 +24,7 @@ const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): str
 };
 
 export default function Padding({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
+    const { getTailwindClasses: getTailwindClassesFunc, updateStyles: updateStylesFromHook } = useTailwindClasses(editorRef);
     const [paddingUnit, setPaddingUnit] = useState("px");
     const [spacingUnit, setSpacingUnit] = useState("px");
     const [verticalSpacing, setVerticalSpacing] = useState("");
@@ -36,33 +36,15 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         bottom: "",
         left: ""
     });
-    const [paddingHorizontal, setPaddingHorizontal] = useState(false);
-    const [paddingVertical, setPaddingVertical] = useState(false);
     const [allSidesSame, setAllSidesSame] = useState(true);
 
-    // Use Tailwind classes hook
-    const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    // Wrapper for updateStyles
+    const updateStyles = (options: { elementId: string; stylesToAdd: string[]; simpleClassesToRemove: string[] }) => {
+        updateStylesFromHook(options as any);
+    };
 
-    function paddingYToggle() {
-        setPaddingVertical((prev) => !prev);
-    }
-
-    function paddingXToggle() {
-        setPaddingHorizontal((prev) => !prev);
-    }
-
-    function toggleallSidesSame() {
-        setAllSidesSame((prev) => !prev);
-    }
-
-    /**
-     * Always use custom Tailwind format with brackets
-     * "10" + "px" -> "p-[10px]"
-     * "20" + "%" -> "p-[20%]"
-     */
-    const valueToTailwindClass = (value: string, unit: string, prefix: string = 'p'): string => {
-        if (!value) return '';
-        return `${prefix}-[${value}${unit}]`;
+    const toggleallSidesSame = () => {
+        setAllSidesSame(!allSidesSame);
     };
 
     /**
@@ -79,7 +61,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         }
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
-        const classes = getTailwindClasses(selectedData.elementId);
+        const classes = getTailwindClassesFunc(selectedData.elementId);
 
         // Extract value from class like "p-[10px]" -> "10"
         const extractValue = (className: string) => {
@@ -171,7 +153,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         setVerticalSpacing(spaceY ? extractValue(stripBreakpointPrefix(spaceY)) : "");
         setHorizontalSpacing(spaceX ? extractValue(stripBreakpointPrefix(spaceX)) : "");
         setGapValue(gap ? extractValue(stripBreakpointPrefix(gap)) : "");
-    }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
+    }, [selectedData?.elementId, activeBreakpoint, stateType]);
 
     // Handle padding value change for any side
     const handlePaddingChange = (side: keyof typeof individualPadding, value: string) => {
@@ -184,20 +166,6 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                 bottom: value,
                 left: value
             });
-        } else if (paddingVertical && (side === "top" || side === "bottom")) {
-            // Update top and bottom
-            setIndividualPadding(prev => ({
-                ...prev,
-                top: value,
-                bottom: value
-            }));
-        } else if (paddingHorizontal && (side === "left" || side === "right")) {
-            // Update left and right
-            setIndividualPadding(prev => ({
-                ...prev,
-                left: value,
-                right: value
-            }));
         } else {
             // Update single side
             setIndividualPadding(prev => ({ ...prev, [side]: value }));
@@ -242,9 +210,9 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         }
 
         // Build specific class patterns to remove based on current state/breakpoint
-        const classes = getTailwindClasses(selectedData.elementId);
+        const classes = getTailwindClassesFunc(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
-        classes.forEach(cls => {
+        classes.forEach((cls: string) => {
             const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
@@ -292,26 +260,6 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             } else {
                 Object.values(map).forEach(prefix => classesToRemove.push(prefix));
             }
-        } else if (paddingVertical) {
-            ['top', 'bottom'].forEach((side) => {
-                const val = side === 'top' ? topVal : bottomVal;
-                if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${currentUnit}]`);
-                    classesToRemove.push(map[side as keyof typeof map]);
-                } else {
-                    classesToRemove.push(map[side as keyof typeof map]);
-                }
-            });
-        } else if (paddingHorizontal) {
-            ['left', 'right'].forEach((side) => {
-                const val = side === 'left' ? leftVal : rightVal;
-                if (val) {
-                    stylesToAdd.push(`${bpPrefix}${map[side as keyof typeof map]}-[${val}${currentUnit}]`);
-                    classesToRemove.push(map[side as keyof typeof map]);
-                } else {
-                    classesToRemove.push(map[side as keyof typeof map]);
-                }
-            });
         } else {
             // update all sides individually
             (Object.keys(map) as (keyof typeof map)[]).forEach(side => {
@@ -326,9 +274,9 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         }
 
         // Build specific class patterns to remove based on current state/breakpoint
-        const classes = getTailwindClasses(selectedData.elementId);
+        const classes = getTailwindClassesFunc(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
-        classes.forEach(cls => {
+        classes.forEach((cls: string) => {
             const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
@@ -491,11 +439,6 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                                     value={individualPadding.right}
                                 />
                             </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <VscArrowBoth onClick={paddingYToggle} className={`${paddingVertical && 'text-purple-400'} text-lg rotate-90 hover:text-purple-400`} />
-                            <VscArrowBoth onClick={paddingXToggle} className={`${paddingHorizontal && 'text-purple-400'} text-lg hover:text-purple-400`} />
                         </div>
 
                         <div className="space-y-1 flex-1">

@@ -11,7 +11,7 @@ import { uploadToS3, validateFile, deleteFromS3, generateSignedUrl } from "@/sha
 import { getUser, getAuthToken, validateToken } from "@/shared/utils/auth";
 import Cookies from "js-cookie";
 import { useFolders, useFolderTree, useFolderPath, useUpdateFolder, useDeleteFolder, useCreateFolder } from "@/shared/hooks/useFolders";
-import { useAssets, useFolderAssets, useNestedAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
+import { useAssets, useFolderAssets, bytesToGB, getFileTypeCategory, formatFileSize } from "@/shared/hooks/useAssets";
 import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import AssetPreviewModal from './AssetPreviewModal';
 

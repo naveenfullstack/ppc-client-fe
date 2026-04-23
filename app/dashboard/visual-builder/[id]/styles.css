@@ -17,6 +17,122 @@
     background: #444;
 }
 
+/* GrapesJS Canvas Dark Scrollbar */
+#gjs {
+    background-color: #0a0a0a;
+    scrollbar-color: #333 #1e1e1e;
+    scrollbar-width: thin;
+}
+
+#gjs::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+#gjs::-webkit-scrollbar-track {
+    background: #1e1e1e;
+    border-radius: 4px;
+}
+
+#gjs::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 4px;
+    border: 2px solid #1e1e1e;
+}
+
+#gjs::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* GrapesJS Canvas Iframe Dark Scrollbar */
+.gjs-cv-canvas,
+[data-gjs-type="wrapper"],
+.gjs-frame {
+    scrollbar-color: #333 #1e1e1e !important;
+    scrollbar-width: thin !important;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar,
+[data-gjs-type="wrapper"]::-webkit-scrollbar,
+.gjs-frame::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-track,
+[data-gjs-type="wrapper"]::-webkit-scrollbar-track,
+.gjs-frame::-webkit-scrollbar-track {
+    background: #1e1e1e;
+    border-radius: 4px;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-thumb,
+[data-gjs-type="wrapper"]::-webkit-scrollbar-thumb,
+.gjs-frame::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 4px;
+    border: 2px solid #1e1e1e;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-thumb:hover,
+[data-gjs-type="wrapper"]::-webkit-scrollbar-thumb:hover,
+.gjs-frame::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* Frame content (inside iframe) dark scrollbar */
+.gjs-frame-wrapper {
+    scrollbar-color: #333 #1e1e1e !important;
+    scrollbar-width: thin !important;
+}
+
+.gjs-frame-wrapper::-webkit-scrollbar {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+.gjs-frame-wrapper::-webkit-scrollbar-track {
+    background: #1e1e1e !important;
+}
+
+.gjs-frame-wrapper::-webkit-scrollbar-thumb {
+    background: #333 !important;
+    border-radius: 4px !important;
+}
+
+.gjs-frame-wrapper::-webkit-scrollbar-thumb:hover {
+    background: #444 !important;
+}
+
+/* Canvas body scrollbar */
+#gjs body,
+#gjs html {
+    scrollbar-color: #333 #1e1e1e !important;
+    scrollbar-width: thin !important;
+}
+
+#gjs body::-webkit-scrollbar,
+#gjs html::-webkit-scrollbar {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+#gjs body::-webkit-scrollbar-track,
+#gjs html::-webkit-scrollbar-track {
+    background: #1e1e1e !important;
+}
+
+#gjs body::-webkit-scrollbar-thumb,
+#gjs html::-webkit-scrollbar-thumb {
+    background: #333 !important;
+    border-radius: 4px !important;
+}
+
+#gjs body::-webkit-scrollbar-thumb:hover,
+#gjs html::-webkit-scrollbar-thumb:hover {
+    background: #444 !important;
+}
+
 /* GrapesJS Overrides for Dark Minimal Theme */
 .gjs-one-bg {
     background-color: #1e1e1e00;
@@ -166,6 +282,50 @@
     width: 100%;
     height: 100%;
     top: 0;
+    scrollbar-color: #333 #1e1e1e !important;
+    scrollbar-width: thin !important;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-track {
+    background: #1e1e1e;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 4px;
+}
+
+.gjs-cv-canvas::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* Frame wrapper scrollbar */
+.gjs-frame {
+    scrollbar-color: #333 #1e1e1e !important;
+    scrollbar-width: thin !important;
+}
+
+.gjs-frame::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.gjs-frame::-webkit-scrollbar-track {
+    background: #1e1e1e;
+}
+
+.gjs-frame::-webkit-scrollbar-thumb {
+    background: #333;
+    border-radius: 4px;
+}
+
+.gjs-frame::-webkit-scrollbar-thumb:hover {
+    background: #444;
 }
 
 /* Updated Block Manager - Single column layout for better dragging */

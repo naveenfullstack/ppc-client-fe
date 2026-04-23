@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
-import { VscArrowBoth } from "react-icons/vsc";
 import { IoLinkOutline } from "react-icons/io5";
 
 // Helper function to generate breakpoint prefix
@@ -32,34 +31,14 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         bottom: "",
         left: ""
     });
-    const [paddingHorizontal, setPaddingHorizontal] = useState(false);
-    const [paddingVertical, setPaddingVertical] = useState(false);
     const [allSidesSame, setAllSidesSame] = useState(true);
 
     // Use Tailwind classes hook
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
 
-    function paddingYToggle() {
-        setPaddingVertical((prev) => !prev);
-    }
-
-    function paddingXToggle() {
-        setPaddingHorizontal((prev) => !prev);
-    }
-
     function toggleallSidesSame() {
         setAllSidesSame((prev) => !prev);
     }
-
-    /**
-     * Always use custom Tailwind format with brackets
-     * "10" + "px" -> "m-[10px]"
-     * "20" + "%" -> "m-[20%]"
-     */
-    const valueToTailwindClass = (value: string, unit: string, prefix: string = 'm'): string => {
-        if (!value) return '';
-        return `${prefix}-[${value}${unit}]`;
-    };
 
     /**
      * Filter classes by current breakpoint and state type
@@ -145,20 +124,6 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                 bottom: value,
                 left: value
             });
-        } else if (paddingVertical && (side === "top" || side === "bottom")) {
-            // Update top and bottom
-            setIndividualMargin(prev => ({
-                ...prev,
-                top: value,
-                bottom: value
-            }));
-        } else if (paddingHorizontal && (side === "left" || side === "right")) {
-            // Update left and right
-            setIndividualMargin(prev => ({
-                ...prev,
-                left: value,
-                right: value
-            }));
         } else {
             // Update single side
             setIndividualMargin(prev => ({ ...prev, [side]: value }));
@@ -246,7 +211,7 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                             setMarginUnit(e.target.value);
                             applyMargin(individualMargin.top, individualMargin.right, individualMargin.bottom, individualMargin.left, e.target.value);
                         }}
-                        className={`text-xs cursor-pointer absolute top-2 right-9 bg-transparent border-0 outline-none appearance-none ${marginUnit === 'px' ? 'text-purple-400' : 'text-gray-400 hover:text-white'}`}
+                        className={`text-xs cursor-pointer absolute top-2 right-7 bg-transparent border-0 outline-none appearance-none ${marginUnit === 'px' ? '' : 'text-gray-400 hover:text-white'}`}
                         value={marginUnit}
                     >
                         {units.map((unit) => (
@@ -286,11 +251,6 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
                                     value={individualMargin.right}
                                 />
                             </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <VscArrowBoth onClick={paddingYToggle} className={`${paddingVertical && 'text-purple-400'} text-lg rotate-90 hover:text-purple-400`} />
-                            <VscArrowBoth onClick={paddingXToggle} className={`${paddingHorizontal && 'text-purple-400'} text-lg hover:text-purple-400`} />
                         </div>
 
                         <div className="space-y-1 flex-1">

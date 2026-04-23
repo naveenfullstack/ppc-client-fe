@@ -7,38 +7,20 @@ import { useParams, useSearchParams } from "next/navigation";
 import "grapesjs/dist/css/grapes.min.css";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import "./styles.css";
-import { IoDocumentTextOutline, IoLinkOutline } from "react-icons/io5";
+import Cookies from 'js-cookie';
+
+// Icons
 import { GoPlus, GoDatabase } from "react-icons/go";
-import {
-    IoHomeOutline,
-    IoLayersOutline,
-    IoCopyOutline,
-    IoImageOutline,
-    IoEyeOutline,
-    IoCodeSlashOutline,
-} from "react-icons/io5";
+import { IoHomeOutline, IoLayersOutline, IoCopyOutline, IoImageOutline, IoEyeOutline, IoCodeSlashOutline, IoDocumentTextOutline, IoLinkOutline } from "react-icons/io5";
 import { AiOutlineApi } from "react-icons/ai";
 import { BsFiletypeCss, BsLayoutSidebarInset } from "react-icons/bs";
-import { MdMenuOpen, MdSmartButton } from "react-icons/md";
-import {
-    RiArrowGoBackFill,
-    RiArrowGoForwardFill,
-    RiFunctions,
-} from "react-icons/ri";
+import { MdMenuOpen } from "react-icons/md";
+import { RiArrowGoBackFill, RiArrowGoForwardFill, RiFunctions } from "react-icons/ri";
 import Link from "next/link";
 import { BiSolidMap } from "react-icons/bi";
 import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
-import { usePageDetails, DEFAULT_HTML, DEFAULT_CSS, DEFAULT_JS } from "./hook/usePageDetails";
-import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/shared/config/api";
-import Cookies from 'js-cookie';
 import { TbSection } from "react-icons/tb";
-import RightPanel from "./components/rightPanel/rightPanel";
-import LayersTab from "./components/layers";
-import { formatAllCode } from "./utils/codeFormatter";
-import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
-import { htmlToComponentJson, getComponentStats } from "./utils/htmlToComponentJson";
 import { LuVariable } from "react-icons/lu";
-import { useToast, ToastProvider } from "@/shared/components/alerts";
 
 // Type definition for code state
 interface CodeState {
@@ -47,10 +29,23 @@ interface CodeState {
     js: string;
 }
 
+// Hook
+import { usePageDetails, DEFAULT_HTML, DEFAULT_CSS, DEFAULT_JS } from "./hook/usePageDetails";
+import { apiClient, API_ENDPOINTS, API_HEADERS } from "@/shared/config/api";
+
+// Utils
+import { formatAllCode } from "./utils/codeFormatter";
+import { prepareHtmlForGrapesJS } from "./utils/htmlSimpleParser";
+import { htmlToComponentJson, getComponentStats } from "./utils/htmlToComponentJson";
+
 // Components
+import { useToast, ToastProvider } from "@/shared/components/alerts";
 import BlocksTab from "./components/blocks";
 import PagesTab from "./components/pages";
 import BreakpointManager from "./components/BreakpointManager";
+import RightPanel from "./components/rightPanel/rightPanel";
+import LayersTab from "./components/layers";
+import AssetSelection from "./components/assetSelection";
 
 function WebsiteEditPageContent() {
     const [activeTab, setActiveTab] = useState("loading");
@@ -61,6 +56,7 @@ function WebsiteEditPageContent() {
     const [activeBreakpoint, setActiveBreakpoint] = useState<any>({ id: "desktop", name: "Desktop" });
     const popupWindowRef = useRef<Window | null>(null);
     const fullCSSRef = useRef<string>(""); // Store CSS with breakpoints
+    const [assetsOpen, setAssetsOpen] = useState<boolean>(false);
 
     // Get URL parameters
     const params = useParams();
@@ -620,207 +616,208 @@ function WebsiteEditPageContent() {
 
     return (
         <DashboardLayout menuHidden={true}>
-            <div className={`flex min-h-screen`}>
-                {/* Icon sidebar */}
-                <div className="p-2 bg-black/90 border-r border-white/15">
-                    <div className="space-y-3">
-                        <Link href="/dashboard/visual-builder">
-                            <div
-                                title="Go Back"
-                                className="duration-300 hover:bg-white/10 hover:cursor-pointer p-1 mb-3 rounded text-white/60"
-                            >
-                                <IoHomeOutline className="text-lg" />
-                            </div>
-                        </Link>
-                        <div
-                            onClick={() => setActiveTab("blocks")}
-                            title="Blocks"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "blocks" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <GoPlus className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("pages")}
-                            title="Pages"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "pages" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <IoDocumentTextOutline className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("layers")}
-                            title="Layers"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "layers" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <IoLayersOutline className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("global-styles")}
-                            title="Global Styles"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "global-styles" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <BsFiletypeCss className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("api")}
-                            title="API"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "api" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <AiOutlineApi className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("components")}
-                            title="Components"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "components" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <IoCopyOutline className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("layouts")}
-                            title="Layouts"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "layouts" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <BsLayoutSidebarInset className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("databases")}
-                            title="Databases"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "databases" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <GoDatabase className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("assets")}
-                            title="Assets"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "assets" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <IoImageOutline className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("functions")}
-                            title="Functions"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "functions" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <RiFunctions className="text-lg" />
-                        </div>
-                        <div
-                            onClick={() => setActiveTab("variables")}
-                            title="Variables"
-                            className={`p-1 rounded cursor-pointer ${activeTab === "variables" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
-                        >
-                            <LuVariable className="text-lg" />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Left panel */}
-                {activeTab && (
-                    <div className={`bg-black/90 text-white/60 p-1 px-0 py-2 flex-shrink-0 relative ${activeTab === "closed" ? "min-w-[0.1px]" : "min-w-[240px]"}"}`}>
-                        {activeTab && (
-                            <div className={`${activeTab === "blocks" ? "" : "hidden"}`}>
-                                <BlocksTab editor={editorRef.current} />
-                            </div>
-                        )}
-                        {activeTab === "pages" && <PagesTab />}
-                        {activeTab && (
-                            <div className={`${activeTab === "layers" ? "" : "hidden"}`}>
-                                <LayersTab />
-                            </div>
-                        )}
-                        {activeTab && (
-                            <div
-                                className={`${activeTab === "global-styles" ? "" : "hidden"}`}
-                            >
-                                <div className="flex items-center justify-between border-b border-white/15 pb-2 px-2 mb-2">
-                                    <p className="text-xs font-semibold text-white">Styles</p>
-                                </div>
-                                <div id="styles-container" className="max-w-[220px] text-xs" />
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {activeTab === "loading" && (
-                    <div className="p-2 absolute bg-[#181919] w-screen h-screen z-99 flex justify-center items-center">
-                        <div className="space-y-6">
-                            <div className="flex justify-center items-center gap-4">
-                                <img src="/images/logo/fav-fav.png" className="w-[70px]" />
-                            </div>
-                            <div className="flex justify-center items-center gap-2">
-                                <div className="bg-white/10 w-[300px] h-1 rounded-full relative">
-                                    <div
-                                        className="bg-blue-500 h-full rounded-full absolute left-0 top-0 duration-300"
-                                        style={{
-                                            width: `${loadingProgress}%`,
-                                            boxShadow: '0 0 8px 2px rgba(71, 131, 226, 0.8), 0 0 20px 4px rgba(59, 130, 246, 0.5)',
-                                        }}
-                                    />
-                                </div>
-                                <p className="text-white/80 text-xs">{Math.round(loadingProgress)}%</p>
-                            </div>
-                            <div className="flex justify-center items-center">
-                                <p className="text-white/80 text-sm animate-pulse">Loading Editor</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Canvas */}
-                <div className="h-screen w-full flex flex-col">
-                    {/* Toolbar */}
-                    <div className="h-[33px] w-full bg-black/90 flex justify-between items-center px-3 pr-0 text-white/60 shrink-0">
-                        <MdMenuOpen
-                            className="cursor-pointer hover:text-white"
-                            onClick={sideMenuClose}
-                        />
-                        <BreakpointManager
-                            onAddBreakpoint={handleAddBreakpoint}
-                            onBreakpointChange={(prefix, breakpoint) => {
-                                if (breakpoint) setActiveBreakpoint(breakpoint);
-                            }}
-                        />
-
-                        <div className="flex items-center text-sm gap-4">
-                            <Link href={`/dashboard/visual-builder/preview?projectId=${projectId}&stage=${stageId}&page=${pageId}`} target="_blank">
-                                <IoEyeOutline
-                                    className="cursor-pointer hover:text-white"
-                                    title="Preview"
-                                />
-                            </Link>
-                            <IoCodeSlashOutline
-                                onClick={handleShowCode}
-                                className="cursor-pointer hover:text-white"
-                                title="Code"
-                            />
-                            <RiArrowGoBackFill
-                                className="cursor-pointer hover:text-white"
-                                title="Undo"
-                                onClick={() => editorRef.current?.UndoManager.undo()}
-                            />
-                            <RiArrowGoForwardFill
-                                className="cursor-pointer hover:text-white"
-                                title="Redo"
-                                onClick={() => editorRef.current?.UndoManager.redo()}
-                            />
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={handleSaveCurrentPage}
-                                    disabled={isSaving}
-                                    className="bg-gray-600 text-white px-3 py-0.5 rounded text-xs hover:bg-gray-500 duration-300 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            <>
+                <div className={`flex min-h-screen`}>
+                    {/* Icon sidebar */}
+                    <div className="p-2 bg-black/90 border-r border-white/15">
+                        <div className="space-y-3">
+                            <Link href="/dashboard/visual-builder">
+                                <div
+                                    title="Go Back"
+                                    className="duration-300 hover:bg-white/10 hover:cursor-pointer p-1 mb-3 rounded text-white/60"
                                 >
-                                    {isSaving ? 'Saving...' : 'Save Current'}
-                                </button>
-                                <button className="bg-purple-400 text-white px-3 py-0.5 rounded text-xs hover:bg-purple-500 duration-300 hover:cursor-pointer">
-                                    Publish
-                                </button>
+                                    <IoHomeOutline className="text-lg" />
+                                </div>
+                            </Link>
+                            <div
+                                onClick={() => setActiveTab("blocks")}
+                                title="Blocks"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "blocks" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <GoPlus className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("pages")}
+                                title="Pages"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "pages" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <IoDocumentTextOutline className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("layers")}
+                                title="Layers"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "layers" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <IoLayersOutline className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("global-styles")}
+                                title="Global Styles"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "global-styles" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <BsFiletypeCss className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("api")}
+                                title="API"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "api" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <AiOutlineApi className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("components")}
+                                title="Components"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "components" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <IoCopyOutline className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("layouts")}
+                                title="Layouts"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "layouts" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <BsLayoutSidebarInset className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("databases")}
+                                title="Databases"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "databases" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <GoDatabase className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setAssetsOpen(true)}
+                                title="Assets"
+                                className={`p-1 rounded cursor-pointer ${assetsOpen ? "" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <IoImageOutline className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("functions")}
+                                title="Functions"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "functions" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <RiFunctions className="text-lg" />
+                            </div>
+                            <div
+                                onClick={() => setActiveTab("variables")}
+                                title="Variables"
+                                className={`p-1 rounded cursor-pointer ${activeTab === "variables" ? "bg-purple-400 text-white" : "hover:bg-white/10 text-white/60"}`}
+                            >
+                                <LuVariable className="text-lg" />
                             </div>
                         </div>
                     </div>
 
-                    {/* GrapesJS canvas */}
-                    <div id="gjs" className="flex-1 w-full mx-auto" style={getCanvasWidthStyle()} />
-                </div>
+                    {/* Left panel */}
+                    {activeTab && (
+                        <div className={`bg-black/90 text-white/60 p-1 px-0 py-2 flex-shrink-0 relative ${activeTab === "closed" ? "min-w-[0.1px]" : "min-w-[240px]"}"}`}>
+                            {activeTab && (
+                                <div className={`${activeTab === "blocks" ? "" : "hidden"}`}>
+                                    <BlocksTab editor={editorRef.current} />
+                                </div>
+                            )}
+                            {activeTab === "pages" && <PagesTab />}
+                            {activeTab && (
+                                <div className={`${activeTab === "layers" ? "" : "hidden"}`}>
+                                    <LayersTab />
+                                </div>
+                            )}
+                            {activeTab && (
+                                <div
+                                    className={`${activeTab === "global-styles" ? "" : "hidden"}`}
+                                >
+                                    <div className="flex items-center justify-between border-b border-white/15 pb-2 px-2 mb-2">
+                                        <p className="text-xs font-semibold text-white">Styles</p>
+                                    </div>
+                                    <div id="styles-container" className="max-w-[220px] text-xs" />
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                {/* <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
+                    {activeTab === "loading" && (
+                        <div className="p-2 absolute bg-[#181919] w-screen h-screen z-99 flex justify-center items-center">
+                            <div className="space-y-6">
+                                <div className="flex justify-center items-center gap-4">
+                                    <img src="/images/logo/fav-fav.png" className="w-[70px]" />
+                                </div>
+                                <div className="flex justify-center items-center gap-2">
+                                    <div className="bg-white/10 w-[300px] h-1 rounded-full relative">
+                                        <div
+                                            className="bg-blue-500 h-full rounded-full absolute left-0 top-0 duration-300"
+                                            style={{
+                                                width: `${loadingProgress}%`,
+                                                boxShadow: '0 0 8px 2px rgba(71, 131, 226, 0.8), 0 0 20px 4px rgba(59, 130, 246, 0.5)',
+                                            }}
+                                        />
+                                    </div>
+                                    <p className="text-white/80 text-xs">{Math.round(loadingProgress)}%</p>
+                                </div>
+                                <div className="flex justify-center items-center">
+                                    <p className="text-white/80 text-sm animate-pulse">Loading Editor</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Canvas */}
+                    <div className="h-screen w-full flex flex-col">
+                        {/* Toolbar */}
+                        <div className="h-[33px] w-full bg-black/90 flex justify-between items-center px-3 pr-0 text-white/60 shrink-0">
+                            <MdMenuOpen
+                                className="cursor-pointer hover:text-white"
+                                onClick={sideMenuClose}
+                            />
+                            <BreakpointManager
+                                onAddBreakpoint={handleAddBreakpoint}
+                                onBreakpointChange={(prefix, breakpoint) => {
+                                    if (breakpoint) setActiveBreakpoint(breakpoint);
+                                }}
+                            />
+
+                            <div className="flex items-center text-sm gap-4">
+                                <Link href={`/dashboard/visual-builder/preview?projectId=${projectId}&stage=${stageId}&page=${pageId}`} target="_blank">
+                                    <IoEyeOutline
+                                        className="cursor-pointer hover:text-white"
+                                        title="Preview"
+                                    />
+                                </Link>
+                                <IoCodeSlashOutline
+                                    onClick={handleShowCode}
+                                    className="cursor-pointer hover:text-white"
+                                    title="Code"
+                                />
+                                <RiArrowGoBackFill
+                                    className="cursor-pointer hover:text-white"
+                                    title="Undo"
+                                    onClick={() => editorRef.current?.UndoManager.undo()}
+                                />
+                                <RiArrowGoForwardFill
+                                    className="cursor-pointer hover:text-white"
+                                    title="Redo"
+                                    onClick={() => editorRef.current?.UndoManager.redo()}
+                                />
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={handleSaveCurrentPage}
+                                        disabled={isSaving}
+                                        className="bg-gray-600 text-white px-3 py-0.5 rounded text-xs hover:bg-gray-500 duration-300 hover:cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isSaving ? 'Saving...' : 'Save Current'}
+                                    </button>
+                                    <button className="bg-purple-400 text-white px-3 py-0.5 rounded text-xs hover:bg-purple-500 duration-300 hover:cursor-pointer">
+                                        Publish
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* GrapesJS canvas */}
+                        <div id="gjs" className="flex-1 w-full mx-auto" style={getCanvasWidthStyle()} />
+                    </div>
+
+                    {/* <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
 
                     <div className="border border-white/15 bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
 
@@ -848,9 +845,12 @@ function WebsiteEditPageContent() {
 
                 </div> */}
 
-                {/* Right panel — traits */}
-                <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
-            </div>
+                    {/* Right panel — traits */}
+                    <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
+                </div>
+
+                {assetsOpen  && <AssetSelection onClose={() => setAssetsOpen(false)} />}
+            </>
         </DashboardLayout>
     );
 }
