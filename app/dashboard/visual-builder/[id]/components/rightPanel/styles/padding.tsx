@@ -5,7 +5,7 @@ import { IoLinkOutline } from "react-icons/io5";
 // Helper function to generate breakpoint prefix
 const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
     let prefix = "";
-    
+
     if (!breakpoint || breakpoint.id === "desktop") {
         prefix = "";
     } else {
@@ -30,6 +30,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
     const [verticalSpacing, setVerticalSpacing] = useState("");
     const [horizontalSpacing, setHorizontalSpacing] = useState("");
     const [gapValue, setGapValue] = useState("");
+    const [shrinkValue, setShrinkValue] = useState("");
     const [individualPadding, setIndividualPadding] = useState({
         top: "",
         right: "",
@@ -57,6 +58,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             setVerticalSpacing("");
             setHorizontalSpacing("");
             setGapValue("");
+            setShrinkValue("");
             return;
         }
 
@@ -153,6 +155,20 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
         setVerticalSpacing(spaceY ? extractValue(stripBreakpointPrefix(spaceY)) : "");
         setHorizontalSpacing(spaceX ? extractValue(stripBreakpointPrefix(spaceX)) : "");
         setGapValue(gap ? extractValue(stripBreakpointPrefix(gap)) : "");
+
+        // Load shrink value
+        const shrink = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return /^shrink-/.test(stripped);
+        });
+
+        if (shrink) {
+            const shrinkClass = stripBreakpointPrefix(shrink);
+            const shrinkMatch = shrinkClass.match(/shrink-(\d+|(?!\d))/);
+            setShrinkValue(shrinkMatch ? shrinkMatch[1] : "");
+        } else {
+            setShrinkValue("");
+        }
     }, [selectedData?.elementId, activeBreakpoint, stateType]);
 
     // Handle padding value change for any side
@@ -176,6 +192,39 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
     const hasHoverModifier = (className: string): boolean => {
         // Check for hover: prefix (works for both "hover:space-y-[5px]" and "max-[769px]:hover:space-y-[5px]")
         return /hover:/.test(className);
+    };
+
+    // Apply shrink class
+    const applyShrink = (value: string) => {
+        if (!selectedData?.elementId) return;
+
+        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
+        const classes = getTailwindClassesFunc(selectedData.elementId);
+        const classesToRemoveActual: string[] = [];
+
+        // Collect all shrink classes to remove
+        classes.forEach((cls: string) => {
+            const isHoverState = /hover:/.test(cls);
+            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
+            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+
+            if (isCurrentState && isCurrentBreakpoint && /shrink-/.test(cls)) {
+                classesToRemoveActual.push(cls);
+            }
+        });
+
+        const stylesToAdd: string[] = [];
+
+        // Add the selected shrink class if not empty
+        if (value !== '') {
+            stylesToAdd.push(`${bpPrefix}shrink-${value}`);
+        }
+
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: stylesToAdd.length > 0 ? stylesToAdd : [],
+            simpleClassesToRemove: classesToRemoveActual.length > 0 ? classesToRemoveActual : []
+        });
     };
 
     // Apply spacing to element - called immediately on change
@@ -216,7 +265,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
-            
+
             if (isCurrentState && isCurrentBreakpoint && (cls.includes('space-y-[') || cls.includes('space-x-[') || cls.includes('gap-['))) {
                 classesToRemoveActual.push(cls);
             }
@@ -280,7 +329,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             const isHoverState = hasHoverModifier(cls);
             const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
             const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
-            
+
             if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
                 classesToRemoveActual.push(cls);
             }
@@ -359,7 +408,7 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                         </div>
                     </div>
 
-                    <div className="space-y-2 col-span-2">
+                    <div className="space-y-2 col-span-1">
                         <p className="text-xs">Gap</p>
                         <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
                             <input
@@ -385,6 +434,26 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                                         {unit}
                                     </option>
                                 ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="space-y-2 col-span-1">
+                        <p className="text-xs">Shrink</p>
+                        <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded border-white/15 w-full">
+                            <select
+                                value={shrinkValue}
+                                onChange={(e) => {
+                                    setShrinkValue(e.target.value);
+                                    applyShrink(e.target.value);
+                                }}
+                                className={`text-xs cursor-pointer p-1 bg-transparent border-0 outline-none w-full text-gray-400 hover:text-white/60`}
+                            >
+                                <option value="" className="bg-[#18181B] text-white">Select</option>
+                                <option value="0" className="bg-[#18181B] text-white">0</option>
+                                <option value="1" className="bg-[#18181B] text-white">1</option>
+                                <option value="2" className="bg-[#18181B] text-white">2</option>
+                                <option value="3" className="bg-[#18181B] text-white">3</option>
                             </select>
                         </div>
                     </div>

@@ -878,20 +878,6 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
                     <div style={{ backgroundColor: borderColor || "#000000" }} className={`border-white/15 border w-4 h-4 rounded-[3px] flex-shrink-0`}></div>
                     <p className="text-xs text-white/70">{borderColor}</p>
                 </div>
-                <input
-                    ref={colorPickerRef}
-                    type="color"
-                    value={borderColor}
-                    onChange={(e) => {
-                        // ✅ Update UI in real-time only
-                        setBorderColor(e.target.value);
-                    }}
-                    onBlur={(e) => {
-                        // ✅ Apply to code only on blur (focus out)
-                        applyBorderColor(e.target.value);
-                    }}
-                    className="cursor-pointer w-6 h-6"
-                />
 
                 {colorPaletteOpen && (
                     <div

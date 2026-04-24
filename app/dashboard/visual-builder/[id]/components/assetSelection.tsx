@@ -13,6 +13,8 @@ import Cookies from "js-cookie";
 
 interface AssetSelectionProps {
     onClose: () => void;
+    onSelect?: (asset: any) => void;
+    assetFilter?: 'Image' | 'Video'; // Filter to only show specific asset types
 }
 
 // Helper function to get the best preview URL for an image asset
@@ -53,7 +55,7 @@ function FileIcon({ type, size = "medium" }: { type: string; size?: "small" | "m
     return <FaFile className={`${iconClass} text-gray-400`} />;
 }
 
-export default function AssetSelection({ onClose }: AssetSelectionProps) {
+export default function AssetSelection({ onClose, onSelect, assetFilter }: AssetSelectionProps) {
     const toast = useToast();
     const [mounted, setMounted] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
@@ -139,7 +141,12 @@ export default function AssetSelection({ onClose }: AssetSelectionProps) {
     );
 
     const folders = filteredItems.filter((item): item is typeof apiFolders[0] => item.type === 'Folder');
-    const assets = filteredItems.filter((item): item is typeof apiAssets[0] => 'isAsset' in item);
+    let assets = filteredItems.filter((item): item is typeof apiAssets[0] => 'isAsset' in item);
+    
+    // Filter assets by type if assetFilter is provided
+    if (assetFilter) {
+        assets = assets.filter(asset => asset.type === assetFilter);
+    }
 
     const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (e.target === e.currentTarget) {
@@ -451,7 +458,8 @@ export default function AssetSelection({ onClose }: AssetSelectionProps) {
                                         return (
                                             <div
                                                 key={asset.id}
-                                                className="bg-[#2a2c2c] w-full h-[150px] rounded overflow-hidden group cursor-pointer hover:opacity-80 duration-200 relative"
+                                                onClick={() => onSelect?.(asset)}
+                                                className="bg-[#2a2c2c] w-full h-[150px] rounded overflow-hidden group cursor-pointer hover:opacity-80 border border-transparent hover:border-blue-500 duration-200 relative"
                                             >
                                                 <img
                                                     src={previewUrl}
@@ -484,7 +492,8 @@ export default function AssetSelection({ onClose }: AssetSelectionProps) {
                                         return (
                                             <div
                                                 key={asset.id}
-                                                className="bg-[#2a2c2c] w-full h-[150px] rounded overflow-hidden relative group cursor-pointer"
+                                                onClick={() => onSelect?.(asset)}
+                                                className="bg-[#2a2c2c] w-full h-[150px] rounded overflow-hidden relative group cursor-pointer border border-transparent hover:border-blue-500"
                                             >
                                                 <video
                                                     className="w-full h-full object-cover"
@@ -520,7 +529,8 @@ export default function AssetSelection({ onClose }: AssetSelectionProps) {
                                         return (
                                             <div
                                                 key={asset.id}
-                                                className="bg-[#2a2c2c] w-full h-[150px] rounded flex flex-col items-center justify-center p-2 cursor-pointer hover:bg-[#3a3c3c] duration-200 group relative"
+                                                onClick={() => onSelect?.(asset)}
+                                                className="bg-[#2a2c2c] w-full h-[150px] rounded flex flex-col items-center justify-center p-2 cursor-pointer hover:bg-[#3a3c3c] border border-transparent hover:border-blue-500 duration-200 group relative"
                                             >
                                                 <FileIcon type={asset.type} size="medium" />
                                                 <p className="text-center text-xs mt-2 text-gray-400 truncate px-1 group-hover:text-gray-300 duration-200">

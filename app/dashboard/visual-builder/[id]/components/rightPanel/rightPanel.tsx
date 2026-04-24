@@ -8,6 +8,8 @@ import Display from "./styles/display";
 import Size from "./styles/size";
 import Borders from "./styles/borders";
 import Background from "./styles/background";
+import Transitions from "./styles/transitions";
+import Typography from "./styles/typography";
 
 export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
@@ -21,6 +23,16 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             label: "Layout",
             defaultOpen: false,
             content: <Display units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />,
+        },
+        {
+            id: "typography",
+            label: "Typography",
+            defaultOpen: false,
+            content: (
+                <>
+                    <Typography units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
         },
         {
             id: "spacing",
@@ -63,6 +75,16 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                 </>
             ),
         },
+        {
+            id: "transitions",
+            label: "Transitions",
+            defaultOpen: false,
+            content: (
+                <>
+                    <Transitions units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
+        }
     ];
 
     // Initialize with all sections that have defaultOpen: true

@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 // icons
-import { IoIosColorPalette } from "react-icons/io";
+import { IoIosColorPalette, IoMdImage, IoMdClose } from "react-icons/io";
 import { MdOutlineGradient } from "react-icons/md";
 import { FaImage, FaMinus } from "react-icons/fa6";
 import { Chrome } from '@uiw/react-color';
 import { IoMdAdd } from "react-icons/io";
 import { useTailwindClasses } from "../../../hook/useTailwindClasses";
+import AssetSelection from "../../assetSelection";
 
 export default function Background({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
@@ -25,6 +26,11 @@ export default function Background({ units, selectedData, editorRef, activeBreak
     const [bgSize, setBgSize] = useState('');
     const [bgPosition, setBgPosition] = useState('');
     const [bgClip, setBgClip] = useState('');
+    const [isAssetSelectionOpen, setIsAssetSelectionOpen] = useState(false);
+
+    // Mask state
+    const [maskUrl, setMaskUrl] = useState('');
+    const [assetSelectionMode, setAssetSelectionMode] = useState(''); // 'image' or 'mask'
 
     // Gradient state
     const [gradientPath, setGradientPath] = useState('');
@@ -95,6 +101,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
             setBackdropUnit(units?.[0] || 'px');
             setColor('');
             setImageUrl('');
+            setMaskUrl('');
             setBgRepeat('');
             setBgSize('');
             setBgPosition('');
@@ -149,6 +156,20 @@ export default function Background({ units, selectedData, editorRef, activeBreak
             }
         } else {
             setImageUrl('');
+        }
+
+        // Load mask from Tailwind classes
+        const maskClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.match(/^mask-\[url\(.+?\)\]$/);
+        });
+        if (maskClass) {
+            const urlMatch = stripBreakpointPrefix(maskClass).match(/\[url\((.+?)\)\]/);
+            if (urlMatch) {
+                setMaskUrl(urlMatch[1]);
+            }
+        } else {
+            setMaskUrl('');
         }
 
         // Load background repeat class
@@ -393,6 +414,72 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         component.setClass(updatedClasses);
 
         console.log(`✅ Background image removed`);
+    };
+
+    // Apply mask image
+    const applyMaskImage = (maskUrlVal?: string) => {
+        if (!selectedData?.elementId) return;
+
+        const urlToApply = maskUrlVal || maskUrl;
+        if (!urlToApply) return;
+
+        const prefix = getBreakpointPrefix(activeBreakpoint, stateType);
+        const newMaskClass = `${prefix}mask-[url(${urlToApply})]`;
+
+        const classes = getTailwindClasses(selectedData.elementId);
+        const filteredClasses = filterByBreakpoint(classes);
+
+        // Find existing mask class
+        const existingMaskClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.match(/^mask-\[url\(.+?\)\]$/);
+        });
+
+        // Use the editor directly to set classes
+        const allClasses = getTailwindClasses(selectedData.elementId);
+        let updatedClasses = allClasses.filter(c => c !== existingMaskClass);
+        updatedClasses.push(newMaskClass);
+
+        const editor = editorRef.current;
+        if (!editor) return;
+
+        const component = editor.getSelected();
+        if (!component || component.getId() !== selectedData.elementId) return;
+
+        component.setClass(updatedClasses);
+
+        console.log(`✅ Mask applied: ${urlToApply}`);
+    };
+
+    // Remove mask image
+    const removeMaskImage = () => {
+        if (!selectedData?.elementId) return;
+
+        const classes = getTailwindClasses(selectedData.elementId);
+        const filteredClasses = filterByBreakpoint(classes);
+
+        // Find existing mask class
+        const existingMaskClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return stripped.match(/^mask-\[url\(.+?\)\]$/);
+        });
+
+        if (!existingMaskClass) return;
+
+        // Remove the mask class
+        const allClasses = getTailwindClasses(selectedData.elementId);
+        const updatedClasses = allClasses.filter(c => c !== existingMaskClass);
+
+        const editor = editorRef.current;
+        if (!editor) return;
+
+        const component = editor.getSelected();
+        if (!component || component.getId() !== selectedData.elementId) return;
+
+        component.setClass(updatedClasses);
+        setMaskUrl('');
+
+        console.log(`✅ Mask removed`);
     };
 
     // Apply background repeat class
@@ -861,6 +948,21 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         }
     };
 
+    // Handle asset selection
+    const handleAssetSelect = (asset: any) => {
+        const selectedImageUrl = asset.s3Url || asset.url;
+        if (selectedImageUrl) {
+            if (assetSelectionMode === 'mask') {
+                setMaskUrl(selectedImageUrl);
+                applyMaskImage(selectedImageUrl);
+            } else {
+                setImageUrl(selectedImageUrl);
+                applyBackgroundImage(selectedImageUrl);
+            }
+            setIsAssetSelectionOpen(false);
+        }
+    };
+
     return (
         <div className="px-2 py-1 space-y-2">
             <div className="grid grid-cols-3 pt-1">
@@ -996,6 +1098,60 @@ export default function Background({ units, selectedData, editorRef, activeBreak
                                 placeholder="https://example.com/image.jpg"
                             />
                         </div>
+                    </div>
+
+                    <div className="flex gap-3">
+
+                        {imageUrl ? (
+                            <img src={imageUrl} alt="Background Preview" className="w-14 h-14 rounded object-cover" />
+                        ) : (
+                            <div className="rounded border border-white/15 w-14 h-14 flex justify-center items-center">
+                                <IoMdImage className="text-lg" />
+                            </div>
+                        )}
+
+                        <div className="space-y-1">
+                            <p className="text-xs text-gray-400">Preview</p>
+                            <button onClick={() => {
+                                setAssetSelectionMode('image');
+                                setIsAssetSelectionOpen(true);
+                            }} className="border border-white/15 p-1 px-4 rounded">Select image</button>
+                        </div>
+                        {imageUrl && (
+                            <IoMdClose
+                                onClick={removeBackgroundImage}
+                                className="text-[14px] text-red-400 hover:text-red-500 hover:cursor-pointer duration-200"
+                            />
+                        )}
+                    </div>
+
+                    <div className="flex gap-1 items-center">
+                        <p className="text-xs">Mask</p>
+                    </div>
+
+                    <div className="flex gap-3">
+
+                        {maskUrl ? (
+                            <img src={maskUrl} alt="Mask Preview" className="w-14 h-14 rounded object-cover" />
+                        ) : (
+                            <div className="rounded border border-white/15 w-14 h-14 flex justify-center items-center">
+                                <IoMdImage className="text-lg" />
+                            </div>
+                        )}
+
+                        <div className="space-y-1">
+                            <p className="text-xs text-gray-400">Preview</p>
+                            <button onClick={() => {
+                                setAssetSelectionMode('mask');
+                                setIsAssetSelectionOpen(true);
+                            }} className="border border-white/15 p-1 px-4 rounded">Select image</button>
+                        </div>
+                        {maskUrl && (
+                            <IoMdClose
+                                onClick={removeMaskImage}
+                                className="text-[14px] text-red-400 hover:text-red-500 hover:cursor-pointer duration-200"
+                            />
+                        )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -1188,6 +1344,15 @@ export default function Background({ units, selectedData, editorRef, activeBreak
                         </div>
                     )}
                 </>
+            )}
+
+            {/* Asset Selection Modal */}
+            {isAssetSelectionOpen && (
+                <AssetSelection
+                    onClose={() => setIsAssetSelectionOpen(false)}
+                    onSelect={handleAssetSelect}
+                    assetFilter="Image"
+                />
             )}
         </div>
     );

@@ -711,7 +711,7 @@ function WebsiteEditPageContent() {
 
                     {/* Left panel */}
                     {activeTab && (
-                        <div className={`bg-black/90 text-white/60 p-1 px-0 py-2 flex-shrink-0 relative ${activeTab === "closed" ? "min-w-[0.1px]" : "min-w-[240px]"}"}`}>
+                        <div className={`bg-black/90 text-white/60 p-1 px-0 py-2 flex-shrink-0 relative ${activeTab === "closed" ? "min-w-[0.1px]" : "min-w-[230px] max-w-[240px]"}"}`}>
                             {activeTab && (
                                 <div className={`${activeTab === "blocks" ? "" : "hidden"}`}>
                                     <BlocksTab editor={editorRef.current} />
@@ -849,7 +849,7 @@ function WebsiteEditPageContent() {
                     <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
                 </div>
 
-                {assetsOpen  && <AssetSelection onClose={() => setAssetsOpen(false)} />}
+                {assetsOpen && <AssetSelection onClose={() => setAssetsOpen(false)} />}
             </>
         </DashboardLayout>
     );
