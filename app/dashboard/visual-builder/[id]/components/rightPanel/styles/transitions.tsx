@@ -1,29 +1,10 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
-
-// Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
+import { useStates, AVAILABLE_STATES } from '../../../hook/useStates';
 
 export default function Transitions({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex, getClassBreakpointPrefix } = useStates();
     const [transition, setTransition] = useState("");
     const [duration, setDuration] = useState("");
     const [timingFunction, setTimingFunction] = useState("");
@@ -59,7 +40,8 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
             if (bpPrefix) {
                 return classesToFilter.filter(c => c.startsWith(bpPrefix));
             } else {
-                return classesToFilter.filter(c => !c.match(/^(min-\[|max-\[|hover:)/));
+                const filterRegex = generateFilterRegex(stateType || "state");
+                return classesToFilter.filter(c => !filterRegex.test(c));
             }
         };
 
@@ -151,6 +133,24 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         }
     }, [selectedData?.elementId, getTailwindClasses, activeBreakpoint, stateType]);
 
+    // Helper to detect if a class has a specific state modifier
+    const hasStateModifier = (className: string, state: string): boolean => {
+        const stateConfig = AVAILABLE_STATES.find(s => s.id === state);
+        if (!stateConfig?.prefix) return false;
+        // Check if class contains the state prefix (e.g., "hover:" for hover state)
+        return new RegExp(`:${stateConfig.prefix.replace(/:$/, '')}:`).test(className) || 
+               className.startsWith(stateConfig.prefix.replace(/:$/, '') + ':');
+    };
+
+    /**
+     * Strip breakpoint and state prefix from class name for display
+     * e.g., "max-[769px]:hover:mt-[10px]" -> "mt-[10px]"
+     */
+    const stripBreakpointPrefix = (className: string): string => {
+        const prefix = getClassBreakpointPrefix(className);
+        return className.slice(prefix.length);
+    };
+
     // Apply scale class
     const applyScale = (value: string) => {
         if (!selectedData?.elementId) return;
@@ -158,14 +158,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all scale classes to remove
+        // Collect all scale classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^scale-\[\d+%\]$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a scale class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^scale-\[\d+%\]$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -189,14 +195,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all scale-x classes to remove
+        // Collect all scale-x classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^scale-x-\[\d+%\]$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a scale-x class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^scale-x-\[\d+%\]$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -220,14 +232,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all scale-y classes to remove
+        // Collect all scale-y classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^scale-y-\[\d+%\]$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a scale-y class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^scale-y-\[\d+%\]$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -251,14 +269,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all transition classes to remove
+        // Collect all transition classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^transition($|-|_)/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a transition class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^transition($|-|_)/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -282,14 +306,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all duration classes to remove
+        // Collect all duration classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^duration-\d+$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a duration class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^duration-\d+$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -313,14 +343,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all ease classes to remove
+        // Collect all ease classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^ease-/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's an ease class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^ease-/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -344,14 +380,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all delay classes to remove
+        // Collect all delay classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^delay-\d+$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a delay class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^delay-\d+$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -375,14 +417,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all animate classes to remove
+        // Collect all animate classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^animate-/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's an animate class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^animate-/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });
@@ -406,14 +454,20 @@ export default function Transitions({ units, selectedData, editorRef, activeBrea
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
-        // Collect all rotate classes to remove
+        // Collect all rotate classes to remove for current state/breakpoint
         classes.forEach((cls: string) => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
-            if (isCurrentState && isCurrentBreakpoint && /^rotate-\[\d+deg\]$/.test(cls.replace(/^[^:]*:/, ''))) {
+            // Check if it's a rotate class
+            const cleanedClass = stripBreakpointPrefix(cls);
+            if (isCurrentState && isCurrentBreakpoint && /^rotate-\[\d+deg\]$/.test(cleanedClass)) {
                 classesToRemoveActual.push(cls);
             }
         });

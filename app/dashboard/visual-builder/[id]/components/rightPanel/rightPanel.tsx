@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { IoChevronDownOutline } from "react-icons/io5";
+import { AVAILABLE_STATES } from "../../hook/useStates";
+import Properties from "./properties";
 
 // Style components
 import Padding from "./styles/padding";
@@ -147,13 +149,6 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                 </p>
             </div>
 
-
-            {active && (
-                <div
-                    id="traits-container"
-                    className={`p-2 text-xs ${active === "properties" ? "" : "hidden"}`}
-                />
-            )}
             {active === "styles" && (
                 <div className="text-xs text-white/60">
                     <div className="sticky top-[41px] z-10 bg-[#181919]">
@@ -163,8 +158,11 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                                 value={stateType}
                                 onChange={(e) => setStateType(e.target.value)}
                                 className="outline-none px-2 text-white/60 border border-white/15 rounded text-white placeholder:text-gray-500 p-0.5">
-                                <option className="bg-black/80" value="state">State</option>
-                                <option className="bg-black/80" value="hover">Hover</option>
+                                {AVAILABLE_STATES.map(state => (
+                                  <option key={state.id} className="bg-black/80" value={state.id}>
+                                    {state.label}
+                                  </option>
+                                ))}
                             </select>
                         </div>
 
@@ -183,6 +181,10 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
                         </div>
                     ))}
                 </div>
+            )}
+
+            {active === "properties" && (
+                <Properties selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />
             )}
         </div>
     );

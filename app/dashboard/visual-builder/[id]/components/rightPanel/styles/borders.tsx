@@ -2,32 +2,13 @@ import { TbBorderCorners, TbRadiusTopLeft, TbRadiusTopRight, TbRadiusBottomRight
 import { BiRectangle } from "react-icons/bi";
 import { useState, useRef, useEffect } from "react";
 import { useTailwindClasses } from "../../../hook/useTailwindClasses";
+import { useStates } from "../../../hook/useStates";
 import { Chrome } from '@uiw/react-color';
 import { IoMdClose } from "react-icons/io";
 
-// Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
-
 export default function Borders({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex } = useStates();
     const colorPickerRef = useRef<HTMLInputElement>(null);
     const colorPaletteContainerRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +46,8 @@ export default function Borders({ units, selectedData, editorRef, activeBreakpoi
         if (bpPrefix) {
             return classesToFilter.filter(c => c.startsWith(bpPrefix));
         } else {
-            return classesToFilter.filter(c => !c.match(/^(min-|max-|hover:)/));
+            const filterRegex = generateFilterRegex(stateType);
+            return classesToFilter.filter(c => !filterRegex.test(c));
         }
     };
 

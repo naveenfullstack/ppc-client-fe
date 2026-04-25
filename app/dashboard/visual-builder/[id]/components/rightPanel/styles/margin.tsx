@@ -1,41 +1,16 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { useStates, AVAILABLE_STATES } from '../../../hook/useStates';
 import { IoLinkOutline } from "react-icons/io5";
 
-// Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
-
 export default function Margin({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
-    const [marginUnit, setMarginUnit] = useState("px");
-    const [marginAuto, setMarginAuto] = useState("none");
-    const [individualMargin, setIndividualMargin] = useState({
-        top: "",
-        right: "",
-        bottom: "",
-        left: ""
-    });
-    const [allSidesSame, setAllSidesSame] = useState(true);
-
-    // Use Tailwind classes hook
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex, getClassBreakpointPrefix } = useStates();
+    
+    const [marginUnit, setMarginUnit] = useState("px");
+    const [individualMargin, setIndividualMargin] = useState({ top: "", right: "", bottom: "", left: "" });
+    const [marginAuto, setMarginAuto] = useState("none");
+    const [allSidesSame, setAllSidesSame] = useState(true);
 
     function toggleallSidesSame() {
         setAllSidesSame((prev) => !prev);
@@ -49,8 +24,9 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         const bpPrefix = getBreakpointPrefix(breakpoint, state);
 
         if (bpPrefix === "") {
-            // Desktop/state - show classes WITHOUT breakpoint or hover prefix
-            return classes.filter(cls => !cls.match(/^(min-\[|max-\[|hover:)/));
+            // Desktop/state - show classes WITHOUT breakpoint or state prefix
+            const filterRegex = generateFilterRegex(state);
+            return classes.filter(cls => !filterRegex.test(cls));
         } else {
             // Specific breakpoint/state - show only classes WITH this prefix
             return classes.filter(cls => cls.startsWith(bpPrefix));
@@ -58,11 +34,12 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
     };
 
     /**
-     * Strip breakpoint and hover prefix from class name for display
+     * Strip breakpoint and state prefix from class name for display
      * e.g., "max-[769px]:hover:mt-[10px]" -> "mt-[10px]"
      */
     const stripBreakpointPrefix = (className: string): string => {
-        return className.replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?hover:/, '').replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '');
+        const prefix = getClassBreakpointPrefix(className);
+        return className.slice(prefix.length);
     };
 
     /**
@@ -153,10 +130,13 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         }
     };
 
-    // Helper to detect if a class has hover modifier (works for both desktop and breakpoint formats)
-    const hasHoverModifier = (className: string): boolean => {
-        // Check for hover: prefix (works for both "hover:mt-[10px]" and "max-[769px]:hover:mt-[10px]")
-        return /hover:/.test(className);
+    // Helper to detect if a class has a specific state modifier
+    const hasStateModifier = (className: string, state: string): boolean => {
+        const stateConfig = AVAILABLE_STATES.find(s => s.id === state);
+        if (!stateConfig?.prefix) return false;
+        // Check if class contains the state prefix (e.g., "hover:" for hover state)
+        return new RegExp(`:${stateConfig.prefix.replace(/:$/, '')}:`).test(className) || 
+               className.startsWith(stateConfig.prefix.replace(/:$/, '') + ':');
     };
 
     // Apply margin auto classes
@@ -166,26 +146,22 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
+        const currentState = stateType || "state";
 
         // Collect only margin auto classes to remove (m-auto, mx-auto, my-auto)
         classes.forEach(cls => {
-            const isHoverState = /hover:/.test(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-
-            // Use same breakpoint detection as filterByBreakpoint
-            let isCurrentBreakpoint = false;
-            if (bpPrefix === "") {
-                // Desktop/state - show classes WITHOUT breakpoint or hover prefix
-                isCurrentBreakpoint = !cls.match(/^(min-\[|max-\[|hover:)/);
-            } else {
-                // Specific breakpoint/state - show only classes WITH this prefix
-                isCurrentBreakpoint = cls.startsWith(bpPrefix);
-            }
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
 
             // Remove only margin auto classes (m-auto, mx-auto, my-auto)
             // Do NOT remove individual margin classes (mt-[], mr-[], mb-[], ml-[], m-[])
             if (isCurrentState && isCurrentBreakpoint) {
-                if (/\b(m-auto|mx-auto|my-auto)\b/.test(cls)) {
+                const cleanedClass = stripBreakpointPrefix(cls);
+                if (/^(m-auto|mx-auto|my-auto)$/.test(cleanedClass)) {
                     classesToRemoveActual.push(cls);
                 }
             }
@@ -253,12 +229,21 @@ export default function Margin({ units, selectedData, editorRef, activeBreakpoin
         // Build specific class patterns to remove based on current state/breakpoint
         const classes = getTailwindClasses(selectedData.elementId);
         const classesToRemoveActual: string[] = [];
-        classes.forEach(cls => {
-            const isHoverState = hasHoverModifier(cls);
-            const isCurrentState = stateType === 'hover' ? isHoverState : !isHoverState;
-            const isCurrentBreakpoint = activeBreakpoint?.id === 'desktop' ? !cls.match(/^(min-|max-)/) : cls.startsWith(getBreakpointPrefix(activeBreakpoint));
+        const currentState = stateType || "state";
 
-            if (isCurrentState && isCurrentBreakpoint && Object.values(map).some(p => cls.includes(`${p}-[`))) {
+        classes.forEach(cls => {
+            // Check if class matches current state
+            const isCurrentState = hasStateModifier(cls, currentState) === (currentState !== "state");
+            
+            // Check if class matches current breakpoint
+            const classPrefix = getClassBreakpointPrefix(cls);
+            const isCurrentBreakpoint = classPrefix === bpPrefix;
+
+            // Check if it's a margin class that needs to be removed
+            const cleanedClass = stripBreakpointPrefix(cls);
+            const isMarginClass = Object.values(map).some(p => cleanedClass.startsWith(`${p}-[`));
+
+            if (isCurrentState && isCurrentBreakpoint && isMarginClass) {
                 classesToRemoveActual.push(cls);
             }
         });

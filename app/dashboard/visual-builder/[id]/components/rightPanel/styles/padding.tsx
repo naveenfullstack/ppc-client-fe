@@ -1,30 +1,12 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { useStates } from '../../../hook/useStates';
 import { IoLinkOutline } from "react-icons/io5";
-
-// Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
 
 export default function Padding({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType?: string }) {
     const { getTailwindClasses: getTailwindClassesFunc, updateStyles: updateStylesFromHook } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex } = useStates();
+    const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
     const [paddingUnit, setPaddingUnit] = useState("px");
     const [spacingUnit, setSpacingUnit] = useState("px");
     const [verticalSpacing, setVerticalSpacing] = useState("");
@@ -61,8 +43,6 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
             setShrinkValue("");
             return;
         }
-
-        const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const classes = getTailwindClassesFunc(selectedData.elementId);
 
         // Extract value from class like "p-[10px]" -> "10"
@@ -79,11 +59,9 @@ export default function Padding({ units, selectedData, editorRef, activeBreakpoi
                 // Filter for this specific breakpoint and state
                 return classesToFilter.filter(c => c.startsWith(bpPrefix));
             } else {
-                // Desktop/state breakpoint - only classes WITHOUT any breakpoint or hover prefix
-                return classesToFilter.filter(c => {
-                    // Exclude classes that have any min/max or hover prefix
-                    return !c.match(/^(min-|max-|hover:)/);
-                });
+                // Desktop/state breakpoint - only classes WITHOUT any breakpoint or state prefix
+                const filterRegex = generateFilterRegex(stateType || "state");
+                return classesToFilter.filter(c => !filterRegex.test(c));
             }
         };
 

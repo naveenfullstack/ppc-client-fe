@@ -7,10 +7,12 @@ import { FaImage, FaMinus } from "react-icons/fa6";
 import { Chrome } from '@uiw/react-color';
 import { IoMdAdd } from "react-icons/io";
 import { useTailwindClasses } from "../../../hook/useTailwindClasses";
+import { useStates } from "../../../hook/useStates";
 import AssetSelection from "../../assetSelection";
 
 export default function Background({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex, getClassBreakpointPrefix } = useStates();
 
     const [color, setColor] = useState('');
     const [backgroundColorPickerOpen, setBackgroundColorPickerOpen] = useState(false);
@@ -43,27 +45,6 @@ export default function Background({ units, selectedData, editorRef, activeBreak
     const [gradientPickerOpen, setGradientPickerOpen] = useState(false);
     const [gradientColor, setGradientColor] = useState('#6366f1');
 
-    // Get breakpoint prefix like in borders.tsx
-    const getBreakpointPrefix = (breakpoint?: any, stateTypeParam: string = "state"): string => {
-        let prefix = "";
-
-        if (!breakpoint || breakpoint.id === "desktop") {
-            prefix = "";
-        } else {
-            const conditions = [];
-            if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-            if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-            prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-        }
-
-        // Add hover state if selected
-        if (stateTypeParam === "hover") {
-            prefix += "hover:";
-        }
-
-        return prefix;
-    };
-
     // Extract value and unit from class like "backdrop-blur-[10px]" => {value: "10", unit: "px"}
     const extractValueAndUnit = (className: string) => {
         const match = className.match(/\[(.+?)\]/);
@@ -81,7 +62,8 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         if (bpPrefix) {
             return classesToFilter.filter(c => c.startsWith(bpPrefix));
         } else {
-            return classesToFilter.filter(c => !c.match(/^(min-|max-|hover:)/));
+            const filterRegex = generateFilterRegex(stateType);
+            return classesToFilter.filter(c => !filterRegex.test(c));
         }
     };
 
@@ -279,7 +261,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
 
-        // Find existing bg color, image, and gradient classes
+        // Find background-related classes to remove (only for this breakpoint/state)
         const existingBgColorClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^bg-\[#[0-9A-Fa-f]{3,6}\]$/);
@@ -293,29 +275,25 @@ export default function Background({ units, selectedData, editorRef, activeBreak
             return stripped.startsWith('bg-gradient-');
         });
 
-        // Get all gradient-related classes
+        // Get all gradient-related classes for current breakpoint/state
         const gradientRelatedClasses = filteredClasses.filter(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^(from|via|to)-\[/);
         });
 
-        // Use the editor directly to set classes
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        const updatedClasses = allClasses.filter(c =>
-            c !== existingBgColorClass &&
-            c !== existingBgImageClass &&
-            c !== existingGradientClass &&
-            !gradientRelatedClasses.includes(c)
-        );
-        updatedClasses.push(newBgColorClass);
+        // Build remove list
+        const classesToRemove: string[] = [];
+        if (existingBgColorClass) classesToRemove.push(existingBgColorClass);
+        if (existingBgImageClass) classesToRemove.push(existingBgImageClass);
+        if (existingGradientClass) classesToRemove.push(existingGradientClass);
+        classesToRemove.push(...gradientRelatedClasses);
 
-        const editor = editorRef.current;
-        if (!editor) return;
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: [newBgColorClass],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
         setImageUrl('');
         setGradientStops([
             { position: '0%', color: '#6366f1' },
@@ -339,7 +317,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
 
-        // Find existing bg color, image, and gradient classes
+        // Find background-related classes to remove (only for this breakpoint/state)
         const existingBgColorClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^bg-\[#[0-9A-Fa-f]{3,6}\]$/);
@@ -353,29 +331,25 @@ export default function Background({ units, selectedData, editorRef, activeBreak
             return stripped.startsWith('bg-gradient-');
         });
 
-        // Get all gradient-related classes
+        // Get all gradient-related classes for current breakpoint/state
         const gradientRelatedClasses = filteredClasses.filter(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^(from|via|to)-\[/);
         });
 
-        // Use the editor directly to set classes
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        const updatedClasses = allClasses.filter(c =>
-            c !== existingBgColorClass &&
-            c !== existingBgImageClass &&
-            c !== existingGradientClass &&
-            !gradientRelatedClasses.includes(c)
-        );
-        updatedClasses.push(newBgImageClass);
+        // Build remove list
+        const classesToRemove: string[] = [];
+        if (existingBgColorClass) classesToRemove.push(existingBgColorClass);
+        if (existingBgImageClass) classesToRemove.push(existingBgImageClass);
+        if (existingGradientClass) classesToRemove.push(existingGradientClass);
+        classesToRemove.push(...gradientRelatedClasses);
 
-        const editor = editorRef.current;
-        if (!editor) return;
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: [newBgImageClass],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
         setColor('');
         setGradientStops([
             { position: '0%', color: '#6366f1' },
@@ -393,7 +367,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
 
-        // Find existing bg image class
+        // Find existing bg image class for this breakpoint/state
         const existingBgImageClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^bg-\[url\(.+?\)\]$/);
@@ -401,17 +375,12 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         if (!existingBgImageClass) return;
 
-        // Remove the image class
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        const updatedClasses = allClasses.filter(c => c !== existingBgImageClass);
-
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        // Remove using updateStyles to respect other breakpoints
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: [],
+            simpleClassesToRemove: [existingBgImageClass]
+        });
 
         console.log(`✅ Background image removed`);
     };
@@ -429,24 +398,21 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
 
-        // Find existing mask class
+        // Find existing mask class for this breakpoint/state
         const existingMaskClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^mask-\[url\(.+?\)\]$/);
         });
 
-        // Use the editor directly to set classes
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c => c !== existingMaskClass);
-        updatedClasses.push(newMaskClass);
+        // Build remove list
+        const classesToRemove: string[] = [];
+        if (existingMaskClass) classesToRemove.push(existingMaskClass);
 
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: [newMaskClass],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
         console.log(`✅ Mask applied: ${urlToApply}`);
     };
@@ -458,7 +424,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
         const classes = getTailwindClasses(selectedData.elementId);
         const filteredClasses = filterByBreakpoint(classes);
 
-        // Find existing mask class
+        // Find existing mask class for this breakpoint/state
         const existingMaskClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return stripped.match(/^mask-\[url\(.+?\)\]$/);
@@ -466,17 +432,13 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         if (!existingMaskClass) return;
 
-        // Remove the mask class
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        const updatedClasses = allClasses.filter(c => c !== existingMaskClass);
+        // Remove using updateStyles to respect other breakpoints
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: [],
+            simpleClassesToRemove: [existingMaskClass]
+        });
 
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
         setMaskUrl('');
 
         console.log(`✅ Mask removed`);
@@ -500,26 +462,20 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         const newRepeatClass = repeatValue ? `${prefix}${repeatClassMap[repeatValue]}` : '';
 
-        // Find and remove existing repeat class with same breakpoint
+        // Find and remove existing repeat class for this breakpoint/state
         const existingRepeatClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return Object.keys(repeatClassMap).map(k => repeatClassMap[k]).includes(stripped);
         });
 
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c => c !== existingRepeatClass);
+        const classesToRemove: string[] = [];
+        if (existingRepeatClass) classesToRemove.push(existingRepeatClass);
 
-        if (newRepeatClass) {
-            updatedClasses.push(newRepeatClass);
-        }
-
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: newRepeatClass ? [newRepeatClass] : [],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
         console.log(`✅ Background repeat applied: ${repeatValue}`);
     };
@@ -541,26 +497,20 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         const newSizeClass = sizeValue ? `${prefix}${sizeClassMap[sizeValue]}` : '';
 
-        // Find and remove existing size class with same breakpoint
+        // Find and remove existing size class for this breakpoint/state
         const existingSizeClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return Object.keys(sizeClassMap).map(k => sizeClassMap[k]).includes(stripped);
         });
 
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c => c !== existingSizeClass);
+        const classesToRemove: string[] = [];
+        if (existingSizeClass) classesToRemove.push(existingSizeClass);
 
-        if (newSizeClass) {
-            updatedClasses.push(newSizeClass);
-        }
-
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: newSizeClass ? [newSizeClass] : [],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
         console.log(`✅ Background size applied: ${sizeValue}`);
     };
@@ -588,26 +538,20 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         const newPositionClass = positionValue ? `${prefix}${positionClassMap[positionValue]}` : '';
 
-        // Find and remove existing position class with same breakpoint
+        // Find and remove existing position class for this breakpoint/state
         const existingPositionClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return Object.keys(positionClassMap).map(k => positionClassMap[k]).includes(stripped);
         });
 
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c => c !== existingPositionClass);
+        const classesToRemove: string[] = [];
+        if (existingPositionClass) classesToRemove.push(existingPositionClass);
 
-        if (newPositionClass) {
-            updatedClasses.push(newPositionClass);
-        }
-
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: newPositionClass ? [newPositionClass] : [],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
         console.log(`✅ Background position applied: ${positionValue}`);
     };
@@ -630,26 +574,20 @@ export default function Background({ units, selectedData, editorRef, activeBreak
 
         const newClipClass = clipValue ? `${prefix}${clipClassMap[clipValue]}` : '';
 
-        // Find and remove existing clip class with same breakpoint
+        // Find and remove existing clip class for this breakpoint/state
         const existingClipClass = filteredClasses.find(c => {
             const stripped = stripBreakpointPrefix(c);
             return Object.keys(clipClassMap).map(k => clipClassMap[k]).includes(stripped);
         });
 
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c => c !== existingClipClass);
+        const classesToRemove: string[] = [];
+        if (existingClipClass) classesToRemove.push(existingClipClass);
 
-        if (newClipClass) {
-            updatedClasses.push(newClipClass);
-        }
-
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: newClipClass ? [newClipClass] : [],
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
         console.log(`✅ Background clip applied: ${clipValue}`);
     };
@@ -748,29 +686,25 @@ export default function Background({ units, selectedData, editorRef, activeBreak
             return stripped.match(/^bg-\[url\(.+?\)\]$/);
         });
 
-        // Get all gradient-related classes (from, via, to with positions)
+        // Get all gradient-related classes (from, via, to with positions) for this breakpoint/state
         const gradientRelatedClasses = filteredClasses.filter(c => {
             const stripped = stripBreakpointPrefix(c);
-            return stripped.match(/^(from|via|to)-\[/) || stripped.match(/^(from|via|to)-\[/);
+            return stripped.match(/^(from|via|to)-\[/);
         });
 
-        const allClasses = getTailwindClasses(selectedData.elementId);
-        let updatedClasses = allClasses.filter(c =>
-            c !== existingGradientClass &&
-            c !== existingBgColorClass &&
-            c !== existingBgImageClass &&
-            !gradientRelatedClasses.includes(c)
-        );
+        // Build remove list
+        const classesToRemove: string[] = [];
+        if (existingGradientClass) classesToRemove.push(existingGradientClass);
+        if (existingBgColorClass) classesToRemove.push(existingBgColorClass);
+        if (existingBgImageClass) classesToRemove.push(existingBgImageClass);
+        classesToRemove.push(...gradientRelatedClasses);
 
-        updatedClasses.push(...fullGradientClasses);
+        updateStyles({
+            elementId: selectedData.elementId,
+            stylesToAdd: fullGradientClasses,
+            simpleClassesToRemove: classesToRemove.length > 0 ? classesToRemove : []
+        });
 
-        const editor = editorRef.current;
-        if (!editor) return;
-
-        const component = editor.getSelected();
-        if (!component || component.getId() !== selectedData.elementId) return;
-
-        component.setClass(updatedClasses);
         setColor('');
         setImageUrl('');
 
@@ -964,7 +898,7 @@ export default function Background({ units, selectedData, editorRef, activeBreak
     };
 
     return (
-        <div className="px-2 py-1 space-y-2">
+        <div className="p-2 space-y-2">
             <div className="grid grid-cols-3 pt-1">
                 <div onClick={() => setOption("color")} className={`flex justify-center p-1 border-l border-t border-b border-white/15 hover:bg-white/15 duration-300 hover:cursor-pointer ${option === "color" ? "text-purple-400 bg-white/15" : ""}`} ><IoIosColorPalette className="text-[16px]" /></div>
                 <div onClick={() => setOption("gradient")} className={`flex justify-center p-1 border-l border-t border-b border-white/15 hover:bg-white/15 duration-300 hover:cursor-pointer ${option === "gradient" ? "text-purple-400 bg-white/15" : ""}`} ><MdOutlineGradient className="text-[16px]" /></div>

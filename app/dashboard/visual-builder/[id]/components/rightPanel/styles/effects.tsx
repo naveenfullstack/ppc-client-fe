@@ -2,32 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { useStates } from '../../../hook/useStates';
 import { Chrome } from '@uiw/react-color';
 import { IoMdClose } from "react-icons/io";
 
-// Helper function to generate breakpoint prefix (matching other style components)
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
-
 export default function Effects({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex } = useStates();
 
     const [shadow, setShadow] = useState('');
     const [dropShadow, setDropShadow] = useState('');
@@ -57,7 +38,8 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
         if (bpPrefix) {
             return classesToFilter.filter(c => c.startsWith(bpPrefix));
         } else {
-            return classesToFilter.filter(c => !c.match(/^(min-\[|max-\[|hover:)/));
+            const filterRegex = generateFilterRegex(stateType);
+            return classesToFilter.filter(c => !filterRegex.test(c));
         }
     };
 

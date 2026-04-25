@@ -14,13 +14,15 @@ import { GoPlus, GoDatabase } from "react-icons/go";
 import { IoHomeOutline, IoLayersOutline, IoCopyOutline, IoImageOutline, IoEyeOutline, IoCodeSlashOutline, IoDocumentTextOutline, IoLinkOutline } from "react-icons/io5";
 import { AiOutlineApi } from "react-icons/ai";
 import { BsFiletypeCss, BsLayoutSidebarInset } from "react-icons/bs";
-import { MdMenuOpen } from "react-icons/md";
+import { MdMenuOpen, MdSend, MdOutlineAddCard } from "react-icons/md";
 import { RiArrowGoBackFill, RiArrowGoForwardFill, RiFunctions } from "react-icons/ri";
 import Link from "next/link";
 import { BiSolidMap } from "react-icons/bi";
 import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
 import { TbSection } from "react-icons/tb";
 import { LuVariable } from "react-icons/lu";
+import { IoMdAdd } from "react-icons/io";
+
 
 // Type definition for code state
 interface CodeState {
@@ -817,33 +819,33 @@ function WebsiteEditPageContent() {
                         <div id="gjs" className="flex-1 w-full mx-auto" style={getCanvasWidthStyle()} />
                     </div>
 
-                    {/* <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
+                    <div className="absolute bottom-4 w-full flex justify-center items-end z-50 gap-2">
 
-                    <div className="border border-white/15 bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
+                        <div className="border border-white/15 bg-black/80 px-3 py-2 rounded-2xl text-white/80 flex items-end gap-2 text-xs max-w-[500px] w-full">
 
-                        <IoMdAdd className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
+                            <IoMdAdd className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
 
-                        <textarea
-                            placeholder="Ask from Pepcut AI..."
-                            rows={1}
-                            className="text-sm max-h-[150px] overflow-y-auto text-white/80 outline-none w-full bg-transparent resize-none overflow-hidden leading-5 max-h-[150px]"
-                            onInput={(e) => {
-                                const target = e.target as HTMLTextAreaElement;
-                                target.style.height = "auto";
-                                target.style.height = target.scrollHeight + "px";
-                            }}
-                        />
+                            <textarea
+                                placeholder="Ask from Pepcut AI..."
+                                rows={1}
+                                className="text-sm max-h-[150px] overflow-y-auto text-white/80 outline-none w-full bg-transparent resize-none overflow-hidden leading-5 max-h-[150px]"
+                                onInput={(e) => {
+                                    const target = e.target as HTMLTextAreaElement;
+                                    target.style.height = "auto";
+                                    target.style.height = target.scrollHeight + "px";
+                                }}
+                            />
 
-                        <MdSend className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
+                            <MdSend className="text-[18px] mb-[2px] hover:cursor-pointer shrink-0" />
+
+                        </div>
+
+                        <button className="border border-white/15 bg-black/80 h-fit px-3 py-2 rounded-full text-white/80 text-sm duration-300 hover:cursor-pointer flex items-center gap-2">
+                            <MdOutlineAddCard className="text-[18px]" />
+                            Components
+                        </button>
 
                     </div>
-
-                    <button className="border border-white/15 bg-black/80 h-fit px-3 py-2 rounded-full text-white/80 text-sm duration-300 hover:cursor-pointer flex items-center gap-2">
-                        <MdOutlineAddCard className="text-[18px]" />
-                        Components
-                    </button>
-
-                </div> */}
 
                     {/* Right panel — traits */}
                     <RightPanel selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} />

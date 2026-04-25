@@ -1,27 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { useStates } from '../../../hook/useStates';
 import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineAlignVerticalTop, MdAlignVerticalBottom, MdAlignHorizontalCenter } from "react-icons/md";
-
-// Helper function to generate breakpoint prefix
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
 
 const DISPLAY_CLASSES = ['block', 'inline', 'inline-block', 'flex', 'grid', 'hidden'];
 const POSITION_CLASSES = ['static', 'fixed', 'absolute', 'relative', 'sticky'];
@@ -59,6 +39,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
     // Use Tailwind classes hook
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex } = useStates();
 
     /**
      * Filter classes by current breakpoint and state type
@@ -68,8 +49,9 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         const bpPrefix = getBreakpointPrefix(breakpoint, state);
 
         if (bpPrefix === "") {
-            // Desktop/state - show classes WITHOUT breakpoint or hover prefix
-            return classes.filter(cls => !cls.match(/^(min-\[|max-\[|hover:)/));
+            // Desktop/state - show classes WITHOUT breakpoint or state prefix
+            const filterRegex = generateFilterRegex(state);
+            return classes.filter(cls => !filterRegex.test(cls));
         } else {
             // Specific breakpoint/state - show only classes WITH this prefix
             return classes.filter(cls => cls.startsWith(bpPrefix));

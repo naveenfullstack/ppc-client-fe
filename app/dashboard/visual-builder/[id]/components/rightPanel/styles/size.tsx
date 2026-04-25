@@ -2,30 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { useTailwindClasses } from '../../../hook/useTailwindClasses';
-
-// Helper function to generate breakpoint prefix (matching other style components)
-const getBreakpointPrefix = (breakpoint?: any, stateType: string = "state"): string => {
-    let prefix = "";
-
-    if (!breakpoint || breakpoint.id === "desktop") {
-        prefix = "";
-    } else {
-        const conditions = [];
-        if (breakpoint.minWidth) conditions.push(`min-[${breakpoint.minWidth}px]`);
-        if (breakpoint.maxWidth) conditions.push(`max-[${breakpoint.maxWidth}px]`);
-        prefix = conditions.length > 0 ? `${conditions.join(":")}:` : "";
-    }
-
-    // Add hover state if selected
-    if (stateType === "hover") {
-        prefix += "hover:";
-    }
-
-    return prefix;
-};
+import { useStates } from '../../../hook/useStates';
 
 export default function Size({ selectedData, editorRef, activeBreakpoint, stateType, units }: { selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string, units: string[] }) {
     const { updateStyles, getTailwindClasses } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix, generateFilterRegex } = useStates();
 
     // State for all size properties
     const [width, setWidth] = useState({ value: '', unit: 'px' });
@@ -49,9 +30,10 @@ export default function Size({ selectedData, editorRef, activeBreakpoint, stateT
         if (bpPrefix) {
             return classesToFilter.filter(c => c.startsWith(bpPrefix));
         } else {
-            // Only exclude classes with breakpoint prefixes (min-[Xpx], max-[Xpx]) and hover: prefix
+            // Only exclude classes with breakpoint prefixes (min-[Xpx], max-[Xpx]) and state prefixes
             // Don't exclude min-w-, max-w-, min-h-, max-h- which are dimension classes
-            return classesToFilter.filter(c => !c.match(/^(min-\[|max-\[|hover:)/));
+            const filterRegex = generateFilterRegex(stateType);
+            return classesToFilter.filter(c => !filterRegex.test(c));
         }
     };
 

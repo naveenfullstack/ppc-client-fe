@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useStates } from './useStates';
 
 interface TailwindUpdateOptions {
   elementId: string;
@@ -64,6 +65,8 @@ export function useTailwindClasses(editorRef: any) {
    */
   const updateStyles = useCallback(
     (options: CentralizedStyleUpdateOptions) => {
+      const { getClassBreakpointPrefix, getStateRegexPattern } = useStates();
+      
       if (!editorRef?.current) return;
 
       const editor = editorRef.current;
@@ -77,37 +80,34 @@ export function useTailwindClasses(editorRef: any) {
       let currentClasses: string[] = component.getClasses() || [];
       const updatedClasses = [...currentClasses];
 
-      // Extract the breakpoint prefix from the first style to add (if any)
-      // Handles: "hover:pt-[10px]", "max-[798px]:hover:pt-[10px]", "pt-[10px]"
-      const getBreakpointPrefixFromClass = (className: string): string => {
-        // Match: (optional-breakpoint):(optional-hover):
-        const match = className.match(/^(((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?(hover:)?)?/);
-        return match ? match[0] : "";
-      };
-
       let currentBpPrefix = options.stylesToAdd.length > 0
-        ? getBreakpointPrefixFromClass(options.stylesToAdd[0])
+        ? getClassBreakpointPrefix(options.stylesToAdd[0])
         : "";
 
       // If we have no stylesToAdd but need to remove with a prefix, try to find the prefix from existing classes
       if (!currentBpPrefix && options.prefixesToRemove && options.prefixesToRemove.length > 0) {
         const firstPrefixToRemove = options.prefixesToRemove[0];
-        // Look for existing class with this prefix and extract its full prefix (including hover/breakpoint)
+        // Look for existing class with this prefix and extract its full prefix (including hover/focus/breakpoint)
+        const statePrefixPattern = getStateRegexPattern();
+        const regexPattern = statePrefixPattern
+          ? `^(((min-\\[[0-9]+px\\]|max-\\[[0-9]+px\\])(:(min|max)-\\[[0-9]+px\\])?:)?${statePrefixPattern})?`
+          : `^(((min-\\[[0-9]+px\\]|max-\\[[0-9]+px\\])(:(min|max)-\\[[0-9]+px\\])?:)?)?`;
+        
         const existingClass = currentClasses.find(cls => {
-          const withoutPrefix = cls.replace(/^(((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?(hover:)?)?/, '');
+          const withoutPrefix = cls.replace(new RegExp(regexPattern), '');
           return withoutPrefix.startsWith(`${firstPrefixToRemove}-[`);
         });
         if (existingClass) {
-          currentBpPrefix = getBreakpointPrefixFromClass(existingClass);
+          currentBpPrefix = getClassBreakpointPrefix(existingClass);
         }
       }
 
       // Step 1: Remove classes by prefix (for bracket styles like mt-[10px])
-      // But ONLY remove classes with the SAME breakpoint AND hover prefix
+      // But ONLY remove classes with the SAME breakpoint AND state prefix
       if (options.prefixesToRemove && options.prefixesToRemove.length > 0) {
         options.prefixesToRemove.forEach(prefix => {
           // Build regex to match classes with the current breakpoint prefix + this property prefix
-          // This regex accounts for hover: prefix
+          // This regex accounts for hover/focus prefix
           const prefixPattern = currentBpPrefix
             ? `^${currentBpPrefix.replace(/[[\]]/g, '\\$&')}${prefix}-\\[.*\\]$`
             : `^${prefix}-\\[.*\\]$`;
@@ -135,10 +135,10 @@ export function useTailwindClasses(editorRef: any) {
         options.simpleClassesToRemove.forEach(className => {
           // If the className to remove already has a breakpoint prefix, match exactly
           // Otherwise, only remove if it doesn't have a breakpoint prefix (desktop only)
-          const classHasPrefix = /^(min-\[|max-\[|hover:)/.test(className);
+          const classHasPrefix = /^(min-\[|max-\[|hover:|focus:)/.test(className);
 
           const index = updatedClasses.findIndex(cls =>
-            cls === className && (classHasPrefix || !getBreakpointPrefixFromClass(cls))
+            cls === className && (classHasPrefix || !getClassBreakpointPrefix(cls))
           );
           if (index !== -1) {
             updatedClasses.splice(index, 1);
@@ -150,16 +150,19 @@ export function useTailwindClasses(editorRef: any) {
       options.stylesToAdd.forEach(newClass => {
         if (newClass.includes('[')) {
           // Bracket-based style: extract prefix and check if it exists with SAME breakpoint prefix
-          // First, remove ALL prefixes (breakpoint + hover) to get the property prefix
-          const classWithoutAnyPrefix = newClass
-            .replace(/^((min-\[[0-9]+px\]|max-\[[0-9]+px\])(:(min|max)-\[[0-9]+px\])?:)?/, '') // Remove breakpoint prefix
-            .replace(/^hover:/, ''); // Remove hover prefix
+          // First, remove ALL prefixes (breakpoint + state) to get the property prefix
+          const statePrefixPattern = getStateRegexPattern();
+          const regexPattern = statePrefixPattern
+            ? `^(((min-\\[[0-9]+px\\]|max-\\[[0-9]+px\\])(:(min|max)-\\[[0-9]+px\\])?:)?${statePrefixPattern})?`
+            : `^(((min-\\[[0-9]+px\\]|max-\\[[0-9]+px\\])(:(min|max)-\\[[0-9]+px\\])?:)?)?`;
+          
+          const classWithoutAnyPrefix = newClass.replace(new RegExp(regexPattern), '');
 
           const prefixMatch = classWithoutAnyPrefix.match(/^([a-z]+-?[a-z]*)-\[/);
 
           if (prefixMatch) {
             const prefix = prefixMatch[1];
-            // Build regex that matches ONLY classes with the same complete prefix (including hover state)
+            // Build regex that matches ONLY classes with the same complete prefix (including state)
             const prefixPattern = currentBpPrefix
               ? `^${currentBpPrefix.replace(/[[\]]/g, '\\$&')}${prefix}-\\[.*\\]$`
               : `^${prefix}-\\[.*\\]$`;
@@ -167,7 +170,7 @@ export function useTailwindClasses(editorRef: any) {
             const existingIndex = updatedClasses.findIndex(cls => regex.test(cls));
 
             if (existingIndex !== -1) {
-              // Replace existing class with same breakpoint/hover prefix
+              // Replace existing class with same breakpoint/state prefix
               updatedClasses[existingIndex] = newClass;
             } else {
               // Add new class

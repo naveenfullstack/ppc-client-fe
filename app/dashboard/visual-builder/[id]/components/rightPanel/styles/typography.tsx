@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTailwindClasses } from '../../../hook/useTailwindClasses';
+import { useStates } from '../../../hook/useStates';
 import { Chrome } from '@uiw/react-color';
 import { IoMdClose } from "react-icons/io";
 
@@ -21,7 +21,11 @@ interface TypographyState {
 }
 
 export default function Typography({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
-    const { updateStyles } = useTailwindClasses(editorRef);
+    const { getBreakpointPrefix } = useStates();
+    
+    // Get the full prefix (breakpoint + state)
+    const fullPrefix = getBreakpointPrefix(activeBreakpoint, stateType);
+
     const [state, setState] = useState<TypographyState>({
         fontSize: { value: '', unit: units[0] || 'px' },
         fontWeight: '',
@@ -37,8 +41,6 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         decorationColor: '',
     });
 
-    const [showTextColorPicker, setShowTextColorPicker] = useState(false);
-    const [showDecorationColorPicker, setShowDecorationColorPicker] = useState(false);
     const [activeColorMode, setActiveColorMode] = useState<'text' | 'decoration' | null>(null);
 
     // Helper: Detect what type of typography class this is
@@ -114,7 +116,6 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         if (!component) return;
 
         const classes = component.getClasses() || [];
-        const elementId = component.getId();
 
         // Always start with fresh/default state, don't copy previous values
         const newState: TypographyState = {
@@ -133,14 +134,22 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         };
 
         classes.forEach((cls: string) => {
+            // Check if this class matches the current state prefix
+            if (!cls.startsWith(fullPrefix)) {
+                return; // Skip classes that don't match current state
+            }
+
+            // Strip the prefix to get the base class name
+            const baseClass = cls.substring(fullPrefix.length);
+
             // Font size and line height: text-[value] or text-[value]/[value]
             // Only process if it starts with text-[digit (numeric, not color)
-            if (cls.startsWith('text-[') && /^text-\[\d/.test(cls)) {
-                const fontSizeMatch = cls.match(/text-\[([^\/\]]+)\]/);
-                const lineHeightMatch = cls.match(/text-\[[^\]]+\]\/\[([^\]]+)\]/);
+            if (baseClass.startsWith('text-[') && /^text-\[\d/.test(baseClass)) {
+                const fontSizeMatch = baseClass.match(/text-\[([^\/\]]+)\]/);
+                const lineHeightMatch = baseClass.match(/text-\[[^\]]+\]\/\[([^\]]+)\]/);
 
                 // Extract font size if present (only numeric patterns, NOT colors)
-                if (fontSizeMatch && !cls.includes('/')) {
+                if (fontSizeMatch && !baseClass.includes('/')) {
                     const fullValue = fontSizeMatch[1];
                     // Must be numeric format, not a color
                     if (!fullValue.startsWith('#')) {
@@ -171,29 +180,29 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
             // Text color: text-[#...]
             // Only process if it's a color class, not font size
-            if (cls.startsWith('text-[#')) {
-                const colorMatch = cls.match(/^text-\[([^\]]+)\]$/);
+            if (baseClass.startsWith('text-[#')) {
+                const colorMatch = baseClass.match(/^text-\[([^\]]+)\]$/);
                 if (colorMatch) {
                     newState.textColor = colorMatch[1];
                 }
             }
 
             // Decoration color: decoration-[#...]
-            if (cls.startsWith('decoration-[')) {
-                const decorationMatch = cls.match(/^decoration-\[([^\]]+)\]$/);
+            if (baseClass.startsWith('decoration-[')) {
+                const decorationMatch = baseClass.match(/^decoration-\[([^\]]+)\]$/);
                 if (decorationMatch && decorationMatch[1].startsWith('#')) {
                     newState.decorationColor = decorationMatch[1];
                 }
             }
 
             // Font weight (exact prefix match to avoid catching text-* classes)
-            if (/^font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/.test(cls)) {
-                newState.fontWeight = cls;
+            if (/^font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/.test(baseClass)) {
+                newState.fontWeight = baseClass;
             }
 
             // Spacing: tracking-[value]
-            if (cls.startsWith('tracking-[')) {
-                const spacingMatch = cls.match(/^tracking-\[([^\]]+)\]$/);
+            if (baseClass.startsWith('tracking-[')) {
+                const spacingMatch = baseClass.match(/^tracking-\[([^\]]+)\]$/);
                 if (spacingMatch) {
                     const fullValue = spacingMatch[1];
                     const valueUnitMatch = fullValue.match(/^([\d.]+|-[\d.]+)([a-z%]+)$/);
@@ -204,38 +213,38 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
             }
 
             // Text align (exact match to avoid catching text-* with brackets)
-            if (/^text-(left|center|right|justify)$/.test(cls)) {
-                newState.align = cls;
+            if (/^text-(left|center|right|justify)$/.test(baseClass)) {
+                newState.align = baseClass;
             }
 
             // Vertical align
-            if (/^align-(top|middle|bottom)$/.test(cls)) {
-                newState.verticalAlign = cls;
+            if (/^align-(top|middle|bottom)$/.test(baseClass)) {
+                newState.verticalAlign = baseClass;
             }
 
             // Font style
-            if (/^(italic|underline|line-through|overline)$/.test(cls)) {
-                newState.fontStyle = cls;
+            if (/^(italic|underline|line-through|overline)$/.test(baseClass)) {
+                newState.fontStyle = baseClass;
             }
 
             // Text transform
-            if (/^(normal-case|uppercase|lowercase|capitalize)$/.test(cls)) {
-                newState.textTransform = cls;
+            if (/^(normal-case|uppercase|lowercase|capitalize)$/.test(baseClass)) {
+                newState.textTransform = baseClass;
             }
 
             // Text wrap (exact match to avoid catching text-* with brackets)
-            if (/^text-(wrap|nowrap|balance|pretty)$/.test(cls)) {
-                newState.textWrap = cls;
+            if (/^text-(wrap|nowrap|balance|pretty)$/.test(baseClass)) {
+                newState.textWrap = baseClass;
             }
 
             // Word break
-            if (/^break-(normal|all|keep)$/.test(cls)) {
-                newState.wordBreak = cls;
+            if (/^break-(normal|all|keep)$/.test(baseClass)) {
+                newState.wordBreak = baseClass;
             }
         });
 
         setState(newState);
-    }, [selectedData, editorRef]);
+    }, [selectedData, editorRef, fullPrefix]);
 
     const handleFontSizeChange = (value: string, unit?: string) => {
         const newValue = value || '';
@@ -252,30 +261,24 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // ✅ Extract color classes and remove them from processing
-        const colorClasses = classes.filter((c: string) => c.match(/^text-\[#/) || c.match(/^decoration-\[#/));
-        const classesWithoutColors = classes.filter((c: string) => !c.match(/^text-\[#/) && !c.match(/^decoration-\[#/));
+        // Build pattern to match old classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[\\d`
+            : `^text-\\[\\d`;
 
-        // Get all classes grouped by type (excluding colors)
-        const typographyClasses = getTypographyClassesByType(classesWithoutColors);
-
-        const updatedClasses: string[] = [];
-
-        if (newValue.trim()) {
-            // Add new font size
-            const newFontSizeClass = `text-[${newValue}${newUnit}]`;
-            updatedClasses.push(newFontSizeClass);
-        }
-
-        // Preserve all other non-fontSize classes
-        Object.keys(typographyClasses).forEach(type => {
-            if (type !== 'fontSize') {
-                updatedClasses.push(...typographyClasses[type]);
+        // Keep ALL classes except old fontSize classes with the same prefix
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c) && !c.includes('/')) {
+                return false; // Remove old font size
             }
+            return true;
         });
 
-        // ✅ Always add color classes back
-        updatedClasses.push(...colorClasses);
+        if (newValue.trim()) {
+            // Add new font size with the state prefix
+            const newFontSizeClass = `${fullPrefix}text-[${newValue}${newUnit}]`;
+            updatedClasses.push(newFontSizeClass);
+        }
 
         // ✅ Use setClass directly to avoid updateStyles conflicts
         component.setClass(updatedClasses);
@@ -296,38 +299,32 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // ✅ Extract color classes and remove them from processing
-        const colorClasses = classes.filter((c: string) => c.match(/^text-\[#/) || c.match(/^decoration-\[#/));
-        const classesWithoutColors = classes.filter((c: string) => !c.match(/^text-\[#/) && !c.match(/^decoration-\[#/));
+        // Build pattern to match old classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[`
+            : `^text-\\[`;
 
-        // Get all classes grouped by type (excluding colors)
-        const typographyClasses = getTypographyClassesByType(classesWithoutColors);
-
-        const updatedClasses: string[] = [];
-
-        // Preserve all non-fontSize classes
-        Object.keys(typographyClasses).forEach(type => {
-            if (type !== 'fontSize') {
-                updatedClasses.push(...typographyClasses[type]);
+        // Keep ALL classes except old fontSize/lineHeight classes with the same prefix
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old text-[ classes with same prefix
             }
+            return true;
         });
 
         if (newValue.trim() && state.fontSize.value.trim()) {
             // Add new line height combined with font size
-            const newLineHeightClass = `text-[${state.fontSize.value}${state.fontSize.unit}]/[${newValue}${newUnit}]`;
+            const newLineHeightClass = `${fullPrefix}text-[${state.fontSize.value}${state.fontSize.unit}]/[${newValue}${newUnit}]`;
             updatedClasses.push(newLineHeightClass);
         } else if (newValue.trim()) {
             // If only line height is set, still add it
-            const newLineHeightClass = `text-[1em]/[${newValue}${newUnit}]`;
+            const newLineHeightClass = `${fullPrefix}text-[1em]/[${newValue}${newUnit}]`;
             updatedClasses.push(newLineHeightClass);
         } else if (state.fontSize.value.trim()) {
             // Keep font size without line height
-            const newFontSizeClass = `text-[${state.fontSize.value}${state.fontSize.unit}]`;
+            const newFontSizeClass = `${fullPrefix}text-[${state.fontSize.value}${state.fontSize.unit}]`;
             updatedClasses.push(newFontSizeClass);
         }
-
-        // ✅ Always add color classes back
-        updatedClasses.push(...colorClasses);
 
         // ✅ Use setClass directly to avoid updateStyles conflicts
         component.setClass(updatedClasses);
@@ -348,28 +345,22 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // ✅ Extract color classes and remove them from processing
-        const colorClasses = classes.filter((c: string) => c.match(/^text-\[#/) || c.match(/^decoration-\[#/));
-        const classesWithoutColors = classes.filter((c: string) => !c.match(/^text-\[#/) && !c.match(/^decoration-\[#/));
+        // Build pattern to match old font-weight classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}font-`
+            : `^font-`;
 
-        // Get all classes grouped by type (excluding colors)
-        const typographyClasses = getTypographyClassesByType(classesWithoutColors);
-
-        const updatedClasses: string[] = [];
-
-        // Preserve all non-fontWeight classes
-        Object.keys(typographyClasses).forEach(type => {
-            if (type !== 'fontWeight') {
-                updatedClasses.push(...typographyClasses[type]);
+        // Keep ALL classes except old font-weight classes with the same prefix
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old font classes with same prefix
             }
+            return true;
         });
 
         if (value) {
-            updatedClasses.push(value);
+            updatedClasses.push(`${fullPrefix}${value}`);
         }
-
-        // ✅ Always add color classes back
-        updatedClasses.push(...colorClasses);
 
         // ✅ Use setClass directly to avoid updateStyles conflicts
         component.setClass(updatedClasses);
@@ -390,29 +381,23 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // ✅ Extract color classes and remove them from processing
-        const colorClasses = classes.filter((c: string) => c.match(/^text-\[#/) || c.match(/^decoration-\[#/));
-        const classesWithoutColors = classes.filter((c: string) => !c.match(/^text-\[#/) && !c.match(/^decoration-\[#/));
+        // Build pattern to match old tracking classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}tracking-\\[`
+            : `^tracking-\\[`;
 
-        // Get all classes grouped by type (excluding colors)
-        const typographyClasses = getTypographyClassesByType(classesWithoutColors);
-
-        const updatedClasses: string[] = [];
-
-        // Preserve all non-spacing classes
-        Object.keys(typographyClasses).forEach(type => {
-            if (type !== 'spacing') {
-                updatedClasses.push(...typographyClasses[type]);
+        // Keep ALL classes except old tracking classes with the same prefix
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old tracking classes with same prefix
             }
+            return true;
         });
 
         if (newValue.trim()) {
-            const newSpacingClass = `tracking-[${newValue}${newUnit}]`;
+            const newSpacingClass = `${fullPrefix}tracking-[${newValue}${newUnit}]`;
             updatedClasses.push(newSpacingClass);
         }
-
-        // ✅ Always add color classes back
-        updatedClasses.push(...colorClasses);
 
         // ✅ Use setClass directly to avoid updateStyles conflicts
         component.setClass(updatedClasses);
@@ -433,40 +418,35 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // ✅ Extract color classes and remove them from processing
-        const colorClasses = classes.filter((c: string) => c.match(/^text-\[#/) || c.match(/^decoration-\[#/));
-        const classesWithoutColors = classes.filter((c: string) => !c.match(/^text-\[#/) && !c.match(/^decoration-\[#/));
-
-        // Get all classes grouped by type (excluding colors)
-        const typographyClasses = getTypographyClassesByType(classesWithoutColors);
-
-        const updatedClasses: string[] = [];
-
-        // Map property to class type
-        const typeMap: Record<string, string> = {
-            align: 'align',
-            verticalAlign: 'verticalAlign',
-            fontStyle: 'fontStyle',
-            textTransform: 'textTransform',
-            textWrap: 'textWrap',
-            wordBreak: 'wordBreak',
+        // Define regex patterns for each property type
+        const propertyPatterns: Record<string, RegExp> = {
+            align: /^text-(left|center|right|justify)$/,
+            verticalAlign: /^align-(top|middle|bottom)$/,
+            fontStyle: /^(italic|underline|line-through|overline)$/,
+            textTransform: /^(normal-case|uppercase|lowercase|capitalize)$/,
+            textWrap: /^text-(wrap|nowrap|balance|pretty)$/,
+            wordBreak: /^break-(normal|all|keep)$/,
         };
 
-        const classType = typeMap[property];
+        const pattern = propertyPatterns[property];
 
-        // Preserve all non-current type classes
-        Object.keys(typographyClasses).forEach(type => {
-            if (type !== classType) {
-                updatedClasses.push(...typographyClasses[type]);
+        // Build pattern to match old classes with the SAME breakpoint/state prefix
+        const patternStr = pattern.source;
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}${patternStr}`
+            : `^${patternStr}`;
+
+        // Keep ALL classes except the old value for this property with same prefix
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old class with same prefix
             }
+            return true;
         });
 
         if (newValue) {
-            updatedClasses.push(newValue);
+            updatedClasses.push(`${fullPrefix}${newValue}`);
         }
-
-        // ✅ Always add color classes back
-        updatedClasses.push(...colorClasses);
 
         // ✅ Use setClass directly to avoid updateStyles conflicts
         component.setClass(updatedClasses);
@@ -481,10 +461,20 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         if (!component) return;
 
         const classes = component.getClasses() || [];
-        const newColorClass = `text-[${hex}]`;
+        const newColorClass = `${fullPrefix}text-[${hex}]`;
+
+        // Build pattern to match old text-[# classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[#`
+            : `^text-\\[#`;
 
         // ✅ Use direct setClass for color to avoid conflicts with other handlers
-        const updatedClasses = classes.filter((c: string) => !c.match(/^text-\[#/));
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old color class with same prefix
+            }
+            return true;
+        });
         updatedClasses.push(newColorClass);
         component.setClass(updatedClasses);
     };
@@ -498,10 +488,20 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         if (!component) return;
 
         const classes = component.getClasses() || [];
-        const newColorClass = `decoration-[${hex}]`;
+        const newColorClass = `${fullPrefix}decoration-[${hex}]`;
+
+        // Build pattern to match old decoration-[ classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}decoration-\\[#`
+            : `^decoration-\\[#`;
 
         // ✅ Use direct setClass for color to avoid conflicts with other handlers
-        const updatedClasses = classes.filter((c: string) => !c.match(/^decoration-\[#/));
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove old decoration class with same prefix
+            }
+            return true;
+        });
         updatedClasses.push(newColorClass);
         component.setClass(updatedClasses);
     };
@@ -523,8 +523,18 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
+        // Build pattern to match text-[# classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[#`
+            : `^text-\\[#`;
+
         // ✅ Use direct setClass to remove color
-        const updatedClasses = classes.filter((c: string) => !c.match(/^text-\[#/));
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove color class with same prefix
+            }
+            return true;
+        });
         component.setClass(updatedClasses);
 
         if (activeColorMode === 'text') {
@@ -541,8 +551,18 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
+        // Build pattern to match decoration-[ classes with the SAME breakpoint/state prefix
+        const oldPattern = fullPrefix
+            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}decoration-\\[#`
+            : `^decoration-\\[#`;
+
         // ✅ Use direct setClass to remove color
-        const updatedClasses = classes.filter((c: string) => !c.match(/^decoration-\[#/));
+        const updatedClasses = classes.filter((c: string) => {
+            if (new RegExp(oldPattern).test(c)) {
+                return false; // Remove decoration class with same prefix
+            }
+            return true;
+        });
         component.setClass(updatedClasses);
 
         if (activeColorMode === 'decoration') {
@@ -570,8 +590,8 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
                 <button
                     onClick={() => setActiveColorMode(activeColorMode === 'text' ? null : 'text')}
                     className={`w-full mx-auto flex items-center justify-start gap-2 border rounded p-1 transition-colors ${activeColorMode === 'text'
-                            ? 'bg-black/80 border-white/50'
-                            : 'bg-black/60 border-white/15 hover:border-white/30'
+                        ? 'bg-black/80 border-white/50'
+                        : 'bg-black/60 border-white/15 hover:border-white/30'
                         }`}
                 >
                     <div
@@ -598,8 +618,8 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
                 <button
                     onClick={() => setActiveColorMode(activeColorMode === 'decoration' ? null : 'decoration')}
                     className={`w-full mx-auto flex items-center justify-start gap-2 border rounded p-1 transition-colors ${activeColorMode === 'decoration'
-                            ? 'bg-black/80 border-white/50'
-                            : 'bg-black/60 border-white/15 hover:border-white/30'
+                        ? 'bg-black/80 border-white/50'
+                        : 'bg-black/60 border-white/15 hover:border-white/30'
                         }`}
                 >
                     <div
