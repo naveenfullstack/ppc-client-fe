@@ -266,18 +266,9 @@ function injectBlockIcons(
           let icon: IconType | null = null;
 
           // Match block by label text
-          if (labelText.includes('1 column')) icon = blockIconMap.col1;
-          else if (labelText.includes('2 columns')) icon = blockIconMap.col2;
-          else if (labelText.includes('3 columns')) icon = blockIconMap.col3;
-          else if (labelText.includes('2 col')) icon = blockIconMap.col23;
-          else if (labelText === 'section') icon = blockIconMap.section;
-          else if (labelText === 'divider') icon = blockIconMap.divider;
-          else if (labelText === 'text') icon = blockIconMap.text;
-          else if (labelText === 'link') icon = blockIconMap.link;
+           if (labelText.includes('container')) icon = blockIconMap.container;
           else if (labelText === 'button') icon = blockIconMap.button;
-          else if (labelText === 'image') icon = blockIconMap.image;
           else if (labelText === 'video') icon = blockIconMap.video;
-          else if (labelText === 'icon') icon = blockIconMap.icon;
           else if (labelText === 'map') icon = blockIconMap.map;
 
           if (icon) {
