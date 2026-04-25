@@ -10,6 +10,7 @@ import Borders from "./styles/borders";
 import Background from "./styles/background";
 import Transitions from "./styles/transitions";
 import Typography from "./styles/typography";
+import Effects from "./styles/effects";
 
 export default function RightPanel({ selectedData, editorRef, activeBreakpoint }: { selectedData: any, editorRef: any, activeBreakpoint?: any }) {
     const [active, setActive] = useState("styles");
@@ -82,6 +83,16 @@ export default function RightPanel({ selectedData, editorRef, activeBreakpoint }
             content: (
                 <>
                     <Transitions units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
+                </>
+            ),
+        },
+        {
+            id: "effects",
+            label: "Effects",
+            defaultOpen: false,
+            content: (
+                <>
+                    <Effects units={units} selectedData={selectedData} editorRef={editorRef} activeBreakpoint={activeBreakpoint} stateType={stateType} />
                 </>
             ),
         }
