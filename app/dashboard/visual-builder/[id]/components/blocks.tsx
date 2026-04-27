@@ -29,7 +29,7 @@ export default function BlocksTab({ editor }: { editor?: any }) {
     }, [searchTerm, blocksContainer]);
 
     return (
-        <>
+        <div className="h-[calc(100vh-16px)] overflow-hidden flex flex-col">
             <div className="flex items-center justify-between border-b border-white/15 pb-2 px-2">
                 <div><p className="text-xs font-semibold text-white">Blocks Library</p></div>
             </div>
@@ -37,13 +37,13 @@ export default function BlocksTab({ editor }: { editor?: any }) {
             {/* GrapesJS BlockManager container */}
             <div
                 id="gjs-block-manager"
-                className="overflow-y-auto max-w-[220px] h-[calc(100vh-220px)] p-2 gjs-block-manager"
+                className="overflow-y-auto w-[220px] h-[calc(100vh-220px)] p-2 gjs-block-manager"
                 style={{
                     scrollbarWidth: "thin",
                     scrollbarColor: "rgba(255,255,255,0.2) transparent",
                 }}
             />
 
-        </>
+        </div>
     );
 }

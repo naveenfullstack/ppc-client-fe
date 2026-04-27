@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import grapesjs from 'grapesjs';
 import { loadTemplates } from '../elements/templates';
-import { registerAllBlocks } from '../elements/blocks.config';
+import { registerAllBlocks, registerAllComponentTypes, getLabelToIdMap } from '../elements/blocks.config';
 import React from 'react';
 
 export type IconType = React.ReactNode | string; // React component or SVG string
@@ -121,25 +121,8 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
         // Register all blocks
         registerAllBlocks(editor);
 
-        // ✅ Define Button Component Type
-        editor.DomComponents.addType('button', {
-          isComponent: (el: any) => {
-            return el?.tagName === 'BUTTON';
-          },
-          model: {
-            defaults: {
-              tagName: () => 'button',
-              droppable: true,
-              draggable: true,
-              traits: [
-                { type: 'text', name: 'type', label: 'Type', value: 'button' },
-              ],
-            },
-          },
-          view: {
-            tagName: () => 'button',
-          },
-        });
+        // Register all component types dynamically from BLOCKS_CONFIG
+        registerAllComponentTypes(editor);
 
         // ✅ Auto-detect button tags when loading content
         editor.on('load', () => {
@@ -248,7 +231,8 @@ export function useGrapesJSEditor(options: UseGrapesJSEditorOptions = {}): UseGr
 }
 
 /**
- * Inject icons into rendered blocks
+ * Inject icons into rendered blocks dynamically
+ * Uses BLOCKS_CONFIG to map labels to block IDs, enabling automatic icon assignment
  * Supports both React components and SVG strings
  */
 function injectBlockIcons(
@@ -258,21 +242,20 @@ function injectBlockIcons(
   setTimeout(() => {
     const blockContainer = document.getElementById('gjs-block-manager');
     if (blockContainer) {
+      const labelToIdMap = getLabelToIdMap();
       const blockElements = blockContainer.querySelectorAll('.gjs-block');
+      
       blockElements.forEach((blockEl: any) => {
         const label = blockEl.querySelector('.gjs-block-label');
         if (label && !blockEl.querySelector('svg')) {
           const labelText = label.textContent?.toLowerCase() || '';
-          let icon: IconType | null = null;
-
-          // Match block by label text
-           if (labelText.includes('container')) icon = blockIconMap.container;
-          else if (labelText === 'button') icon = blockIconMap.button;
-          else if (labelText === 'video') icon = blockIconMap.video;
-          else if (labelText === 'map') icon = blockIconMap.map;
-
-          if (icon) {
-            renderIcon(blockEl, label, icon);
+          
+          // Dynamically find block ID from label using config mapping
+          const blockId = labelToIdMap[labelText];
+          
+          // Get icon from blockIconMap using block ID
+          if (blockId && blockIconMap[blockId]) {
+            renderIcon(blockEl, label, blockIconMap[blockId]);
           }
         }
       });

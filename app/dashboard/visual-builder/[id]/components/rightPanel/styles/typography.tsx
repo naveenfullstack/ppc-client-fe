@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useStates } from '../../../hook/useStates';
-import { Chrome } from '@uiw/react-color';
 import { IoMdClose } from "react-icons/io";
+import ColorPicker from '@/shared/components/globalComponents/colorPicker';
 
 interface TypographyState {
     fontSize: { value: string; unit: string };
@@ -17,12 +17,14 @@ interface TypographyState {
     textWrap: string;
     wordBreak: string;
     textColor: string;
+    textOpacity: number;
     decorationColor: string;
+    decorationOpacity: number;
 }
 
 export default function Typography({ units, selectedData, editorRef, activeBreakpoint, stateType }: { units: string[], selectedData: any, editorRef: any, activeBreakpoint?: any, stateType: string }) {
     const { getBreakpointPrefix } = useStates();
-    
+
     // Get the full prefix (breakpoint + state)
     const fullPrefix = getBreakpointPrefix(activeBreakpoint, stateType);
 
@@ -38,7 +40,9 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         textWrap: '',
         wordBreak: '',
         textColor: '',
+        textOpacity: 100,
         decorationColor: '',
+        decorationOpacity: 100,
     });
 
     const [activeColorMode, setActiveColorMode] = useState<'text' | 'decoration' | null>(null);
@@ -48,10 +52,10 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         // Font size: text-[digits+unit] (numeric only, no #)
         if (/^text-\[\d/.test(cls) && !cls.includes('#')) return 'fontSize';
 
-        // Text color: text-[#...]
+        // Text color: text-[#...] or text-[#...]/[...%]
         if (/^text-\[#/.test(cls)) return 'textColor';
 
-        // Decoration color: decoration-[#...]
+        // Decoration color: decoration-[#...] or decoration-[#...]/[...%]
         if (/^decoration-\[#/.test(cls)) return 'decorationColor';
 
         // Font weight
@@ -130,7 +134,9 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
             textWrap: '',
             wordBreak: '',
             textColor: '',
+            textOpacity: 100,
             decorationColor: '',
+            decorationOpacity: 100,
         };
 
         classes.forEach((cls: string) => {
@@ -178,20 +184,24 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
                 }
             }
 
-            // Text color: text-[#...]
-            // Only process if it's a color class, not font size
+            // Text color: text-[#...] or text-[#...]/[...%]
+            // Extract color and opacity
             if (baseClass.startsWith('text-[#')) {
-                const colorMatch = baseClass.match(/^text-\[([^\]]+)\]$/);
-                if (colorMatch) {
-                    newState.textColor = colorMatch[1];
+                // Match format: text-[#XXXXXX] or text-[#XXXXXX]/[N%]
+                const fullMatch = baseClass.match(/^text-\[(#[0-9a-f]{6})\](?:\/\[(\d+)%\])?$/i);
+                if (fullMatch) {
+                    newState.textColor = fullMatch[1].toLowerCase();
+                    newState.textOpacity = fullMatch[2] ? parseInt(fullMatch[2]) : 100;
                 }
             }
 
-            // Decoration color: decoration-[#...]
-            if (baseClass.startsWith('decoration-[')) {
-                const decorationMatch = baseClass.match(/^decoration-\[([^\]]+)\]$/);
-                if (decorationMatch && decorationMatch[1].startsWith('#')) {
-                    newState.decorationColor = decorationMatch[1];
+            // Decoration color: decoration-[#...] or decoration-[#...]/[...%]
+            if (baseClass.startsWith('decoration-[#')) {
+                // Match format: decoration-[#XXXXXX] or decoration-[#XXXXXX]/[N%]
+                const fullMatch = baseClass.match(/^decoration-\[(#[0-9a-f]{6})\](?:\/\[(\d+)%\])?$/i);
+                if (fullMatch) {
+                    newState.decorationColor = fullMatch[1].toLowerCase();
+                    newState.decorationOpacity = fullMatch[2] ? parseInt(fullMatch[2]) : 100;
                 }
             }
 
@@ -452,70 +462,71 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
         component.setClass(updatedClasses);
     };
 
-    const handleTextColorChange = (color: any) => {
-        const hex = color.hex;
-        setState(prev => ({ ...prev, textColor: hex }));
+    const handleTextColorChange = (hex: string, rgba: any) => {
+        const lowerHex = hex.toLowerCase(); // Keep hex lowercase
+        const opacity = rgba.a; // Already 0-100 from color picker
+        setState(prev => ({ ...prev, textColor: lowerHex, textOpacity: opacity }));
+        updateTextColorClass(lowerHex, opacity);
+    };
 
-        if (!editorRef?.current) return;
+    const updateTextColorClass = (hex: string, opacity: number) => {
+        if (!editorRef?.current || !hex) return;
         const component = editorRef.current.getSelected();
         if (!component) return;
 
         const classes = component.getClasses() || [];
-        const newColorClass = `${fullPrefix}text-[${hex}]`;
+        const newColorClass = opacity < 100
+            ? `${fullPrefix}text-[${hex}]/[${opacity}%]`
+            : `${fullPrefix}text-[${hex}]`;
 
-        // Build pattern to match old text-[# classes with the SAME breakpoint/state prefix
-        const oldPattern = fullPrefix
-            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[#`
-            : `^text-\\[#`;
+        // Build pattern to match old text-[#...] classes (with or without opacity) with the SAME breakpoint/state prefix
+        const escapedPrefix = fullPrefix.replace(/[[\]]/g, '\\$&');
+        const oldPattern = new RegExp(`^${escapedPrefix}text-\\[#[0-9a-f]{6}\\](?:\\\/\\[\\d+%\\])?$`, 'i');
 
         // ✅ Use direct setClass for color to avoid conflicts with other handlers
-        const updatedClasses = classes.filter((c: string) => {
-            if (new RegExp(oldPattern).test(c)) {
-                return false; // Remove old color class with same prefix
-            }
-            return true;
-        });
+        const updatedClasses = classes.filter((c: string) => !oldPattern.test(c));
         updatedClasses.push(newColorClass);
         component.setClass(updatedClasses);
     };
 
-    const handleDecorationColorChange = (color: any) => {
-        const hex = color.hex;
-        setState(prev => ({ ...prev, decorationColor: hex }));
+    const handleDecorationColorChange = (hex: string, rgba: any) => {
+        const lowerHex = hex.toLowerCase(); // Keep hex lowercase
+        const opacity = rgba.a; // Already 0-100 from color picker
+        setState(prev => ({ ...prev, decorationColor: lowerHex, decorationOpacity: opacity }));
+        updateDecorationColorClass(lowerHex, opacity);
+    };
 
-        if (!editorRef?.current) return;
+    const updateDecorationColorClass = (hex: string, opacity: number) => {
+        if (!editorRef?.current || !hex) return;
         const component = editorRef.current.getSelected();
         if (!component) return;
 
         const classes = component.getClasses() || [];
-        const newColorClass = `${fullPrefix}decoration-[${hex}]`;
+        const newColorClass = opacity < 100
+            ? `${fullPrefix}decoration-[${hex}]/[${opacity}%]`
+            : `${fullPrefix}decoration-[${hex}]`;
 
-        // Build pattern to match old decoration-[ classes with the SAME breakpoint/state prefix
-        const oldPattern = fullPrefix
-            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}decoration-\\[#`
-            : `^decoration-\\[#`;
+        // Build pattern to match old decoration-[#...] classes (with or without opacity) with the SAME breakpoint/state prefix
+        const escapedPrefix = fullPrefix.replace(/[[\]]/g, '\\$&');
+        const oldPattern = new RegExp(`^${escapedPrefix}decoration-\\[#[0-9a-f]{6}\\](?:\\\/\\[\\d+%\\])?$`, 'i');
 
         // ✅ Use direct setClass for color to avoid conflicts with other handlers
-        const updatedClasses = classes.filter((c: string) => {
-            if (new RegExp(oldPattern).test(c)) {
-                return false; // Remove old decoration class with same prefix
-            }
-            return true;
-        });
+        const updatedClasses = classes.filter((c: string) => !oldPattern.test(c));
         updatedClasses.push(newColorClass);
         component.setClass(updatedClasses);
     };
 
-    const handleColorPickerChange = (color: any) => {
+    const handleColorPickerChange = (hex: string, rgba: any) => {
+        const lowerHex = hex.toLowerCase(); // Keep hex lowercase
         if (activeColorMode === 'text') {
-            handleTextColorChange(color);
+            handleTextColorChange(lowerHex, rgba);
         } else if (activeColorMode === 'decoration') {
-            handleDecorationColorChange(color);
+            handleDecorationColorChange(lowerHex, rgba);
         }
     };
 
     const handleRemoveTextColor = () => {
-        setState(prev => ({ ...prev, textColor: '' }));
+        setState(prev => ({ ...prev, textColor: '', textOpacity: 100 }));
 
         if (!editorRef?.current) return;
         const component = editorRef.current.getSelected();
@@ -523,18 +534,12 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // Build pattern to match text-[# classes with the SAME breakpoint/state prefix
-        const oldPattern = fullPrefix
-            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}text-\\[#`
-            : `^text-\\[#`;
+        // Build pattern to match text-[#...] classes (with or without opacity) with the SAME breakpoint/state prefix
+        const escapedPrefix = fullPrefix.replace(/[[\]]/g, '\\$&');
+        const oldPattern = new RegExp(`^${escapedPrefix}text-\\[#[0-9a-f]{6}\\](?:\\\/\\[\\d+%\\])?$`, 'i');
 
         // ✅ Use direct setClass to remove color
-        const updatedClasses = classes.filter((c: string) => {
-            if (new RegExp(oldPattern).test(c)) {
-                return false; // Remove color class with same prefix
-            }
-            return true;
-        });
+        const updatedClasses = classes.filter((c: string) => !oldPattern.test(c));
         component.setClass(updatedClasses);
 
         if (activeColorMode === 'text') {
@@ -543,7 +548,7 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
     };
 
     const handleRemoveDecorationColor = () => {
-        setState(prev => ({ ...prev, decorationColor: '' }));
+        setState(prev => ({ ...prev, decorationColor: '', decorationOpacity: 100 }));
 
         if (!editorRef?.current) return;
         const component = editorRef.current.getSelected();
@@ -551,18 +556,12 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
 
         const classes = component.getClasses() || [];
 
-        // Build pattern to match decoration-[ classes with the SAME breakpoint/state prefix
-        const oldPattern = fullPrefix
-            ? `^${fullPrefix.replace(/[[\]]/g, '\\$&')}decoration-\\[#`
-            : `^decoration-\\[#`;
+        // Build pattern to match decoration-[#...] classes (with or without opacity) with the SAME breakpoint/state prefix
+        const escapedPrefix = fullPrefix.replace(/[[\]]/g, '\\$&');
+        const oldPattern = new RegExp(`^${escapedPrefix}decoration-\\[#[0-9a-f]{6}\\](?:\\\/\\[\\d+%\\])?$`, 'i');
 
         // ✅ Use direct setClass to remove color
-        const updatedClasses = classes.filter((c: string) => {
-            if (new RegExp(oldPattern).test(c)) {
-                return false; // Remove decoration class with same prefix
-            }
-            return true;
-        });
+        const updatedClasses = classes.filter((c: string) => !oldPattern.test(c));
         component.setClass(updatedClasses);
 
         if (activeColorMode === 'decoration') {
@@ -596,10 +595,15 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
                 >
                     <div
                         className={`w-4 h-4 rounded border-white/15`}
-                        style={{ backgroundColor: state.textColor || '#ffffff' }}
+                        style={{ backgroundColor: state.textColor || '#ffffff', opacity: state.textOpacity / 100 }}
                     />
-                    <p className="text-sm">{state.textColor || '#ffffff'}</p>
+                    <div className="flex flex-col text-left">
+                        <p className="text-sm">{state.textColor || '#ffffff'}</p>
+                        {state.textOpacity < 100 && <p className="text-xs text-gray-400"></p>}
+                    </div>
                 </button>
+
+
             </div>
 
             <div className="space-y-2">
@@ -624,18 +628,22 @@ export default function Typography({ units, selectedData, editorRef, activeBreak
                 >
                     <div
                         className={`w-4 h-4 rounded border-white/15`}
-                        style={{ backgroundColor: state.decorationColor || '#ffffff' }}
+                        style={{ backgroundColor: state.decorationColor || '#ffffff', opacity: state.decorationOpacity / 100 }}
                     />
-                    <p className="text-sm">{state.decorationColor || '#ffffff'}</p>
+                    <div className="flex flex-col text-left">
+                        <p className="text-sm">{state.decorationColor || '#ffffff'}</p>
+                        {state.decorationOpacity < 100 && <p className="text-xs text-gray-400"></p>}
+                    </div>
                 </button>
+
+
             </div>
 
             {activeColorMode && (
-                <div className='my-3 mb-1 col-span-2'>
-                    <Chrome
-                        color={activeColorMode === 'text' ? (state.textColor || '#ffffff') : (state.decorationColor || '#ffffff')}
+                <div className='m-1 col-span-2'>
+                    <ColorPicker
+                        initialColor={activeColorMode === 'text' ? (state.textColor || '#ffffff') : (state.decorationColor || '#ffffff')}
                         onChange={handleColorPickerChange}
-                        style={{ backgroundColor: 'black', width: '100%' }}
                     />
                 </div>
             )}

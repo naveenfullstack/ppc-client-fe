@@ -5,6 +5,8 @@ import { MdOutlineAlignHorizontalLeft, MdOutlineAlignHorizontalRight, MdOutlineA
 
 const DISPLAY_CLASSES = ['block', 'inline', 'inline-block', 'flex', 'grid', 'hidden'];
 const POSITION_CLASSES = ['static', 'fixed', 'absolute', 'relative', 'sticky'];
+const GRID_COLS_CLASSES = ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5', 'grid-cols-6', 'grid-cols-7', 'grid-cols-8', 'grid-cols-9', 'grid-cols-10', 'grid-cols-11', 'grid-cols-12'];
+const COL_SPAN_CLASSES = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-6', 'col-span-7', 'col-span-8', 'col-span-9', 'col-span-10', 'col-span-11', 'col-span-12'];
 const FLEX_RELATED_CLASSES = ['flex-row', 'flex-col', 'flex-row-reverse', 'flex-col-reverse', 'flex-wrap', 'flex-wrap-reverse', 'flex-nowrap', 'justify-start', 'justify-end', 'justify-center', 'justify-between', 'justify-around', 'justify-evenly', 'items-start', 'items-end', 'items-center', 'items-baseline', 'items-stretch'];
 
 const JUSTIFY_CONTENT_CLASSES = ['justify-start', 'justify-center', 'justify-end', 'justify-between', 'justify-around', 'justify-evenly'];
@@ -157,10 +159,14 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
         setPositionValue(foundPosition);
 
         // Find grid-related classes
-        const gridColsClass = cleanedClasses.find(c => c.startsWith("grid-cols-["));
-        const gridSpanClass = cleanedClasses.find(c => c.startsWith("col-span-["));
-        setGridColumns(gridColsClass ? extractValue(gridColsClass) : "");
-        setGridSpan(gridSpanClass ? extractValue(gridSpanClass) : "");
+        const gridColsClass = cleanedClasses.find(c => GRID_COLS_CLASSES.some(gc => c.includes(gc)));
+        const gridSpanClass = cleanedClasses.find(c => c.startsWith("col-span-"));
+        
+        // Extract number from grid-cols-{number}
+        const gridColsValue = gridColsClass ? gridColsClass.match(/grid-cols-(\d+)/)?.[1] || "" : "";
+        
+        setGridColumns(gridColsValue);
+        setGridSpan(gridSpanClass ? gridSpanClass.match(/col-span-(\d+)/)?.[1] || "" : "");
 
         // Find flex-related classes
         const flexWrapClass = cleanedClasses.find(c => c.startsWith("flex-wrap") || c.startsWith("flex-nowrap") || c.startsWith("flex-wrap-reverse"));
@@ -293,29 +299,28 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
 
         const bpPrefix = getBreakpointPrefix(activeBreakpoint, stateType || "state");
         const stylesToAdd: string[] = [];
-        const prefixesToRemove: string[] = [];
+        const simpleClassesToRemove: string[] = [];
 
         const columnsValue = cols !== undefined ? cols : gridColumns;
         const spanValue = span !== undefined ? span : gridSpan;
 
+        // Handle grid columns
         if (columnsValue) {
-            stylesToAdd.push(`${bpPrefix}grid-cols-[${columnsValue}]`);
-            prefixesToRemove.push('grid-cols');
-        } else {
-            prefixesToRemove.push('grid-cols');
+            stylesToAdd.push(`${bpPrefix}grid-cols-${columnsValue}`);
         }
+        // Always remove all old grid-cols classes
+        simpleClassesToRemove.push(...GRID_COLS_CLASSES);
 
+        // Handle col-span - remove all old col-span classes first, then add new one
+        simpleClassesToRemove.push(...COL_SPAN_CLASSES);
         if (spanValue) {
-            stylesToAdd.push(`${bpPrefix}col-span-[${spanValue}]`);
-            prefixesToRemove.push('col-span');
-        } else {
-            prefixesToRemove.push('col-span');
+            stylesToAdd.push(`${bpPrefix}col-span-${spanValue}`);
         }
 
         updateStyles({
             elementId: selectedData.elementId,
             stylesToAdd,
-            prefixesToRemove
+            simpleClassesToRemove
         });
     };
 
@@ -509,7 +514,7 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
             </div>
 
             {/* Grid Section - Only visible when grid display is selected */}
-            {displayValue === 'grid' && (
+            {displayValue === 'grid' && selectedData?.elementId && (
                 <div className="px-2 pb-2">
                     <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-2">
@@ -542,6 +547,27 @@ export default function Display({ units, selectedData, editorRef, activeBreakpoi
                                     placeholder="0"
                                 />
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Grid Span Section - Visible when element selected but NOT in grid display mode */}
+            {displayValue !== 'grid' && selectedData?.elementId && (
+                <div className="px-2 pb-2">
+                    <div className="space-y-2">
+                        <p className="text-xs">Grid Span</p>
+                        <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded p-1 border-white/15 w-full">
+                            <input
+                                value={gridSpan}
+                                onChange={(e) => {
+                                    setGridSpan(e.target.value);
+                                    applyGridChanges(gridColumns, e.target.value);
+                                }}
+                                className="outline-none w-[68px]"
+                                type="number"
+                                placeholder="0"
+                            />
                         </div>
                     </div>
                 </div>

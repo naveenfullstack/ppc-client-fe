@@ -540,9 +540,6 @@ button.gjs-btn:not(.gjs-btn-prim):hover {
     width: 28px;
     height: 28px;
     margin-bottom: 4px;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    fill: none;
 }
 
 #gjs-block-manager .gjs-block .gjs-block-svg {

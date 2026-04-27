@@ -15,12 +15,19 @@ import { IoHomeOutline, IoLayersOutline, IoCopyOutline, IoImageOutline, IoEyeOut
 import { AiOutlineApi } from "react-icons/ai";
 import { BsFiletypeCss, BsLayoutSidebarInset } from "react-icons/bs";
 import { MdMenuOpen, MdSend, MdOutlineAddCard } from "react-icons/md";
-import { RiArrowGoBackFill, RiArrowGoForwardFill, RiFunctions } from "react-icons/ri";
+import { RiArrowGoBackFill, RiArrowGoForwardFill, RiFunctions, RiRectangleLine, RiHeading } from "react-icons/ri";
 import Link from "next/link";
 import { BiSolidMap } from "react-icons/bi";
 import { useGrapesJSEditor } from "./hook/useGrapesJSEditor";
 import { LuVariable } from "react-icons/lu";
-import { IoMdAdd } from "react-icons/io";
+import { IoMdAdd , IoIosRadioButtonOff, IoIosCheckboxOutline } from "react-icons/io";
+import { CiTextAlignLeft } from "react-icons/ci";
+import { IoListOutline, IoLogoYoutube  } from "react-icons/io5";
+import { TfiLayoutLineSolid ,TfiLayoutColumn2 , TfiLayoutColumn3 , TfiLayoutColumn4, TfiLayoutSidebarLeft, TfiLayoutSidebarRight } from "react-icons/tfi";
+import { RiInputField } from "react-icons/ri";
+import { RxSection } from "react-icons/rx";
+import { TbForms } from "react-icons/tb";
+import { CiVideoOn } from "react-icons/ci";
 
 
 // Type definition for code state
@@ -76,11 +83,27 @@ function WebsiteEditPageContent() {
     // Block icons mapping - supports both React icons and SVG strings
     // Memoized to prevent re-initialization of GrapesJS on every component render
     const blockIconMap = useMemo(() => ({
-        container: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>',
-        video:
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M8 12l6-4v8z" fill="currentColor" stroke="none"/></svg>',
+        container: <RiRectangleLine />,
+        section: <RxSection />,
+        col2: <TfiLayoutColumn2 />,
+        mergecol2: <TfiLayoutSidebarLeft />,
+        mergecol2left: <TfiLayoutSidebarRight />,
+        col3: <TfiLayoutColumn3 />,
+        col4: <TfiLayoutColumn4 />,
+        heading: <RiHeading />,
+        paragraph: <CiTextAlignLeft />,
+        list: <IoListOutline />,
+        image: <svg viewBox="0 0 24 24"><path d="M19,19H5V5H19M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M13.96,12.29L11.21,15.83L9.25,13.47L6.5,17H17.5L13.96,12.29Z"></path></svg>,
+        youtube: <IoLogoYoutube />,
         map: <BiSolidMap />,
-        button: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22 9c0-.6-.5-1-1.3-1H3.4C2.5 8 2 8.4 2 9v6c0 .6.5 1 1.3 1h17.4c.8 0 1.3-.4 1.3-1V9zm-1 6H3V9h18v6z"></path><path d="M4 11.5h16v1H4z"></path></svg>`
+        button: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22 9c0-.6-.5-1-1.3-1H3.4C2.5 8 2 8.4 2 9v6c0 .6.5 1 1.3 1h17.4c.8 0 1.3-.4 1.3-1V9zm-1 6H3V9h18v6z"></path><path d="M4 11.5h16v1H4z"></path></svg>`,
+        divider : <TfiLayoutLineSolid  />,
+        input: <RiInputField />,
+        textarea : <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M22 7.5c0-.9-.5-1.5-1.3-1.5H3.4C2.5 6 2 6.6 2 7.5v9c0 .9.5 1.5 1.3 1.5h17.4c.8 0 1.3-.6 1.3-1.5v-9zM21 17H3V7h18v10z"></path><path d="M4 8h1v4H4zM19 7h1v10h-1zM20 8h1v1h-1zM20 15h1v1h-1z"></path></svg>,
+        radio: <IoIosRadioButtonOff />,
+        checkbox: <IoIosCheckboxOutline  />,
+        form : <TbForms />,
+        video : <CiVideoOn />
     }), []);
 
     // Initialize GrapesJS editor using unified custom hook
@@ -719,7 +742,6 @@ function WebsiteEditPageContent() {
                                     <div className="flex items-center justify-between border-b border-white/15 pb-2 px-2 mb-2">
                                         <p className="text-xs font-semibold text-white">Styles</p>
                                     </div>
-                                    <div id="styles-container" className="max-w-[220px] text-xs" />
                                 </div>
                             )}
                         </div>
