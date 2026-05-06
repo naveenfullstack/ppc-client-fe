@@ -23,6 +23,8 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
     const [outlineStyle, setOutlineStyle] = useState('');
     const [outlineWidth, setOutlineWidth] = useState('');
     const [outlineWidthUnit, setOutlineWidthUnit] = useState('px');
+    const [objectPosition, setObjectPosition] = useState('');
+    const [objectFit, setObjectFit] = useState('');
 
     // Color states
     const [accentColor, setAccentColor] = useState('');
@@ -66,6 +68,8 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
         setOutlineStyle('');
         setOutlineWidth('');
         setOutlineWidthUnit('px');
+        setObjectPosition('');
+        setObjectFit('');
         setAccentColor('');
         setOutlineColor('');
         setActiveColorMode(null);
@@ -87,6 +91,8 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
             setOutlineStyle('');
             setOutlineWidth('');
             setOutlineWidthUnit('px');
+            setObjectPosition('');
+            setObjectFit('');
             setAccentColor('');
             setOutlineColor('');
             return;
@@ -155,6 +161,33 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
             return stripped.startsWith('outline-[#');
         });
 
+        // Find object-position classes (object-top-left, object-top, object-center, etc.)
+        const objectPositionClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return [
+                'object-top-left',
+                'object-top',
+                'object-top-right',
+                'object-left',
+                'object-center',
+                'object-right',
+                'object-bottom-left',
+                'object-bottom',
+                'object-bottom-right',
+            ].includes(stripped);
+        });
+
+        // Find object-fit classes (object-contain, object-cover, object-fill, object-none)
+        const objectFitClass = filteredClasses.find(c => {
+            const stripped = stripBreakpointPrefix(c);
+            return [
+                'object-contain',
+                'object-cover',
+                'object-fill',
+                'object-none',
+            ].includes(stripped);
+        });
+
         // Helper to extract hex color from bracket notation like "accent-[#ffffff]"
         const extractHexColor = (className: string): string => {
             const match = className.match(/\[(#[a-fA-F0-9]{3,8})\]$/);
@@ -183,6 +216,12 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
             setOutlineWidth('');
             setOutlineWidthUnit('px');
         }
+
+        // Load object position
+        setObjectPosition(objectPositionClass ? stripBreakpointPrefix(objectPositionClass) : '');
+
+        // Load object fit
+        setObjectFit(objectFitClass ? stripBreakpointPrefix(objectFitClass) : '');
 
         // Load accent color
         if (accentColorClass) {
@@ -283,6 +322,27 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
             // Cursor has many options, remove all cursor- prefixed classes
             const classes = getTailwindClasses(selectedData.elementId);
             simpleClassesToRemove = classes.filter(c => stripBreakpointPrefix(c).startsWith('cursor-'));
+        } else if (property === 'object-position') {
+            // Remove only object-position classes, NOT object-fit classes
+            simpleClassesToRemove = [
+                `${fullPrefix}object-top-left`,
+                `${fullPrefix}object-top`,
+                `${fullPrefix}object-top-right`,
+                `${fullPrefix}object-left`,
+                `${fullPrefix}object-center`,
+                `${fullPrefix}object-right`,
+                `${fullPrefix}object-bottom-left`,
+                `${fullPrefix}object-bottom`,
+                `${fullPrefix}object-bottom-right`,
+            ];
+        } else if (property === 'object-fit') {
+            // Remove only object-fit classes, NOT object-position classes
+            simpleClassesToRemove = [
+                `${fullPrefix}object-contain`,
+                `${fullPrefix}object-cover`,
+                `${fullPrefix}object-fill`,
+                `${fullPrefix}object-none`,
+            ];
         }
 
         updateStyles({
@@ -775,6 +835,45 @@ export default function Effects({ units, selectedData, editorRef, activeBreakpoi
                                     {unit}
                                 </option>
                             ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="space-y-2 col-span-1">
+                    <p className="text-xs">Object Position</p>
+                    <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded border-white/15 w-full">
+                        <select
+                            value={objectPosition}
+                            onChange={(e) => handleSelectChange(e.target.value, 'object-position', setObjectPosition, objectPosition)}
+                            className={`text-xs cursor-pointer p-1 bg-transparent border-0 outline-none w-full text-gray-400 hover:text-white/60`}
+                        >
+                            <option value="" className="bg-[#18181B] text-white">Select</option>
+                            <option value="object-top-left" className="bg-[#18181B] text-white">Top Left</option>
+                            <option value="object-top" className="bg-[#18181B] text-white">Top</option>
+                            <option value="object-top-right" className="bg-[#18181B] text-white">Top Right</option>
+                            <option value="object-left" className="bg-[#18181B] text-white">Left</option>
+                            <option value="object-center" className="bg-[#18181B] text-white">Center</option>
+                            <option value="object-right" className="bg-[#18181B] text-white">Right</option>
+                            <option value="object-bottom-left" className="bg-[#18181B] text-white">Bottom Left</option>
+                            <option value="object-bottom" className="bg-[#18181B] text-white">Bottom</option>
+                            <option value="object-bottom-right" className="bg-[#18181B] text-white">Bottom Right</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div className="space-y-2 col-span-1">
+                    <p className="text-xs">Object Fit</p>
+                    <div className="w-full mx-auto flex items-center justify-between border bg-black/60 rounded border-white/15 w-full">
+                        <select
+                            value={objectFit}
+                            onChange={(e) => handleSelectChange(e.target.value, 'object-fit', setObjectFit, objectFit)}
+                            className={`text-xs cursor-pointer p-1 bg-transparent border-0 outline-none w-full text-gray-400 hover:text-white/60`}
+                        >
+                            <option value="" className="bg-[#18181B] text-white">Select</option>
+                            <option value="object-contain" className="bg-[#18181B] text-white">Contain</option>
+                            <option value="object-cover" className="bg-[#18181B] text-white">Cover</option>
+                            <option value="object-fill" className="bg-[#18181B] text-white">Fill</option>
+                            <option value="object-none" className="bg-[#18181B] text-white">None</option>
                         </select>
                     </div>
                 </div>

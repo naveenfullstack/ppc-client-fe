@@ -164,13 +164,6 @@ export const BLOCKS_CONFIG: BlockConfig[] = [
     path: '/basic',
   },
   {
-    id: 'map',
-    label: 'Map',
-    category: 'BASIC',
-    path: '/basic',
-    content: () => templates.map,
-  },
-  {
     id: 'button',
     label: 'Button',
     category: 'BASIC',
@@ -181,6 +174,16 @@ export const BLOCKS_CONFIG: BlockConfig[] = [
       droppable: false,
       draggable: true,
     },
+  },
+  {
+    id: 'table',
+    label: 'Table',
+    category: 'BASIC',
+    content: () => templates.table,
+    component: {
+      tagName: 'table',
+    },
+    path: '/basic',
   },
   {
     id: 'image',
@@ -205,7 +208,24 @@ export const BLOCKS_CONFIG: BlockConfig[] = [
     category: 'MEDIA',
     content: () => templates.video,
     path: '/media',
-  }
+    component: {
+      tagName: 'video',
+    },
+  },
+  {
+    id: 'map',
+    label: 'Map',
+    category: 'ADVANCED',
+    path: '/advanced',
+    content: () => templates.map,
+  },
+  {
+    id: 'iframe',
+    label: 'iFrame',
+    category: 'ADVANCED',
+    content: () => templates.iframe,
+    path: '/advanced',
+  },
 ];
 
 /**
@@ -225,36 +245,54 @@ export function registerAllBlocks(editor: any) {
  * Register all component types dynamically from BLOCKS_CONFIG
  * This eliminates the need for hardcoded editor.DomComponents.addType() calls
  * New blocks added to BLOCKS_CONFIG automatically get component type support
+ * 
+ * IMPORTANT: Specific component types (with isComponent functions) are registered FIRST
+ * to ensure they have priority in detection (e.g., video before generic div)
  */
 export function registerAllComponentTypes(editor: any) {
+  // First pass: Register specific component types (with isComponent functions)
   BLOCKS_CONFIG.forEach((block) => {
-    if (block.component) {
-      const componentConfig: any = {
-        isComponent: block.component.isComponent || (() => false),
-        model: {
-          defaults: {
-            tagName: block.component.tagName || 'div',
-            droppable: block.component.droppable ?? true,
-            draggable: block.component.draggable ?? true,
-          },
-        },
-      };
-
-      // Add traits if defined
-      if (block.component.traits) {
-        componentConfig.model.defaults.traits = block.component.traits;
-      }
-
-      // Add view if tagName is a function
-      if (typeof block.component.tagName === 'function') {
-        componentConfig.view = {
-          tagName: block.component.tagName,
-        };
-      }
-
-      editor.DomComponents.addType(block.id, componentConfig);
+    if (block.component && block.component.isComponent) {
+      registerComponentType(editor, block);
     }
   });
+
+  // Second pass: Register generic component types (without isComponent functions)
+  BLOCKS_CONFIG.forEach((block) => {
+    if (block.component && !block.component.isComponent) {
+      registerComponentType(editor, block);
+    }
+  });
+}
+
+/**
+ * Helper function to register a single component type
+ */
+function registerComponentType(editor: any, block: BlockConfig) {
+  const componentConfig: any = {
+    isComponent: block.component?.isComponent || (() => false),
+    model: {
+      defaults: {
+        tagName: block.component?.tagName || 'div',
+        droppable: block.component?.droppable ?? true,
+        draggable: block.component?.draggable ?? true,
+      },
+    },
+  };
+
+  // Add traits if defined
+  if (block.component?.traits) {
+    componentConfig.model.defaults.traits = block.component.traits;
+  }
+
+  // Add view if tagName is a function
+  if (typeof block.component?.tagName === 'function') {
+    componentConfig.view = {
+      tagName: block.component.tagName,
+    };
+  }
+
+  editor.DomComponents.addType(block.id, componentConfig);
 }
 
 /**

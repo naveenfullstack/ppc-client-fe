@@ -28,6 +28,8 @@ import { RiInputField } from "react-icons/ri";
 import { RxSection } from "react-icons/rx";
 import { TbForms } from "react-icons/tb";
 import { CiVideoOn } from "react-icons/ci";
+import { FiMonitor } from "react-icons/fi";
+import { RxTable } from "react-icons/rx";
 
 
 // Type definition for code state
@@ -103,7 +105,9 @@ function WebsiteEditPageContent() {
         radio: <IoIosRadioButtonOff />,
         checkbox: <IoIosCheckboxOutline  />,
         form : <TbForms />,
-        video : <CiVideoOn />
+        video : <CiVideoOn />,
+        iframe : <FiMonitor />,
+        table : <RxTable />
     }), []);
 
     // Initialize GrapesJS editor using unified custom hook
