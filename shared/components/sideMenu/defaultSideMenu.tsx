@@ -9,12 +9,11 @@ import { useRouter } from "next/navigation";
 import { FiDatabase } from "react-icons/fi";
 import { MdLockOutline } from "react-icons/md";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
-import { useSubscription } from "@/shared/hooks/useSubscription";
-import { APP_IDS } from "@/shared/config/apps";
 import { useState, useEffect } from "react";
 import Cookies from "js-cookie";
 import { TbWorldWww } from "react-icons/tb";
 import { FaRegClock } from "react-icons/fa";
+import Link from "next/link";
 
 export default function DefaultSideMenu() {
     const router = useRouter();
@@ -80,25 +79,6 @@ export default function DefaultSideMenu() {
 
     // Get other workspaces for dropdown
     const otherWorkspaces = data?.workspaces?.filter(w => w.workspaceId !== currentWorkspace?.workspaceId) || [];
-
-    // Get subscription ID from workspace (use subscriptionId, fallback to billingID)
-    const subscriptionId = currentWorkspace?.subscriptionId || currentWorkspace?.billingID;
-
-    // Fetch subscription data
-    const { data: subscriptionData } = useSubscription(subscriptionId);
-
-    // Extract subscription plans from the billing data
-    const subscriptionPlans = subscriptionData?.billing?.subscriptionPlans || [];
-
-    // Helper function to check if user has access to an app
-    const hasAppAccess = (appId: string) => {
-        if (!subscriptionPlans || subscriptionPlans.length === 0) {
-            return false;
-        }
-        return subscriptionPlans.some(
-            (plan: { appId: string; isActive: boolean }) => plan.appId === appId && plan.isActive === true
-        );
-    };
 
     const handleWorkspaceChange = (workspace: { id: string; name: string; logoUrl?: string }) => {
         setSelectedWorkspaceId(workspace.id);
@@ -172,7 +152,7 @@ export default function DefaultSideMenu() {
                 ) : null}
 
                 {/* Main Navigation */}
-                <div className="border-t border-gray-200 pt-2 mt-2">
+                <div className={`${!currentWorkspace && 'border-t border-gray-200 pt-2 mt-2'} ${(otherWorkspaces.length > 0 || (currentWorkspace && data?.workspaces && data.workspaces.length > 1)) && 'mt-4 pt-2 border-t border-gray-200'}`}>
                     <div className="text-gray-700 space-y-0.5">
                         {/* Dashboard - No dropdown */}
                         <MenuItem
@@ -182,75 +162,44 @@ export default function DefaultSideMenu() {
                         />
 
                         <MenuItem
-                            icon={<LuAppWindow className={IconSize} />}
-                            label="Tools"
-                            href="/dashboard/marketplace"
-                        />
-
-                        {/* Build Hub - 3 Level Menu */}
-                        <MenuItem
-                            icon={<LuHammer className={IconSize} />}
-                            label="Build Hub"
-                            subItems={[
-                                {
-                                    id: "website-management",
-                                    label: "Website Management",
-                                    href: "/dashboard/build-hub/web-builder",
-                                }
-                            ]}
+                            icon={<FiImage className={IconSize} />}
+                            label="Media"
+                            href="/dashboard/media"
                         />
 
                     </div>
                 </div>
 
                 {/* Apps Section */}
-                {subscriptionPlans.length > 0 && (
-                    <div className="border-t border-gray-200 pt-2 mt-2">
-                        <p className="uppercase text-xs text-gray-400 px-2 mb-2">Apps</p>
-                        <div className="text-gray-700 space-y-0.5">
-                            {hasAppAccess((APP_IDS as any).PASSWORD_MANAGER) && (
-                                <MenuItem
-                                    icon={<MdLockOutline className={IconSize} />}
-                                    label="Password Manager"
-                                    href="/dashboard/password-manager"
-                                />
-                            )}
+                <div className="border-t border-gray-200 pt-4 mt-2">
+                    <p className="uppercase text-xs text-gray-400 px-2 mb-2">Apps</p>
+                    <div className="text-gray-700 space-y-0.5">
+                        <MenuItem
+                            icon={<MdLockOutline className={IconSize} />}
+                            label="Password Manager"
+                            href="/dashboard/password-manager"
+                        />
 
-                            {hasAppAccess((APP_IDS as any).DOMAIN) && (
-                                <MenuItem
-                                    icon={<TbWorldWww className={IconSize} />}
-                                    label="Domain"
-                                    href="/dashboard/domain"
-                                />
-                            )}
+                        <MenuItem
+                            icon={<TbWorldWww className={IconSize} />}
+                            label="Domain"
+                            href="/dashboard/domain"
+                        />
 
-                            {hasAppAccess((APP_IDS as any).MEDIA_MANAGER) && (
-                                <MenuItem
-                                    icon={<FiImage className={IconSize} />}
-                                    label="Media"
-                                    href="/dashboard/media"
-                                />
-                            )}
+                        {/* CMS App */}
+                        <MenuItem
+                            icon={<FiDatabase className={IconSize} />}
+                            label="CMS"
+                            href="/dashboard/apps/cms"
+                        />
 
-                            {/* CMS App - Only show if user has subscribed */}
-                            {hasAppAccess(APP_IDS.CMS) && (
-                                <MenuItem
-                                    icon={<FiDatabase className={IconSize} />}
-                                    label="CMS"
-                                    href="/dashboard/apps/cms"
-                                />
-                            )}
-
-                            {hasAppAccess((APP_IDS as any).WORLD_CLOCK) && (
-                                <MenuItem
-                                    icon={<FaRegClock className={IconSize} />}
-                                    label="World Clock"
-                                    href="/dashboard/apps/world-clock"
-                                />
-                            )}
-                        </div>
+                        <MenuItem
+                            icon={<FaRegClock className={IconSize} />}
+                            label="World Clock"
+                            href="/dashboard/apps/world-clock"
+                        />
                     </div>
-                )}
+                </div>
 
             </div>
         </div>

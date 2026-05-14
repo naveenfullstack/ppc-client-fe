@@ -36,6 +36,23 @@ const ENV_BILLING_IDS = {
       billingId: '05ae8b08-86ad-4d94-8cf2-1796cc300b65',
     }
   },
+  local: {
+    WORKSPACE: {
+      billingId: 'd53e3ab9-3320-44e2-887f-17d6395bd470',
+      Starter: '1a556ed0-6a36-4c72-88d1-add12d29520c',
+      business: '59bcb9f9-7a64-4642-94fa-9e350a1b2005',
+      enterprice: "104ae1f7-6a63-4d1d-8a15-d3a24e04dad6"
+    },
+    MAINTANANCE: {
+      billingId: '0e60402e-c8af-43bf-ac85-9cf8468ddbd3',
+    },
+    ANALYTICS: {
+      billingId: '1802e3a6-ba9c-4d5d-96a1-f7baa4c7f4bb',
+    },
+    WEBSITE: {
+      billingId: '05ae8b08-86ad-4d94-8cf2-1796cc300b65',
+    }
+  }
 };
 
 // Get active environment billing IDs

@@ -134,13 +134,13 @@ export default function PasswordManagerPage() {
     };
 
     const filteredPasswords = passwords.filter(password => {
-        const matchesSearch = password.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            password.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            password.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            password.email.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesSearch = (password.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (password.username || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (password.url || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (password.email || "").toLowerCase().includes(searchQuery.toLowerCase());
 
         const matchesTag = !selectedTag || (password.tags && password.tags.includes(selectedTag));
-        const matchesEmail = !selectedEmail || password.email === selectedEmail;
+        const matchesEmail = !selectedEmail || (password.email || "") === selectedEmail;
 
         return matchesSearch && matchesTag && matchesEmail;
     });
@@ -215,13 +215,16 @@ export default function PasswordManagerPage() {
             if (isEditMode && editingPasswordId) {
                 // Update existing password
                 await apiClient.put(API_ENDPOINTS.PASSWORDS_BY_ID(editingPasswordId), password);
+                // Refresh password list for updates
+                await fetchPasswords();
             } else {
                 // Create new password
-                await apiClient.post(API_ENDPOINTS.PASSWORDS, password);
+                const response = await apiClient.post(API_ENDPOINTS.PASSWORDS, password);
+                // Add newly created password to local state instead of fetching all
+                if (response.data && response.data.password) {
+                    setPasswords([...passwords, response.data.password]);
+                }
             }
-
-            // Refresh password list
-            await fetchPasswords();
 
             setShowAddModal(false);
             setIsEditMode(false);
@@ -787,7 +790,7 @@ export default function PasswordManagerPage() {
                                         <>
                                             <input
                                                 type="text"
-                                                value={newPassword.name}
+                                                value={newPassword.name || ""}
                                                 onChange={(e) => {
                                                     setNewPassword({ ...newPassword, name: e.target.value });
                                                     if (fieldErrors.name) {
@@ -820,7 +823,7 @@ export default function PasswordManagerPage() {
                                         <>
                                             <input
                                                 type="text"
-                                                value={newPassword.username}
+                                                value={newPassword.username || ""}
                                                 onChange={(e) => {
                                                     setNewPassword({ ...newPassword, username: e.target.value });
                                                     if (fieldErrors.username) {
@@ -853,7 +856,7 @@ export default function PasswordManagerPage() {
                                         <>
                                             <input
                                                 type="email"
-                                                value={newPassword.email}
+                                                value={newPassword.email || ""}
                                                 onChange={(e) => {
                                                     setNewPassword({ ...newPassword, email: e.target.value });
                                                     if (fieldErrors.email) {
@@ -897,7 +900,7 @@ export default function PasswordManagerPage() {
                                         <>
                                             <input
                                                 type="text"
-                                                value={newPassword.url}
+                                                value={newPassword.url || ""}
                                                 onChange={(e) => setNewPassword({ ...newPassword, url: e.target.value })}
                                                 placeholder="https://github.com"
                                                 className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
@@ -947,7 +950,7 @@ export default function PasswordManagerPage() {
                                             <>
                                                 <input
                                                     type={showModalPassword ? "text" : "password"}
-                                                    value={newPassword.password}
+                                                    value={newPassword.password || ""}
                                                     onChange={(e) => {
                                                         setNewPassword({ ...newPassword, password: e.target.value });
                                                         if (fieldErrors.password) {
@@ -1155,7 +1158,7 @@ export default function PasswordManagerPage() {
                                         </div>
                                     ) : (
                                         <textarea
-                                            value={newPassword.notes}
+                                            value={newPassword.notes || ""}
                                             onChange={(e) => setNewPassword({ ...newPassword, notes: e.target.value })}
                                             placeholder="Additional notes..."
                                             rows={3}

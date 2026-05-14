@@ -137,7 +137,7 @@ export default function WorldClockPage() {
         updateTime();
         const interval = setInterval(updateTime, 1000);
         return () => clearInterval(interval);
-    }, [timeZones]);
+    }, [timeZones.map((tz: { id: any; }) => tz.id).join(','), showToast]);
 
     // Calculate estimated times when estimate is applied
     useEffect(() => {
@@ -167,7 +167,7 @@ export default function WorldClockPage() {
         } catch (error) {
             showToast('Error calculating estimate', 'error');
         }
-    }, [timeZones, appliedEstimateZoneId, appliedEstimateTime]);
+    }, [timeZones.map((tz: { id: any; }) => tz.id).join(','), appliedEstimateZoneId, appliedEstimateTime, showToast]);
 
     // useToast hook is already set up, no need for local showToast function
 

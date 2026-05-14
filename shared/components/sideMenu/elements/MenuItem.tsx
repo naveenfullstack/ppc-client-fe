@@ -1,26 +1,14 @@
 "use client";
 
-import { FaAngleDown } from "react-icons/fa6";
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import Link from "next/link";
-
-interface SubMenuItem {
-    id: string;
-    label: string;
-    href?: string;
-    badge?: string | number;
-    onClick?: () => void;
-    subItems?: SubMenuItem[];
-}
 
 interface MenuItemProps {
     icon?: ReactNode;
     label: string;
     href?: string;
     badge?: string | number;
-    subItems?: SubMenuItem[];
     onClick?: () => void;
-    level?: number;
 }
 
 export default function MenuItem({
@@ -28,122 +16,43 @@ export default function MenuItem({
     label,
     href,
     badge,
-    subItems,
     onClick,
-    level = 0
 }: MenuItemProps) {
-    const [isOpen, setIsOpen] = useState(false);
 
-    const toggleMenu = () => {
-        if (subItems && subItems.length > 0) {
-            setIsOpen(!isOpen);
-        } else if (onClick) {
-            onClick();
-        }
-    };
+    // Determine styling
+    const baseClasses = `flex justify-between items-center py-2 px-2 hover:cursor-pointer rounded transition-colors`;
 
-    const hasSubItems = subItems && subItems.length > 0;
-
-    // Determine styling based on level
-    const getLevelStyles = () => {
-        switch (level) {
-            case 0: // Top level
-                return {
-                    wrapper: "py-2 px-2",
-                    text: "text-sm",
-                    gap: "gap-2",
-                    border: ""
-                };
-            case 1: // Second level
-                return {
-                    wrapper: "py-1.5 pl-10 pr-2",
-                    text: "text-sm",
-                    gap: "gap-2",
-                    border: ""
-                };
-            case 2: // Third level
-                return {
-                    wrapper: "py-1 pl-12 pr-2",
-                    text: "text-xs",
-                    gap: "gap-1.5",
-                    border: ""
-                };
-            default:
-                return {
-                    wrapper: "pl-16 py-1 pr-2",
-                    text: "text-xs",
-                    gap: "gap-2",
-                    border: ""
-                };
-        }
-    };
-
-    const styles = getLevelStyles();
-
-    const ContentWrapper = ({ children }: { children: ReactNode }) => {
-        if (href && !hasSubItems) {
-            return (
-                <Link
-                    href={href}
-                    className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border}`}
-                >
-                    {children}
-                </Link>
-            );
-        }
-        return (
-            <div
-                className={`flex justify-between items-center ${styles.wrapper} hover:cursor-pointer hover:bg-gray-50 rounded transition-colors ${styles.border}`}
-                onClick={toggleMenu}
-            >
-                {children}
+    // Content for the menu item
+    const renderContent = () => (
+        <>
+            <div className="flex items-center gap-2">
+                {icon && <span className="text-lg flex-shrink-0">{icon}</span>}
+                <p className="text-sm">{label}</p>
             </div>
-        );
-    };
 
-    return (
-        <div>
-            <ContentWrapper>
-                <div className={`flex items-center ${styles.gap}`}>
-                    {icon && <span className="text-lg flex-shrink-0">{icon}</span>}
-                    <p className={styles.text}>{label}</p>
-                </div>
-
-                {(badge || hasSubItems) && (
-                    <div className="flex items-center gap-2">
-                        {badge && (
-                            <p className="text-xs bg-gray-500 text-white p-[3px] px-[6px] rounded-full flex-shrink-0">
-                                {badge}
-                            </p>
-                        )}
-                        {hasSubItems && (
-                            <FaAngleDown
-                                className={`text-xs transition-transform duration-200 flex-shrink-0 ${isOpen ? 'rotate-180' : 'rotate-0'}`}
-                            />
-                        )}
-                    </div>
-                )}
-            </ContentWrapper>
-
-            {/* Sub Items - Recursive Rendering */}
-            {hasSubItems && (
-                <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? 'max-h-200 opacity-100' : 'max-h-0 opacity-0'}`}>
-                    <div className="space-y-0">
-                        {subItems.map((subItem) => (
-                            <MenuItem
-                                key={subItem.id}
-                                icon={undefined}
-                                label={subItem.label}
-                                href={subItem.href}
-                                badge={subItem.badge}
-                                subItems={subItem.subItems}
-                                onClick={subItem.onClick}
-                                level={level + 1}
-                            />
-                        ))}
-                    </div>
-                </div>
+            {badge && (
+                <p className="text-xs bg-gray-500 text-white p-[3px] px-[6px] rounded-full flex-shrink-0">
+                    {badge}
+                </p>
             )}
+        </>
+    );
+
+    // If href exists, navigate
+    if (href) {
+        return (
+            <Link href={href} className={baseClasses}>
+                <div className="flex justify-between items-center w-full">
+                    {renderContent()}
+                </div>
+            </Link>
+        );
+    }
+
+    // Otherwise, render as div with onClick handler
+    return (
+        <div className={baseClasses} onClick={onClick}>
+            {renderContent()}
         </div>
     );
 }

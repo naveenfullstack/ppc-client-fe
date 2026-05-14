@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, API_ENDPOINTS } from '@/shared/config/api';
-import { useParams } from 'next/navigation';
-import Cookies from 'js-cookie';
 
 interface AnalyticsData {
     totalWebsiteVisitors: number;

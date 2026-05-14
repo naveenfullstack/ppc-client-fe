@@ -2,8 +2,8 @@ import axios from 'axios';
 import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
-type Environment = 'prod' | 'qa';
-export const ACTIVE_ENV = 'prod' as const satisfies Environment; // Change this to 'prod' or 'qa' as needed
+type Environment = 'prod' | 'qa' | 'local';
+export const ACTIVE_ENV = 'local' as const satisfies Environment; // Change this to 'prod' or 'qa' as needed
 
 // PayPal Configuration
 export const PAYPAL_CONFIG = {
@@ -34,10 +34,16 @@ const ENV_URLS = {
     ADMIN: 'https://api.admin.pepcut.com'
   },
   qa: {
-    MAIN: 'https://qa.api.pepcut.com', // Update with your dev URL
+    MAIN: 'http://qa.api.pepcut.com', // Update with your dev URL
+    ADMIN: 'https://k64n9ocxj7.execute-api.us-east-1.amazonaws.com'
+  },
+  local: {
+    MAIN: 'http://localhost:3001', // Update with your dev URL
     ADMIN: 'https://k64n9ocxj7.execute-api.us-east-1.amazonaws.com'
   },
 };
+
+const version = 'v1'; // API versioning if needed in the future
 
 // Get active environment URLs
 export const API_BASE_URLS = ENV_URLS[ACTIVE_ENV];
@@ -52,30 +58,16 @@ export const API_HEADERS = {
   'clientId': process.env.NEXT_PUBLIC_CLIENT_ID || 'web-app',
 };
 
-// 2Checkout Configuration
-export const TWO_CHECKOUT_CONFIG = {
-  merchantCode: process.env.NEXT_PUBLIC_2CHECKOUT_MERCHANT_CODE || '',
-  isSandbox: process.env.NEXT_PUBLIC_2CHECKOUT_SANDBOX === 'true',
-  scriptUrls: {
-    sandbox: 'https://2pay-js.2checkout.com/v1/2pay.js',
-    production: 'https://secure.2checkout.com/checkout/api/2co.min.js'
-  },
-  get scriptUrl() {
-    return this.isSandbox ? this.scriptUrls.sandbox : this.scriptUrls.production;
-  }
-};
-
 // API Endpoints with full URLs
 export const API_ENDPOINTS = {
-  LOGIN: `${API_BASE_URLS.MAIN}/main/auth/login`,
-  SIGNUP: `${API_BASE_URLS.MAIN}/main/auth/signup`,
-  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/main/auth/google`,
-  PASSWORD_RESET_REQUEST: `${API_BASE_URLS.MAIN}/main/auth/forgot-password`,
-  PASSWORD_RESET_CONFIRM: `${API_BASE_URLS.MAIN}/main/auth/verify-reset-otp`,
-  PASSWORD_RESET: `${API_BASE_URLS.MAIN}/main/auth/reset-password`,
+  LOGIN: `${API_BASE_URLS.MAIN}/${version}/auth/login`,
+  SIGNUP: `${API_BASE_URLS.MAIN}/${version}/auth/signup`,
+  GOOGLE_AUTH: `${API_BASE_URLS.MAIN}/${version}/auth/google`,
+  PASSWORD_RESET_REQUEST: `${API_BASE_URLS.MAIN}/${version}/auth/forgot-password`,
+  PASSWORD_RESET_CONFIRM: `${API_BASE_URLS.MAIN}/${version}/auth/verify-reset-otp`,
+  PASSWORD_RESET: `${API_BASE_URLS.MAIN}/${version}/auth/reset-password`,
   LOGGED_SEND_OTP: `${API_BASE_URLS.MAIN}/main/shared/send-otp`,
-  LOGGED_VERIFY_OTP: `${API_BASE_URLS.MAIN}/main/shared/verify-otp`,
-  TWO_STEP_LOGIN: `${API_BASE_URLS.MAIN}/main/auth/two-step-login`,
+  LOGGED_VERIFY_OTP: `${API_BASE_URLS.MAIN}/${version}/auth/two-step-login/verify`,
 
   BILLING_BY_ID: (id: string) => `${API_BASE_URLS.ADMIN}/billing/${id}`,
   CARD_DETAILS: `${API_BASE_URLS.ADMIN}/billing/card-details`,
@@ -87,11 +79,11 @@ export const API_ENDPOINTS = {
   USER_ANALYTICS: (workspaceId: string, projectId: string) => `${API_BASE_URLS.MAIN}/v1/analytics/overall?workspaceId=${workspaceId}&projectId=${projectId}`,
   WORK_REQ_UPDATE: (requestId: string, processId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/work-requests/${requestId}/process/${processId}`,
 
-  WORKSPACE: `${API_BASE_URLS.MAIN}/main/workplaces`,
+  WORKSPACE: `${API_BASE_URLS.MAIN}/${version}/workspaces`,
   WORKSPACE_GET: `${API_BASE_URLS.MAIN}/main/workplaces/get`,
-  WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${id}`,
-  USER_DATA: `${API_BASE_URLS.MAIN}/main/auth/user-detail`,
-  USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/main/auth/users`,
+  WORKSPACE_UPDATE: (id: string) => `${API_BASE_URLS.MAIN}/${version}/workspaces/${id}`,
+  USER_DATA: `${API_BASE_URLS.MAIN}/${version}/auth/user-detail`,
+  USER_DATA_UPDATE: `${API_BASE_URLS.MAIN}/${version}/auth/user`,
   SEND_OTP: `${API_BASE_URLS.MAIN}/main/auth/send-otp`,
   VERIFY_OTP: `${API_BASE_URLS.MAIN}/main/auth/verify-otp`,
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
@@ -118,7 +110,7 @@ export const API_ENDPOINTS = {
   BUDGET: (billingId: string) => `${API_BASE_URLS.MAIN}/billing/budget/${billingId}`,
   PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
   SUBSCRIPTION_PLANS: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/plans/${subscriptionId}`,
-  SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/${subscriptionId}`,
+  SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/v1/workspaces/billing/${subscriptionId}`,
 
   // Marketplace
   MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
@@ -129,9 +121,9 @@ export const API_ENDPOINTS = {
   REACTIVATE_APP: `${API_BASE_URLS.MAIN}/billing/apps/reactivate`,
 
   // Password Manager
-  PASSWORDS: `${API_BASE_URLS.MAIN}/main/passwords/`,
-  PASSWORDS_BY_WORKSPACE_ID: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${workspaceId}`,
-  PASSWORDS_BY_ID: (passwordId: string) => `${API_BASE_URLS.MAIN}/main/passwords/${passwordId}`,
+  PASSWORDS: `${API_BASE_URLS.MAIN}/v1/passwords/`,
+  PASSWORDS_BY_WORKSPACE_ID: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/passwords/${workspaceId}`,
+  PASSWORDS_BY_ID: (passwordId: string) => `${API_BASE_URLS.MAIN}/v1/passwords/id/${passwordId}`,
 
   // Media
   GET_FOLDERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders?workspaceId=${workspaceId}`,
@@ -169,9 +161,9 @@ export const API_ENDPOINTS = {
   DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
 
   // WORLD CLOCK
-  WORLD_CLOCK: `${API_BASE_URLS.MAIN}/apps/world-clock`,
-  GET_WORLD_CLOCK: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${workspaceId}`,
-  DELETE_WORLD_CLOCK: (widgetId: string) => `${API_BASE_URLS.MAIN}/apps/world-clock/${widgetId}`,
+  WORLD_CLOCK: `${API_BASE_URLS.MAIN}/v1/worldclock`,
+  GET_WORLD_CLOCK: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/worldclock/${workspaceId}`,
+  DELETE_WORLD_CLOCK: (widgetId: string) => `${API_BASE_URLS.MAIN}/v1/worldclock/${widgetId}`,
 
 
   // WebHooks
@@ -203,17 +195,17 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-      // Clear token and workspace data from cookies
-      Cookies.remove('pepcut_auth_token');
-      Cookies.remove('pepcut_user');
-      Cookies.remove('pepcut_selected_workspace');
+    // if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+    //   // Clear token and workspace data from cookies
+    //   Cookies.remove('pepcut_auth_token');
+    //   Cookies.remove('pepcut_user');
+    //   Cookies.remove('pepcut_selected_workspace');
 
-      // Redirect to login page only if not already on the auth page
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
-        window.location.href = '/auth';
-      }
-    }
+    //   // Redirect to login page only if not already on the auth page
+    //   if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth')) {
+    //     window.location.href = '/auth';
+    //   }
+    // }
 
     if (error.code === 'ERR_NETWORK') {
       console.error('Network error - possible CORS issue');

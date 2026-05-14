@@ -7,7 +7,7 @@ import { getAuthToken, setUser as updateLocalUser } from "@/shared/utils/auth";
 import { useEffect, useState } from "react";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useToast } from "@/shared/components/alerts";
-import { apiClient, API_ENDPOINTS, User } from "@/shared/config/api";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { useUserData } from "@/shared/hooks/useUserData";

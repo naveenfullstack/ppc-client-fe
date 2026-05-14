@@ -116,7 +116,6 @@ export default function TwoStepVerification() {
         try {
             // Get tempToken from sessionStorage
             const tempToken = sessionStorage.getItem('tempToken');
-            const rememberMe = sessionStorage.getItem('rememberMe') === 'true';
 
             if (!tempToken) {
                 setError("Session expired. Please login again.");
@@ -124,7 +123,7 @@ export default function TwoStepVerification() {
                 return;
             }
 
-            // Step 1: Verify OTP with tempToken as Bearer
+            // Verify OTP with tempToken as Bearer
             const verifyResponse = await axios.post(
                 API_ENDPOINTS.LOGGED_VERIFY_OTP,
                 { otp: otpValue },
@@ -138,31 +137,12 @@ export default function TwoStepVerification() {
                 }
             );
 
-            const verifyToken = verifyResponse.data.token;
-
-            // Step 2: Complete two-step login with verifyToken
-            const loginResponse = await axios.post(
-                API_ENDPOINTS.TWO_STEP_LOGIN,
-                {
-                    verifyToken: verifyToken,
-                    rememberMe: rememberMe
-                },
-                {
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'apiKey': process.env.NEXT_PUBLIC_API_KEY || 'key-2025',
-                        'clientId': process.env.NEXT_PUBLIC_CLIENT_ID || 'web-app',
-                        'Authorization': `Bearer ${tempToken}`
-                    }
-                }
-            );
-
-            // Validate and store final token
-            const decoded = validateToken(loginResponse.data.token);
+            // Validate and store token from OTP verification response
+            const decoded = validateToken(verifyResponse.data.token);
             if (decoded) {
                 // Store token and user data
-                setAuthToken(loginResponse.data.token);
-                setUser(loginResponse.data.user);
+                setAuthToken(verifyResponse.data.token);
+                setUser(verifyResponse.data.user);
 
                 // Clear session storage
                 sessionStorage.removeItem('tempToken');
@@ -174,7 +154,7 @@ export default function TwoStepVerification() {
                 setSuccess("Code verified successfully! Redirecting...");
                 setTimeout(() => {
                     // Check if user has workspaces
-                    if (!loginResponse.data.user.workspaces || loginResponse.data.user.workspaces.length === 0) {
+                    if (!verifyResponse.data.user.workspaces || verifyResponse.data.user.workspaces.length === 0) {
                         router.push(navigateTo || "/dashboard/create-a-workspace");
                     } else {
                         router.push(navigateTo || "/dashboard");
