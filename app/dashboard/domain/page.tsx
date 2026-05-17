@@ -113,7 +113,7 @@ export default function Domain() {
 
         setIsAddingDomain(true);
         try {
-            const response = await apiClient.post(`${API_ENDPOINTS.DOMAIN}/add`, {
+            const response = await apiClient.post(`${API_ENDPOINTS.DOMAIN}`, {
                 domainName: newDomain.url.trim(),
                 workspaceId: workspaceId
             });

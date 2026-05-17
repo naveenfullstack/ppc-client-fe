@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
-import { uploadToS3, validateFile, uploadImageWithPreview, uploadImageAsAvifOnly, isConvertibleImage } from "@/shared/utils/s3UploadClient";
+import { uploadToS3, uploadImageWithPreview, uploadImageAsAvifOnly, isConvertibleImage } from "@/shared/utils/s3UploadClient";
 import Cookies from "js-cookie";
 
 interface UploadFile {

@@ -9,7 +9,6 @@ interface TimezonePayload {
     timezone: string;
     workspaceId: string;
     countryName: string;
-    country: string;
 }
 
 const fetchTimezones = async (workspaceId: string) => {

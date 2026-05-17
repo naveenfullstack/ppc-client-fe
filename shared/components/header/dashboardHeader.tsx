@@ -156,11 +156,11 @@ export default function DefaultHeader() {
           {isMenuOpen && (
             <div className="absolute min-w-[250px] top-14 right-0 z-50">
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
-                <div className="flex gap-2 px-4">
+                <div className="flex gap-2 px-4 flex-shrink-0">
                   {getProfileImageUrl() ? (
-                    <img className="rounded-full w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()!} alt="profile-img" />
+                    <img className="rounded-full flex-shrink-0 w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()!} alt="profile-img" />
                   ) : (
-                    <div className="rounded-full w-10 h-10 flex items-center justify-center bg-[#182E91] text-white font-semibold text-lg hover:cursor-pointer">
+                    <div className="rounded-full flex-shrink-0 w-10 h-10 flex items-center justify-center bg-[#182E91] text-white font-semibold text-lg hover:cursor-pointer">
                       {getFirstLetter()}
                     </div>
                   )}

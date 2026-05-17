@@ -25,7 +25,6 @@ interface CityData {
     name: string;
     timezone: string;
     countryName: string;
-    country: string;
     lat: string;
     lng: string;
 }
@@ -196,7 +195,6 @@ export default function WorldClockPage() {
                 timezone: selectedTz.timezone,
                 workspaceId: workspaceId,
                 countryName: isCity ? cityData.countryName : selectedTz.name,
-                country: isCity ? cityData.country : '',
             };
         });
 
@@ -210,7 +208,7 @@ export default function WorldClockPage() {
                 setShowModal(false);
                 setSearchQuery('');
                 setSelectedTimezones([]);
-            }
+            },
         });
     };
 
@@ -578,7 +576,7 @@ export default function WorldClockPage() {
                                 <SearchIcon className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search by city, country, or timezone..."
+                                    placeholder="Search by city or timezone..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     autoComplete="off"
@@ -594,7 +592,7 @@ export default function WorldClockPage() {
                                             filteredCities.map((city, index) => {
                                                 const isSelected = selectedTimezones.some(s => s.timezone === city.timezone && s.name === city.name);
                                                 return (
-                                                    <label key={`${city.timezone}-${city.country}-${city.name}-${index}`} className={`w-full flex items-center gap-3 text-left px-3 py-2 text-sm rounded-lg border hover:bg-gray-50 transition-colors cursor-pointer ${isSelected ? 'border-primary' : 'border-gray-200'}`}>
+                                                    <label key={`${city.timezone}-${city.name}-${index}`} className={`w-full flex items-center gap-3 text-left px-3 py-2 text-sm rounded-lg border hover:bg-gray-50 transition-colors cursor-pointer ${isSelected ? 'border-primary' : 'border-gray-200'}`}>
                                                         <input type="checkbox" checked={isSelected} onChange={() => handleToggleSelection(city)} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" />
                                                         <div>
                                                             <span className="font-medium text-gray-900">{city.name}</span>

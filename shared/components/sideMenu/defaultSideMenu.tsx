@@ -157,7 +157,7 @@ export default function DefaultSideMenu() {
                         {/* Dashboard - No dropdown */}
                         <MenuItem
                             icon={<GoHome className={IconSize} />}
-                            label="Dashboard"
+                            label="Overview"
                             href="/dashboard"
                         />
 

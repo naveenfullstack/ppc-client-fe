@@ -3,7 +3,7 @@ import Cookies from 'js-cookie';
 
 // Environment selector - change this to switch between environments
 type Environment = 'prod' | 'qa' | 'local';
-export const ACTIVE_ENV = 'local' as const satisfies Environment; // Change this to 'prod' or 'qa' as needed
+export const ACTIVE_ENV = 'qa' as const satisfies Environment; // Change this to 'prod' or 'qa' as needed
 
 // PayPal Configuration
 export const PAYPAL_CONFIG = {
@@ -34,11 +34,12 @@ const ENV_URLS = {
     ADMIN: 'https://api.admin.pepcut.com'
   },
   qa: {
-    MAIN: 'http://qa.api.pepcut.com', // Update with your dev URL
+    MAIN: 'http://localhost:3001', // Update with your dev URL
     ADMIN: 'https://k64n9ocxj7.execute-api.us-east-1.amazonaws.com'
   },
   local: {
     MAIN: 'http://localhost:3001', // Update with your dev URL
+    QA: 'http://qa.api.pepcut.com',
     ADMIN: 'https://k64n9ocxj7.execute-api.us-east-1.amazonaws.com'
   },
 };
@@ -89,12 +90,12 @@ export const API_ENDPOINTS = {
   ANALYTICS: `${API_BASE_URLS.ADMIN}/analytics`,
 
   // Domain
-  DOMAIN: `${API_BASE_URLS.MAIN}/main/domain`,
-  DOMAIN_STATUS: `${API_BASE_URLS.MAIN}/main/domain/status`,
-  DOMAIN_DELETE: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/remove/${workspaceId}/${zoneId}`,
-  DNS: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
-  DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}`,
-  DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/main/domain/dns/${workspaceId}/${zoneId}/${recordId}`,
+  DOMAIN: `${API_BASE_URLS.MAIN}/v1/domains`,
+  DOMAIN_STATUS: `${API_BASE_URLS.MAIN}/v1/domains/status`,
+  DOMAIN_DELETE: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/domains/remove/${workspaceId}/${zoneId}`,
+  DNS: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/domains/dns/${workspaceId}/${zoneId}`,
+  DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/domains/dns/${workspaceId}/${zoneId}`,
+  DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/v1/domains/dns/${workspaceId}/${zoneId}/${recordId}`,
 
   // Website SEO & Domains
   APP_DOMAIN: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains`,
@@ -126,21 +127,22 @@ export const API_ENDPOINTS = {
   PASSWORDS_BY_ID: (passwordId: string) => `${API_BASE_URLS.MAIN}/v1/passwords/id/${passwordId}`,
 
   // Media
-  GET_FOLDERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders?workspaceId=${workspaceId}`,
-  GET_FOLDER_TREE: (workspaceId: string) => `${API_BASE_URLS.MAIN}/media/folders/tree?workspaceId=${workspaceId}`,
-  GET_FOLDER_PATH: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}/path`,
-  UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
-  DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/media/folders/${folderId}`,
-  CREATE_FOLDER: `${API_BASE_URLS.MAIN}/media/folders`,
+  GET_FOLDERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/${workspaceId}`,
+  GET_FOLDER_TREE: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/tree?workspaceId=${workspaceId}`,
+  GET_FOLDER_PATH: (folderId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/path/${folderId}`,
+  UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/${folderId}`,
+  DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/${folderId}`,
+  CREATE_FOLDER: `${API_BASE_URLS.MAIN}/v1/media/folders`,
   ADD_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
   DELETE_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
+  ADD_MEDIA: `${API_BASE_URLS.MAIN}/v1/media/assets/add`,
 
-  GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
+  GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>
     folderId
       ? `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`
       : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
-  FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/media/assets/folder?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
+  FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/folders/assets?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
 
   // API
   API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
