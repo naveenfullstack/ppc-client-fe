@@ -135,7 +135,7 @@ export const API_ENDPOINTS = {
   CREATE_FOLDER: `${API_BASE_URLS.MAIN}/v1/media/folders`,
   ADD_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
   DELETE_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
-  ADD_MEDIA: `${API_BASE_URLS.MAIN}/v1/media/assets/add`,
+  UPLOAD: `${API_BASE_URLS.MAIN}/v1/media/assets/upload`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>

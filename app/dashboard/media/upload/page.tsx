@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { uploadToS3, uploadImageWithPreview, uploadImageAsAvifOnly, isConvertibleImage } from "@/shared/utils/s3UploadClient";
 import Cookies from "js-cookie";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 
 interface UploadFile {
     id: string;
@@ -152,80 +153,66 @@ function MediaUploadContent() {
 
     const uploadFile = async (uploadFile: UploadFile) => {
         setFiles(prev => prev.map(f =>
-            f.id === uploadFile.id ? { ...f, status: 'uploading' as const } : f
+            f.id === uploadFile.id ? { ...f, status: 'uploading' } : f
         ));
 
         try {
-            // Check if file is a convertible image - use image upload with AVIF preview
-            const isImage = isConvertibleImage(uploadFile.file);
+            const formData = new FormData();
 
-            const uploadOptions = {
-                useClientBucket: true,
-                usePrivateBucket: isPrivate,
-                workspaceId: workspaceId,
-                folderId: folderId || undefined,
-                onProgress: (progress: number) => {
-                    setFiles(prev => prev.map(f =>
-                        f.id === uploadFile.id ? { ...f, progress } : f
-                    ));
-                },
-                onError: (error: Error) => {
-                    setFiles(prev => prev.map(f =>
-                        f.id === uploadFile.id ? {
-                            ...f,
-                            status: 'error' as const,
-                            error: error.message
-                        } : f
-                    ));
-                },
-                onSuccess: () => {
-                    setFiles(prev => prev.map(f =>
-                        f.id === uploadFile.id ? {
-                            ...f,
-                            status: 'success' as const,
-                            progress: 100
-                        } : f
-                    ));
-                }
-            };
+            // REQUIRED
+            formData.append('file', uploadFile.file);
+            formData.append('workspaceId', workspaceId);
+            formData.append('isPrivate', String(isPrivate));
 
-            // Use different upload methods based on file type and reduceFileSize setting
-            let result;
-            if (isImage) {
-                if (reduceFileSize) {
-                    // Convert to AVIF only (no original file)
-                    result = await uploadImageAsAvifOnly(uploadFile.file, {
-                        ...uploadOptions,
-                        avifQuality: 50,
-                        avifMaxWidth: 1920
-                    });
-                } else {
-                    // Upload original + AVIF preview
-                    result = await uploadImageWithPreview(uploadFile.file, {
-                        ...uploadOptions,
-                        avifQuality: 50,
-                        avifMaxWidth: 1920
-                    });
-                }
-            } else {
-                // Non-image files
-                result = await uploadToS3(uploadFile.file, uploadOptions);
+            // OPTIONAL
+            if (folderId) {
+                formData.append('folderId', folderId);
             }
 
-            if (!result.success) {
+            // OPTIONAL (your reduce toggle)
+            formData.append('reduce', String(reduceFileSize));
+
+            // OPTIONAL
+            formData.append('fileName', uploadFile.file.name);
+
+            const response = await apiClient.post(
+                API_ENDPOINTS.UPLOAD,
+                formData,
+                {
+                    headers: {
+                        'Content-Type': 'multipart/form-data',
+                    },
+                    onUploadProgress: (progressEvent) => {
+                        const percent = Math.round(
+                            (progressEvent.loaded * 100) / (progressEvent.total || 1)
+                        );
+
+                        setFiles(prev => prev.map(f =>
+                            f.id === uploadFile.id ? { ...f, progress: percent } : f
+                        ));
+                    }
+                }
+            );
+
+            const result = response.data;
+
+            if (result.success) {
                 setFiles(prev => prev.map(f =>
                     f.id === uploadFile.id ? {
                         ...f,
-                        status: 'error' as const,
-                        error: result.error
+                        status: 'success',
+                        progress: 100
                     } : f
                 ));
+            } else {
+                throw new Error(result.message || 'Upload failed');
             }
+
         } catch (error: any) {
             setFiles(prev => prev.map(f =>
                 f.id === uploadFile.id ? {
                     ...f,
-                    status: 'error' as const,
+                    status: 'error',
                     error: error.message
                 } : f
             ));
