@@ -15,9 +15,9 @@ export interface ApiKeyData {
 export interface ApiKeysResponse {
   message: string;
   count: number;
-  "Total API Keys": number;
-  "Active Keys": number;
-  "Total Requests": number;
+  "totalAPIKeys": number;
+  "activeKeys": number;
+  "totalRequests": number;
   data: ApiKeyData[];
 }
 
@@ -71,13 +71,13 @@ export const useUpdateApiKey = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ keyId, data, workspaceId }: { keyId: string; data: UpdateApiKeyRequest; workspaceId: string }) => {
-      const response = await apiClient.patch(API_ENDPOINTS.UPDATE_DELETE_API_KEYS(keyId), data);
+    mutationFn: async ({ keyId, data }: { keyId: string; data: UpdateApiKeyRequest; }) => {
+      const response = await apiClient.put(API_ENDPOINTS.UPDATE_DELETE_API_KEYS(keyId), data);
 
       return response.data;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['apiKeys', variables.workspaceId] });
+    onSuccess: (_) => {
+      queryClient.invalidateQueries({ queryKey: ['apiKeys'] });
     },
   });
 };

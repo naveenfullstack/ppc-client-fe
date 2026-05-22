@@ -1,6 +1,11 @@
 "use client";
 
-import { IoSettingsOutline, IoNotificationsOutline, IoCodeSharp, IoLogOutOutline } from "react-icons/io5";
+import {
+  IoSettingsOutline,
+  IoNotificationsOutline,
+  IoCodeSharp,
+  IoLogOutOutline,
+} from "react-icons/io5";
 import { LuUser, LuDollarSign } from "react-icons/lu";
 import { FiUsers } from "react-icons/fi";
 import { FaRegQuestionCircle } from "react-icons/fa";
@@ -37,9 +42,9 @@ export default function DefaultHeader() {
     };
 
     checkMobile();
-    window.addEventListener('resize', checkMobile);
+    window.addEventListener("resize", checkMobile);
 
-    return () => window.removeEventListener('resize', checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
   // Check if user has workspaces
@@ -54,7 +59,7 @@ export default function DefaultHeader() {
 
   // Get first letter of user's first name
   const getFirstLetter = () => {
-    return user?.firstName?.charAt(0).toUpperCase() || 'U';
+    return user?.firstName?.charAt(0).toUpperCase() || "U";
   };
 
   const handleMouseLeave = () => {
@@ -85,7 +90,10 @@ export default function DefaultHeader() {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
-      if (sideMenuRef.current && !sideMenuRef.current.contains(event.target as Node)) {
+      if (
+        sideMenuRef.current &&
+        !sideMenuRef.current.contains(event.target as Node)
+      ) {
         handleCloseSideMenu();
       }
     };
@@ -101,30 +109,31 @@ export default function DefaultHeader() {
 
   return (
     <div className="p-4 py-3 border-b border-black/15 flex items-center max-[900px]:justify-between justify-end bg-white relative z-50">
-
       {isMobile && isSideMenuOpen && (
         <>
           {/* Backdrop */}
           <div
-            className={`fixed inset-0 bg-black/30 z-40 ${isClosing ? 'animate-fadeOut' : 'animate-fadeIn'}`}
+            className={`fixed inset-0 bg-black/30 z-40 ${isClosing ? "animate-fadeOut" : "animate-fadeIn"}`}
             onClick={handleCloseSideMenu}
           ></div>
           {/* Side Menu */}
           <div
             ref={sideMenuRef}
-            className={`fixed top-0 left-0 w-[250px] h-full z-50 ${isClosing ? 'animate-slideOutLeft' : 'animate-slideInLeft'}`}
+            className={`fixed top-0 left-0 w-[250px] h-full z-50 ${isClosing ? "animate-slideOutLeft" : "animate-slideInLeft"}`}
           >
             <DefaultSideMenu />
           </div>
         </>
       )}
 
-      <div className="flex items-center gap-4 min-[900px]:hidden" onClick={() => setIsSideMenuOpen(!isSideMenuOpen)}>
+      <div
+        className="flex items-center gap-4 min-[900px]:hidden"
+        onClick={() => setIsSideMenuOpen(!isSideMenuOpen)}
+      >
         <IoMenu className="text-2xl cursor-pointer" />
       </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
-
         {/* {hasWorkspaces && (
           <div className="flex gap-6">
             <IoNotificationsOutline className="text-xl hover:cursor-pointer z-10 relative" />
@@ -132,10 +141,7 @@ export default function DefaultHeader() {
           </div>
         )} */}
 
-        <div
-          ref={menuRef}
-          className="relative z-10"
-        >
+        <div ref={menuRef} className="relative z-10">
           {getProfileImageUrl() ? (
             <img
               className="rounded-full w-8 h-8 object-cover hover:cursor-pointer relative z-10"
@@ -158,15 +164,23 @@ export default function DefaultHeader() {
               <div className="w-full py-4 border rounded-lg border-black/15 bg-white shadow-lg space-y-3">
                 <div className="flex gap-2 px-4 flex-shrink-0">
                   {getProfileImageUrl() ? (
-                    <img className="rounded-full flex-shrink-0 w-10 h-10 object-cover hover:cursor-pointer" src={getProfileImageUrl()!} alt="profile-img" />
+                    <img
+                      className="rounded-full flex-shrink-0 w-10 h-10 object-cover hover:cursor-pointer"
+                      src={getProfileImageUrl()!}
+                      alt="profile-img"
+                    />
                   ) : (
                     <div className="rounded-full flex-shrink-0 w-10 h-10 flex items-center justify-center bg-[#182E91] text-white font-semibold text-lg hover:cursor-pointer">
                       {getFirstLetter()}
                     </div>
                   )}
                   <div className="w-full">
-                    <p className="break-normal">{user?.firstName} {user?.lastName}</p>
-                    <p className="text-sm text-black/60 break-all">{user?.email}</p>
+                    <p className="break-normal">
+                      {user?.firstName} {user?.lastName}
+                    </p>
+                    <p className="text-sm text-black/60 break-all">
+                      {user?.email}
+                    </p>
                   </div>
                 </div>
                 <hr className="text-black/15" />
@@ -181,6 +195,7 @@ export default function DefaultHeader() {
                           </div>
                         </Link>
                       </div>
+
                       <div>
                         <Link href="/dashboard/workspace-settings">
                           <div className="flex items-center gap-2 hover:cursor-pointer">
@@ -189,6 +204,7 @@ export default function DefaultHeader() {
                           </div>
                         </Link>
                       </div>
+
                       {/* <div>
                         <Link href="/dashboard/my-team">
                           <div className="flex items-center gap-2 hover:cursor-pointer">
@@ -197,17 +213,10 @@ export default function DefaultHeader() {
                           </div>
                         </Link>
                       </div> */}
-
-                      <div>
-                        <Link href="/dashboard/billing">
-                          <div className="flex items-center gap-2 hover:cursor-pointer">
-                            <LuDollarSign className="text-lg" />
-                            <p className="text-sm">Billing</p>
-                          </div>
-                        </Link>
-                      </div>
                     </div>
+
                     <hr className="text-black/15" />
+
                     <div className="px-4 text-gray-700 space-y-4">
                       {/* <div>
                         <Link href="/dashboard/support">
@@ -217,6 +226,7 @@ export default function DefaultHeader() {
                           </div>
                         </Link>
                       </div> */}
+
                       <div>
                         <Link href="/dashboard/api">
                           <div className="flex items-center gap-2 hover:cursor-pointer">
@@ -231,7 +241,10 @@ export default function DefaultHeader() {
                 )}
                 <div className="px-4 text-gray-700 space-y-4">
                   <div>
-                    <div onClick={handleLogout} className="flex items-center gap-2 hover:cursor-pointer">
+                    <div
+                      onClick={handleLogout}
+                      className="flex items-center gap-2 hover:cursor-pointer"
+                    >
                       <IoLogOutOutline className="text-lg" />
                       <p className="text-sm">Log Out</p>
                     </div>

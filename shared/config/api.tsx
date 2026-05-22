@@ -136,18 +136,20 @@ export const API_ENDPOINTS = {
   ADD_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
   DELETE_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
   UPLOAD: `${API_BASE_URLS.MAIN}/v1/media/assets/upload`,
+  DELETE_ASSET: (assetId: string) => `${API_BASE_URLS.MAIN}/v1/media/assets/delete`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>
     folderId
       ? `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`
       : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
-  FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/folders/assets?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
+  FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets/folder/?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
+  GET_SIGN_URL: `${API_BASE_URLS.MAIN}/v1/media/assets/signed-url`,
 
   // API
-  API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/?workspaceId=${workspaceId}`,
-  CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api-keys/create`,
-  UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api-keys/${keyId}`,
+  API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api/keys/workspace/${workspaceId}`,
+  CREATE_API_KEYS: `${API_BASE_URLS.MAIN}/v1/api/keys`,
+  UPDATE_DELETE_API_KEYS: (keyId: string) => `${API_BASE_URLS.MAIN}/v1/api/keys/${keyId}`,
 
   // PAYMENT
   ONE_TIME_PAYMENT: `${API_BASE_URLS.MAIN}/billing/payments/one-time`,
@@ -156,11 +158,11 @@ export const API_ENDPOINTS = {
   // APPS
 
   // CMS
-  COLLECTION: `${API_BASE_URLS.MAIN}/apps/cms/collections`,
-  GET_COLLECTIONS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections?workspaceId=${workspaceId}`,
-  GET_COLLECTION_BY_ID: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
-  UPDATE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
-  DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/apps/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+  COLLECTION: `${API_BASE_URLS.MAIN}/v1/cms/collections`,
+  GET_COLLECTIONS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cms/collections?workspaceId=${workspaceId}`,
+  GET_COLLECTION_BY_ID: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+  UPDATE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
+  DELETE_COLLECTION: (collectionId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cms/collections/${collectionId}?workspaceId=${workspaceId}`,
 
   // WORLD CLOCK
   WORLD_CLOCK: `${API_BASE_URLS.MAIN}/v1/worldclock`,

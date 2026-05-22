@@ -1190,7 +1190,7 @@ function CreateCollectionContent() {
 
             updateCollectionMutation.mutate(updateData);
         } else {
-            // Create mode - send full schema
+            // Create mode - send full schema plus email settings
             const backendSchema = transformSchemaToBackendFormat(fields);
 
             const collectionData = {
@@ -1198,7 +1198,9 @@ function CreateCollectionContent() {
                 description: description || '',
                 workspaceId,
                 tags,
-                schema: backendSchema
+                schema: backendSchema,
+                sendEmail,
+                receiveEmail: receiveEmail.trim() || ''
             };
 
             createCollectionMutation.mutate(collectionData);
