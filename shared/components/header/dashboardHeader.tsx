@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { logout, getUser } from "@/shared/utils/auth";
 import { User } from "@/shared/config/api";
+import { loadSignedUrl } from "@/shared/utils/s3Upload";
 import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { IoMenu } from "react-icons/io5";
 import DefaultSideMenu from "../sideMenu/defaultSideMenu";
@@ -27,6 +28,9 @@ export default function DefaultHeader() {
   const [isClosing, setIsClosing] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [signedProfileImageUrl, setSignedProfileImageUrl] = useState<
+    string | null
+  >(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const sideMenuRef = useRef<HTMLDivElement>(null);
   const { data } = useWorkspaces();
@@ -47,11 +51,70 @@ export default function DefaultHeader() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  // Load signed URL for profile image with session caching
+  useEffect(() => {
+    const loadSignedUrlForProfile = async () => {
+      if (!user?.s3Url) {
+        setSignedProfileImageUrl(null);
+        return;
+      }
+
+      // Check for cached signed URL in sessionStorage
+      const cacheKey = `signedUrl_${user.s3Url}`;
+      const cachedData = sessionStorage.getItem(cacheKey);
+
+      if (cachedData) {
+        try {
+          const { signedUrl, timestamp } = JSON.parse(cachedData);
+          const now = Date.now();
+          const cacheAge = (now - timestamp) / 1000; // in seconds
+
+          // If cache is less than 1 hour old, use it
+          if (cacheAge < 3600) {
+            setSignedProfileImageUrl(signedUrl);
+            return;
+          }
+        } catch (e) {
+          // Cache is invalid, proceed to fetch
+          sessionStorage.removeItem(cacheKey);
+        }
+      }
+
+      // Fetch new signed URL if not cached
+      try {
+        const result = await loadSignedUrl({
+          s3Url: user.s3Url,
+          expireTime: 3600,
+          forceDownload: false,
+        });
+        if (result.success && result.signedUrl) {
+          // Cache the signed URL in sessionStorage
+          sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              signedUrl: result.signedUrl,
+              timestamp: Date.now(),
+            }),
+          );
+          setSignedProfileImageUrl(result.signedUrl);
+        } else {
+          setSignedProfileImageUrl(user.s3Url);
+        }
+      } catch (error) {
+        console.error("Failed to generate signed profile image URL:", error);
+        setSignedProfileImageUrl(user.s3Url);
+      }
+    };
+
+    loadSignedUrlForProfile();
+  }, [user?.s3Url]);
+
   // Check if user has workspaces
   const hasWorkspaces = user?.workspaces && user.workspaces.length > 0;
 
-  // Get profile image URL with priority: s3Url > profileImage > fallback
+  // Get profile image URL with priority: signedUrl > s3Url > profileImage > fallback
   const getProfileImageUrl = () => {
+    if (signedProfileImageUrl) return signedProfileImageUrl;
     if (user?.s3Url) return user.s3Url;
     if (user?.profileImage) return user.profileImage;
     return null; // Return null when no image available

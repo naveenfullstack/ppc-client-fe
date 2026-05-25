@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { loadSignedUrl } from '@/shared/utils/s3Upload';
+import { ACTIVE_ENV } from '@/shared/config/api';
 
 interface PreviewVariant {
     s3Url: string;
@@ -118,6 +120,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [signedAssetUrls, setSignedAssetUrls] = useState<Record<string, string>>({});
 
     // Virtual scrolling state
     const [scrollLeft, setScrollLeft] = useState(0);
@@ -430,11 +433,53 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
     }, [handleNext, handlePrevious, minSwipeDistance]);
 
     useEffect(() => {
+        const loadSignedUrlForAsset = async () => {
+            if (!asset?.s3Url || !asset?.s3Key || !asset?.private) {
+                return;
+            }
+
+            try {
+                const bucketName = `${process.env.NEXT_PUBLIC_CLIENT_PRIVATE_BUCKET_NAME}-${ACTIVE_ENV}-private`;
+                
+                const result = await loadSignedUrl({
+                    s3Url: asset.s3Url,
+                    bucketName,
+                    expireTime: 3600,
+                    forceDownload: false,
+                });
+
+                if (result.success && result.signedUrl) {
+                    setSignedAssetUrls(prev => ({
+                        ...prev,
+                        [asset.id]: result.signedUrl as string,
+                    }));
+                }
+            } catch (error) {
+                console.error('Failed to generate signed asset URL:', error);
+            }
+        };
+
+        loadSignedUrlForAsset();
+    }, [asset?.id, asset?.s3Url, asset?.s3Key, asset?.private]);
+
+    useEffect(() => {
         if (isOpen && asset) {
-            // For images, use preview URL if available, otherwise original
-            const displayUrl = asset.type === 'Image'
-                ? getImagePreviewUrl(asset)
-                : (asset.s3Url || null);
+            // For images, use signed URL if available (for private assets), otherwise preview/original
+            let displayUrl: string | null = null;
+
+            if (asset.type === 'Image') {
+                // Check if there's a signed URL for this asset (private)
+                const signedUrl = signedAssetUrls[asset.id];
+                if (signedUrl) {
+                    displayUrl = signedUrl;
+                } else {
+                    displayUrl = getImagePreviewUrl(asset);
+                }
+            } else {
+                // For non-images, check if signed URL is available, otherwise use s3Url
+                const signedUrl = signedAssetUrls[asset.id];
+                displayUrl = signedUrl || (asset.s3Url || null);
+            }
 
             setPreviewUrl(displayUrl);
             setLoading(false);
@@ -464,7 +509,7 @@ export default function AssetPreviewModal({ isOpen, onClose, asset, allAssets, o
             setVideoError(false);
             setImageLoaded(false);
         }
-    }, [asset, isOpen, currentIndex, initialPreload, checkAndLoadMore]);
+    }, [asset, isOpen, currentIndex, initialPreload, checkAndLoadMore, signedAssetUrls]);
 
     // Reset preload state when modal closes
     useEffect(() => {

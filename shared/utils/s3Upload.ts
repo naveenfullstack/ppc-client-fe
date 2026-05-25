@@ -1,5 +1,5 @@
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { ACTIVE_ENV } from "@/shared/config/api";
+import { ACTIVE_ENV, apiClient, API_ENDPOINTS } from "@/shared/config/api";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "./auth";
 
@@ -264,6 +264,63 @@ export async function generateSignedUrl(
         return {
             success: false,
             error: error.message || 'Failed to generate signed URL',
+        };
+    }
+}
+
+export interface LoadSignedUrlOptions {
+    s3Url: string;
+    bucketName?: string;
+    expireTime?: number;
+    forceDownload?: boolean;
+    apiEndpoint?: string;
+}
+
+export async function loadSignedUrl(
+    options: LoadSignedUrlOptions
+): Promise<{ success: boolean; signedUrl?: string; bucketName?: string; s3Key?: string; error?: string }> {
+    try {
+        if (!options?.s3Url) {
+            return { success: false, error: 'Missing s3Url' };
+        }
+
+        const url = new URL(options.s3Url);
+        const s3Key = url.pathname.startsWith('/') ? url.pathname.slice(1) : url.pathname;
+
+        const defaultBucketBase = process.env.NEXT_PUBLIC_S3_BUCKET_NAME;
+        const bucketName = options.bucketName
+            || (defaultBucketBase ? `${defaultBucketBase}-${ACTIVE_ENV}` : url.hostname.split('.')[0]);
+
+        const endpoint = options.apiEndpoint || API_ENDPOINTS.GET_SIGN_URL;
+
+        const response = await apiClient.post(endpoint, {
+            bucketName,
+            s3Key,
+            expireTime: options.expireTime ?? 3600,
+            forceDownload: options.forceDownload ?? false,
+        });
+
+        const data = response?.data;
+        if (!data?.signedUrl) {
+            return {
+                success: false,
+                error: 'Signed URL not returned by API',
+                bucketName,
+                s3Key,
+            };
+        }
+
+        return {
+            success: true,
+            signedUrl: data.signedUrl,
+            bucketName,
+            s3Key,
+        };
+    } catch (error: any) {
+        console.error('Error loading signed URL:', error);
+        return {
+            success: false,
+            error: error.message || 'Failed to load signed URL',
         };
     }
 }

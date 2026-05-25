@@ -145,6 +145,8 @@ export const API_ENDPOINTS = {
       : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets/folder/?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
   GET_SIGN_URL: `${API_BASE_URLS.MAIN}/v1/media/assets/signed-url`,
+  UPLOAD_INTERNAL : `${API_BASE_URLS.MAIN}/v1/media/assets/upload/internal`,
+  DELETE_INTERNAL : `${API_BASE_URLS.MAIN}/v1/media/assets/delete/internal`,
 
   // API
   API_KEYS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/api/keys/workspace/${workspaceId}`,
