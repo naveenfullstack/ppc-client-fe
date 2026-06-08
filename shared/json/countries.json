@@ -7,7 +7,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Andorra"
+        "timezone": "Europe/Andorra",
+        "currencySymble": "€"
     },
     {
         "code": "AE",
@@ -16,7 +17,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Dubai"
+        "timezone": "Asia/Dubai",
+        "currencySymble": "د.إ"
     },
     {
         "code": "AF",
@@ -25,7 +27,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Kabul"
+        "timezone": "Asia/Kabul",
+        "currencySymble": "؋"
     },
     {
         "code": "AG",
@@ -34,7 +37,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Antigua"
+        "timezone": "America/Antigua",
+        "currencySymble": "$"
     },
     {
         "code": "AI",
@@ -43,7 +47,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Anguilla"
+        "timezone": "America/Anguilla",
+        "currencySymble": "$"
     },
     {
         "code": "AL",
@@ -52,7 +57,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Tirane"
+        "timezone": "Europe/Tirane",
+        "currencySymble": "L"
     },
     {
         "code": "AM",
@@ -61,7 +67,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Yerevan"
+        "timezone": "Asia/Yerevan",
+        "currencySymble": "֏"
     },
     {
         "code": "AO",
@@ -70,7 +77,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Luanda"
+        "timezone": "Africa/Luanda",
+        "currencySymble": "Kz"
     },
     {
         "code": "AQ",
@@ -79,7 +87,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "Antarctica/McMurdo"
+        "timezone": "Antarctica/McMurdo",
+        "currencySymble": "¤"
     },
     {
         "code": "AR",
@@ -89,7 +98,8 @@
             10,
             11
         ],
-        "timezone": "America/Argentina/Buenos_Aires"
+        "timezone": "America/Argentina/Buenos_Aires",
+        "currencySymble": "$"
     },
     {
         "code": "AS",
@@ -98,7 +108,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Pacific/Pago_Pago"
+        "timezone": "Pacific/Pago_Pago",
+        "currencySymble": "$"
     },
     {
         "code": "AT",
@@ -110,7 +121,8 @@
             12,
             13
         ],
-        "timezone": "Europe/Vienna"
+        "timezone": "Europe/Vienna",
+        "currencySymble": "€"
     },
     {
         "code": "AU",
@@ -121,7 +133,8 @@
             9,
             10
         ],
-        "timezone": "Australia/Sydney"
+        "timezone": "Australia/Sydney",
+        "currencySymble": "$"
     },
     {
         "code": "AW",
@@ -130,7 +143,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "America/Aruba"
+        "timezone": "America/Aruba",
+        "currencySymble": "ƒ"
     },
     {
         "code": "AX",
@@ -141,7 +155,8 @@
             10,
             12
         ],
-        "timezone": "Europe/Mariehamn"
+        "timezone": "Europe/Mariehamn",
+        "currencySymble": "€"
     },
     {
         "code": "AZ",
@@ -150,7 +165,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Baku"
+        "timezone": "Asia/Baku",
+        "currencySymble": "₼"
     },
     {
         "code": "BA",
@@ -160,7 +176,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Sarajevo"
+        "timezone": "Europe/Sarajevo",
+        "currencySymble": "KM"
     },
     {
         "code": "BB",
@@ -169,7 +186,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Barbados"
+        "timezone": "America/Barbados",
+        "currencySymble": "$"
     },
     {
         "code": "BD",
@@ -178,7 +196,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Dhaka"
+        "timezone": "Asia/Dhaka",
+        "currencySymble": "৳"
     },
     {
         "code": "BE",
@@ -187,7 +206,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Brussels"
+        "timezone": "Europe/Brussels",
+        "currencySymble": "€"
     },
     {
         "code": "BF",
@@ -196,7 +216,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Ouagadougou"
+        "timezone": "Africa/Ouagadougou",
+        "currencySymble": "Fr"
     },
     {
         "code": "BG",
@@ -206,7 +227,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Sofia"
+        "timezone": "Europe/Sofia",
+        "currencySymble": "лв"
     },
     {
         "code": "BH",
@@ -215,7 +237,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Bahrain"
+        "timezone": "Asia/Bahrain",
+        "currencySymble": ".د.ب"
     },
     {
         "code": "BI",
@@ -224,7 +247,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Bujumbura"
+        "timezone": "Africa/Bujumbura",
+        "currencySymble": "Fr"
     },
     {
         "code": "BJ",
@@ -233,7 +257,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Porto-Novo"
+        "timezone": "Africa/Porto-Novo",
+        "currencySymble": "Fr"
     },
     {
         "code": "BL",
@@ -242,7 +267,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/St_Barthelemy"
+        "timezone": "America/St_Barthelemy",
+        "currencySymble": "€"
     },
     {
         "code": "BM",
@@ -251,7 +277,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Atlantic/Bermuda"
+        "timezone": "Atlantic/Bermuda",
+        "currencySymble": "$"
     },
     {
         "code": "BN",
@@ -260,7 +287,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Asia/Brunei"
+        "timezone": "Asia/Brunei",
+        "currencySymble": "$"
     },
     {
         "code": "BO",
@@ -269,7 +297,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/La_Paz"
+        "timezone": "America/La_Paz",
+        "currencySymble": "Bs."
     },
     {
         "code": "BR",
@@ -279,7 +308,8 @@
             10,
             11
         ],
-        "timezone": "America/Sao_Paulo"
+        "timezone": "America/Sao_Paulo",
+        "currencySymble": "R$"
     },
     {
         "code": "BS",
@@ -288,7 +318,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Nassau"
+        "timezone": "America/Nassau",
+        "currencySymble": "$"
     },
     {
         "code": "BT",
@@ -297,7 +328,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Thimphu"
+        "timezone": "Asia/Thimphu",
+        "currencySymble": "Nu."
     },
     {
         "code": "BV",
@@ -306,7 +338,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Antarctica/Syowa"
+        "timezone": "Antarctica/Syowa",
+        "currencySymble": "kr"
     },
     {
         "code": "BW",
@@ -315,7 +348,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Gaborone"
+        "timezone": "Africa/Gaborone",
+        "currencySymble": "P"
     },
     {
         "code": "BY",
@@ -324,7 +358,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Minsk"
+        "timezone": "Europe/Minsk",
+        "currencySymble": "Br"
     },
     {
         "code": "BZ",
@@ -333,7 +368,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "America/Belize"
+        "timezone": "America/Belize",
+        "currencySymble": "$"
     },
     {
         "code": "CA",
@@ -343,7 +379,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Toronto"
+        "timezone": "America/Toronto",
+        "currencySymble": "$"
     },
     {
         "code": "CC",
@@ -353,7 +390,8 @@
             9,
             10
         ],
-        "timezone": "Indian/Cocos"
+        "timezone": "Indian/Cocos",
+        "currencySymble": "$"
     },
     {
         "code": "CD",
@@ -362,7 +400,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Kinshasa"
+        "timezone": "Africa/Kinshasa",
+        "currencySymble": "FC"
     },
     {
         "code": "CF",
@@ -371,7 +410,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Bangui"
+        "timezone": "Africa/Bangui",
+        "currencySymble": "Fr"
     },
     {
         "code": "CG",
@@ -380,7 +420,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Brazzaville"
+        "timezone": "Africa/Brazzaville",
+        "currencySymble": "Fr"
     },
     {
         "code": "CH",
@@ -389,7 +430,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Zurich"
+        "timezone": "Europe/Zurich",
+        "currencySymble": "Fr."
     },
     {
         "code": "CI",
@@ -398,7 +440,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Abidjan"
+        "timezone": "Africa/Abidjan",
+        "currencySymble": "Fr"
     },
     {
         "code": "CK",
@@ -407,7 +450,8 @@
         "phoneLength": [
             5
         ],
-        "timezone": "Pacific/Rarotonga"
+        "timezone": "Pacific/Rarotonga",
+        "currencySymble": "$"
     },
     {
         "code": "CL",
@@ -417,7 +461,8 @@
             8,
             9
         ],
-        "timezone": "America/Santiago"
+        "timezone": "America/Santiago",
+        "currencySymble": "$"
     },
     {
         "code": "CM",
@@ -426,7 +471,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Douala"
+        "timezone": "Africa/Douala",
+        "currencySymble": "Fr"
     },
     {
         "code": "CN",
@@ -435,7 +481,8 @@
         "phoneLength": [
             11
         ],
-        "timezone": "Asia/Shanghai"
+        "timezone": "Asia/Shanghai",
+        "currencySymble": "¥"
     },
     {
         "code": "CO",
@@ -444,7 +491,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Bogota"
+        "timezone": "America/Bogota",
+        "currencySymble": "$"
     },
     {
         "code": "CR",
@@ -453,7 +501,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Costa_Rica"
+        "timezone": "America/Costa_Rica",
+        "currencySymble": "₡"
     },
     {
         "code": "CU",
@@ -462,7 +511,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Havana"
+        "timezone": "America/Havana",
+        "currencySymble": "$"
     },
     {
         "code": "CV",
@@ -471,7 +521,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Atlantic/Cape_Verde"
+        "timezone": "Atlantic/Cape_Verde",
+        "currencySymble": "Esc"
     },
     {
         "code": "CW",
@@ -480,7 +531,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "America/Curacao"
+        "timezone": "America/Curacao",
+        "currencySymble": "ƒ"
     },
     {
         "code": "CX",
@@ -490,7 +542,8 @@
             9,
             10
         ],
-        "timezone": "Indian/Christmas"
+        "timezone": "Indian/Christmas",
+        "currencySymble": "$"
     },
     {
         "code": "CY",
@@ -499,7 +552,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Nicosia"
+        "timezone": "Asia/Nicosia",
+        "currencySymble": "€"
     },
     {
         "code": "CZ",
@@ -508,7 +562,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Prague"
+        "timezone": "Europe/Prague",
+        "currencySymble": "Kč"
     },
     {
         "code": "DE",
@@ -520,7 +575,8 @@
             11,
             12
         ],
-        "timezone": "Europe/Berlin"
+        "timezone": "Europe/Berlin",
+        "currencySymble": "€"
     },
     {
         "code": "DJ",
@@ -529,7 +585,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Djibouti"
+        "timezone": "Africa/Djibouti",
+        "currencySymble": "Fr"
     },
     {
         "code": "DK",
@@ -538,7 +595,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Copenhagen"
+        "timezone": "Europe/Copenhagen",
+        "currencySymble": "kr"
     },
     {
         "code": "DM",
@@ -547,7 +605,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Dominica"
+        "timezone": "America/Dominica",
+        "currencySymble": "$"
     },
     {
         "code": "DO",
@@ -556,7 +615,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Santo_Domingo"
+        "timezone": "America/Santo_Domingo",
+        "currencySymble": "$"
     },
     {
         "code": "DZ",
@@ -565,7 +625,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Algiers"
+        "timezone": "Africa/Algiers",
+        "currencySymble": "د.ج"
     },
     {
         "code": "EC",
@@ -574,7 +635,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/Guayaquil"
+        "timezone": "America/Guayaquil",
+        "currencySymble": "$"
     },
     {
         "code": "EE",
@@ -584,7 +646,8 @@
             7,
             8
         ],
-        "timezone": "Europe/Tallinn"
+        "timezone": "Europe/Tallinn",
+        "currencySymble": "€"
     },
     {
         "code": "EG",
@@ -594,7 +657,8 @@
             10,
             11
         ],
-        "timezone": "Africa/Cairo"
+        "timezone": "Africa/Cairo",
+        "currencySymble": "£"
     },
     {
         "code": "EH",
@@ -603,7 +667,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/El_Aaiun"
+        "timezone": "Africa/El_Aaiun",
+        "currencySymble": "دج"
     },
     {
         "code": "ER",
@@ -612,7 +677,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Africa/Asmara"
+        "timezone": "Africa/Asmara",
+        "currencySymble": "Nfk"
     },
     {
         "code": "ES",
@@ -621,7 +687,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Madrid"
+        "timezone": "Europe/Madrid",
+        "currencySymble": "€"
     },
     {
         "code": "ET",
@@ -630,7 +697,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Addis_Ababa"
+        "timezone": "Africa/Addis_Ababa",
+        "currencySymble": "Br"
     },
     {
         "code": "FI",
@@ -641,7 +709,8 @@
             10,
             12
         ],
-        "timezone": "Europe/Helsinki"
+        "timezone": "Europe/Helsinki",
+        "currencySymble": "€"
     },
     {
         "code": "FJ",
@@ -650,25 +719,29 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Pacific/Fiji"
+        "timezone": "Pacific/Fiji",
+        "currencySymble": "$"
     },
     {
         "code": "FK",
         "label": "Falkland Islands (Malvinas)",
         "phone": "500",
-        "timezone": "Atlantic/Stanley"
+        "timezone": "Atlantic/Stanley",
+        "currencySymble": "£"
     },
     {
         "code": "FM",
         "label": "Micronesia, Federated States of",
         "phone": "691",
-        "timezone": "Pacific/Chuuk"
+        "timezone": "Pacific/Chuuk",
+        "currencySymble": "$"
     },
     {
         "code": "FO",
         "label": "Faroe Islands",
         "phone": "298",
-        "timezone": "Atlantic/Faroe"
+        "timezone": "Atlantic/Faroe",
+        "currencySymble": "kr"
     },
     {
         "code": "FR",
@@ -678,7 +751,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Paris"
+        "timezone": "Europe/Paris",
+        "currencySymble": "€"
     },
     {
         "code": "GA",
@@ -687,7 +761,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Libreville"
+        "timezone": "Africa/Libreville",
+        "currencySymble": "Fr"
     },
     {
         "code": "GB",
@@ -697,7 +772,8 @@
             10,
             11
         ],
-        "timezone": "Europe/London"
+        "timezone": "Europe/London",
+        "currencySymble": "£"
     },
     {
         "code": "GD",
@@ -706,7 +782,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Grenada"
+        "timezone": "America/Grenada",
+        "currencySymble": "$"
     },
     {
         "code": "GE",
@@ -715,7 +792,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Tbilisi"
+        "timezone": "Asia/Tbilisi",
+        "currencySymble": "₾"
     },
     {
         "code": "GF",
@@ -724,7 +802,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/Cayenne"
+        "timezone": "America/Cayenne",
+        "currencySymble": "€"
     },
     {
         "code": "GG",
@@ -733,7 +812,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Guernsey"
+        "timezone": "Europe/Guernsey",
+        "currencySymble": "£"
     },
     {
         "code": "GH",
@@ -743,7 +823,8 @@
             9,
             10
         ],
-        "timezone": "Africa/Accra"
+        "timezone": "Africa/Accra",
+        "currencySymble": "₵"
     },
     {
         "code": "GI",
@@ -752,7 +833,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Gibraltar"
+        "timezone": "Europe/Gibraltar",
+        "currencySymble": "£"
     },
     {
         "code": "GL",
@@ -761,7 +843,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "America/Godthab"
+        "timezone": "America/Godthab",
+        "currencySymble": "kr."
     },
     {
         "code": "GM",
@@ -770,7 +853,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Africa/Banjul"
+        "timezone": "Africa/Banjul",
+        "currencySymble": "D"
     },
     {
         "code": "GN",
@@ -779,7 +863,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Conakry"
+        "timezone": "Africa/Conakry",
+        "currencySymble": "Fr"
     },
     {
         "code": "GP",
@@ -788,7 +873,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/Guadeloupe"
+        "timezone": "America/Guadeloupe",
+        "currencySymble": "€"
     },
     {
         "code": "GQ",
@@ -797,7 +883,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Malabo"
+        "timezone": "Africa/Malabo",
+        "currencySymble": "Fr"
     },
     {
         "code": "GR",
@@ -806,37 +893,43 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Athens"
+        "timezone": "Europe/Athens",
+        "currencySymble": "€"
     },
     {
         "code": "GS",
         "label": "South Georgia and the South Sandwich Islands",
         "phone": "500",
-        "timezone": "Atlantic/South_Georgia"
+        "timezone": "Atlantic/South_Georgia",
+        "currencySymble": "£"
     },
     {
         "code": "GT",
         "label": "Guatemala",
         "phone": "502",
-        "timezone": "America/Guatemala"
+        "timezone": "America/Guatemala",
+        "currencySymble": "Q"
     },
     {
         "code": "GU",
         "label": "Guam",
         "phone": "1-671",
-        "timezone": "Pacific/Guam"
+        "timezone": "Pacific/Guam",
+        "currencySymble": "$"
     },
     {
         "code": "GW",
         "label": "Guinea-Bissau",
         "phone": "245",
-        "timezone": "Africa/Bissau"
+        "timezone": "Africa/Bissau",
+        "currencySymble": "Fr"
     },
     {
         "code": "GY",
         "label": "Guyana",
         "phone": "592",
-        "timezone": "America/Guyana"
+        "timezone": "America/Guyana",
+        "currencySymble": "$"
     },
     {
         "code": "HK",
@@ -845,7 +938,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Hong_Kong"
+        "timezone": "Asia/Hong_Kong",
+        "currencySymble": "$"
     },
     {
         "code": "HM",
@@ -854,7 +948,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "Indian/Kerguelen"
+        "timezone": "Indian/Kerguelen",
+        "currencySymble": "$"
     },
     {
         "code": "HN",
@@ -863,7 +958,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Tegucigalpa"
+        "timezone": "America/Tegucigalpa",
+        "currencySymble": "L"
     },
     {
         "code": "HR",
@@ -873,7 +969,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Zagreb"
+        "timezone": "Europe/Zagreb",
+        "currencySymble": "€"
     },
     {
         "code": "HT",
@@ -882,7 +979,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Port-au-Prince"
+        "timezone": "America/Port-au-Prince",
+        "currencySymble": "G"
     },
     {
         "code": "HU",
@@ -892,7 +990,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Budapest"
+        "timezone": "Europe/Budapest",
+        "currencySymble": "Ft"
     },
     {
         "code": "ID",
@@ -903,7 +1002,8 @@
             11,
             12
         ],
-        "timezone": "Asia/Jakarta"
+        "timezone": "Asia/Jakarta",
+        "currencySymble": "Rp"
     },
     {
         "code": "IE",
@@ -912,7 +1012,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Dublin"
+        "timezone": "Europe/Dublin",
+        "currencySymble": "€"
     },
     {
         "code": "IL",
@@ -922,7 +1023,8 @@
             9,
             10
         ],
-        "timezone": "Asia/Jerusalem"
+        "timezone": "Asia/Jerusalem",
+        "currencySymble": "₪"
     },
     {
         "code": "IM",
@@ -931,7 +1033,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Isle_of_Man"
+        "timezone": "Europe/Isle_of_Man",
+        "currencySymble": "£"
     },
     {
         "code": "IN",
@@ -940,31 +1043,36 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Kolkata"
+        "timezone": "Asia/Kolkata",
+        "currencySymble": "₹"
     },
     {
         "code": "IO",
         "label": "British Indian Ocean Territory",
         "phone": "246",
-        "timezone": "Indian/Chagos"
+        "timezone": "Indian/Chagos",
+        "currencySymble": "$"
     },
     {
         "code": "IQ",
         "label": "Iraq",
         "phone": "964",
-        "timezone": "Asia/Baghdad"
+        "timezone": "Asia/Baghdad",
+        "currencySymble": "ع.د"
     },
     {
         "code": "IR",
         "label": "Iran, Islamic Republic of",
         "phone": "98",
-        "timezone": "Asia/Tehran"
+        "timezone": "Asia/Tehran",
+        "currencySymble": "﷼"
     },
     {
         "code": "IS",
         "label": "Iceland",
         "phone": "354",
-        "timezone": "Atlantic/Reykjavik"
+        "timezone": "Atlantic/Reykjavik",
+        "currencySymble": "kr"
     },
     {
         "code": "IT",
@@ -975,7 +1083,8 @@
             10,
             11
         ],
-        "timezone": "Europe/Rome"
+        "timezone": "Europe/Rome",
+        "currencySymble": "€"
     },
     {
         "code": "JE",
@@ -984,7 +1093,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Jersey"
+        "timezone": "Europe/Jersey",
+        "currencySymble": "£"
     },
     {
         "code": "JM",
@@ -993,7 +1103,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Jamaica"
+        "timezone": "America/Jamaica",
+        "currencySymble": "$"
     },
     {
         "code": "JO",
@@ -1002,7 +1113,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Amman"
+        "timezone": "Asia/Amman",
+        "currencySymble": "د.ا"
     },
     {
         "code": "JP",
@@ -1013,7 +1125,8 @@
             10,
             11
         ],
-        "timezone": "Asia/Tokyo"
+        "timezone": "Asia/Tokyo",
+        "currencySymble": "¥"
     },
     {
         "code": "KE",
@@ -1023,7 +1136,8 @@
             9,
             10
         ],
-        "timezone": "Africa/Nairobi"
+        "timezone": "Africa/Nairobi",
+        "currencySymble": "Sh"
     },
     {
         "code": "KG",
@@ -1032,7 +1146,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Bishkek"
+        "timezone": "Asia/Bishkek",
+        "currencySymble": "с"
     },
     {
         "code": "KH",
@@ -1042,7 +1157,8 @@
             8,
             9
         ],
-        "timezone": "Asia/Phnom_Penh"
+        "timezone": "Asia/Phnom_Penh",
+        "currencySymble": "៛"
     },
     {
         "code": "KI",
@@ -1051,7 +1167,8 @@
         "phoneLength": [
             5
         ],
-        "timezone": "Pacific/Kiritimati"
+        "timezone": "Pacific/Kiritimati",
+        "currencySymble": "$"
     },
     {
         "code": "KM",
@@ -1060,7 +1177,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Indian/Comoro"
+        "timezone": "Indian/Comoro",
+        "currencySymble": "Fr"
     },
     {
         "code": "KN",
@@ -1069,7 +1187,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/St_Kitts"
+        "timezone": "America/St_Kitts",
+        "currencySymble": "$"
     },
     {
         "code": "KP",
@@ -1078,7 +1197,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Pyongyang"
+        "timezone": "Asia/Pyongyang",
+        "currencySymble": "₩"
     },
     {
         "code": "KR",
@@ -1088,7 +1208,8 @@
             10,
             11
         ],
-        "timezone": "Asia/Seoul"
+        "timezone": "Asia/Seoul",
+        "currencySymble": "₩"
     },
     {
         "code": "KW",
@@ -1097,7 +1218,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Kuwait"
+        "timezone": "Asia/Kuwait",
+        "currencySymble": "د.ك"
     },
     {
         "code": "KY",
@@ -1106,7 +1228,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Cayman"
+        "timezone": "America/Cayman",
+        "currencySymble": "$"
     },
     {
         "code": "KZ",
@@ -1115,13 +1238,15 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Almaty"
+        "timezone": "Asia/Almaty",
+        "currencySymble": "₸"
     },
     {
         "code": "LA",
         "label": "Lao People's Democratic Republic",
         "phone": "856",
-        "timezone": "Asia/Vientiane"
+        "timezone": "Asia/Vientiane",
+        "currencySymble": "₭"
     },
     {
         "code": "LB",
@@ -1131,7 +1256,8 @@
             7,
             8
         ],
-        "timezone": "Asia/Beirut"
+        "timezone": "Asia/Beirut",
+        "currencySymble": "ل.ل"
     },
     {
         "code": "LC",
@@ -1140,7 +1266,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/St_Lucia"
+        "timezone": "America/St_Lucia",
+        "currencySymble": "$"
     },
     {
         "code": "LI",
@@ -1149,7 +1276,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Europe/Vaduz"
+        "timezone": "Europe/Vaduz",
+        "currencySymble": "Fr"
     },
     {
         "code": "LK",
@@ -1158,7 +1286,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Colombo"
+        "timezone": "Asia/Colombo",
+        "currencySymble": "LKR"
     },
     {
         "code": "LR",
@@ -1168,7 +1297,8 @@
             7,
             8
         ],
-        "timezone": "Africa/Monrovia"
+        "timezone": "Africa/Monrovia",
+        "currencySymble": "$"
     },
     {
         "code": "LS",
@@ -1177,7 +1307,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Maseru"
+        "timezone": "Africa/Maseru",
+        "currencySymble": "L"
     },
     {
         "code": "LT",
@@ -1186,7 +1317,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Vilnius"
+        "timezone": "Europe/Vilnius",
+        "currencySymble": "€"
     },
     {
         "code": "LU",
@@ -1195,7 +1327,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Luxembourg"
+        "timezone": "Europe/Luxembourg",
+        "currencySymble": "€"
     },
     {
         "code": "LV",
@@ -1204,7 +1337,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Riga"
+        "timezone": "Europe/Riga",
+        "currencySymble": "€"
     },
     {
         "code": "LY",
@@ -1213,127 +1347,148 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Tripoli"
+        "timezone": "Africa/Tripoli",
+        "currencySymble": "ل.د"
     },
     {
         "code": "MA",
         "label": "Morocco",
         "phone": "212",
-        "timezone": "Africa/Casablanca"
+        "timezone": "Africa/Casablanca",
+        "currencySymble": "د.م."
     },
     {
         "code": "MC",
         "label": "Monaco",
         "phone": "377",
-        "timezone": "Europe/Monaco"
+        "timezone": "Europe/Monaco",
+        "currencySymble": "€"
     },
     {
         "code": "MD",
         "label": "Moldova, Republic of",
         "phone": "373",
-        "timezone": "Europe/Chisinau"
+        "timezone": "Europe/Chisinau",
+        "currencySymble": "L"
     },
     {
         "code": "ME",
         "label": "Montenegro",
         "phone": "382",
-        "timezone": "Europe/Podgorica"
+        "timezone": "Europe/Podgorica",
+        "currencySymble": "€"
     },
     {
         "code": "MF",
         "label": "Saint Martin (French part)",
         "phone": "590",
-        "timezone": "America/Marigot"
+        "timezone": "America/Marigot",
+        "currencySymble": "€"
     },
     {
         "code": "MG",
         "label": "Madagascar",
         "phone": "261",
-        "timezone": "Indian/Antananarivo"
+        "timezone": "Indian/Antananarivo",
+        "currencySymble": "Ar"
     },
     {
         "code": "MH",
         "label": "Marshall Islands",
         "phone": "692",
-        "timezone": "Pacific/Majuro"
+        "timezone": "Pacific/Majuro",
+        "currencySymble": "$"
     },
     {
         "code": "MK",
         "label": "Macedonia, the Former Yugoslav Republic of",
         "phone": "389",
-        "timezone": "Europe/Skopje"
+        "timezone": "Europe/Skopje",
+        "currencySymble": "den"
     },
     {
         "code": "ML",
         "label": "Mali",
         "phone": "223",
-        "timezone": "Africa/Bamako"
+        "timezone": "Africa/Bamako",
+        "currencySymble": "Fr"
     },
     {
         "code": "MM",
         "label": "Myanmar",
         "phone": "95",
-        "timezone": "Asia/Yangon"
+        "timezone": "Asia/Yangon",
+        "currencySymble": "Ks"
     },
     {
         "code": "MN",
         "label": "Mongolia",
         "phone": "976",
-        "timezone": "Asia/Ulaanbaatar"
+        "timezone": "Asia/Ulaanbaatar",
+        "currencySymble": "₮"
     },
     {
         "code": "MO",
         "label": "Macao",
         "phone": "853",
-        "timezone": "Asia/Macau"
+        "timezone": "Asia/Macau",
+        "currencySymble": "P"
     },
     {
         "code": "MP",
         "label": "Northern Mariana Islands",
         "phone": "1-670",
-        "timezone": "Pacific/Saipan"
+        "timezone": "Pacific/Saipan",
+        "currencySymble": "$"
     },
     {
         "code": "MQ",
         "label": "Martinique",
         "phone": "596",
-        "timezone": "America/Martinique"
+        "timezone": "America/Martinique",
+        "currencySymble": "€"
     },
     {
         "code": "MR",
         "label": "Mauritania",
         "phone": "222",
-        "timezone": "Africa/Nouakchott"
+        "timezone": "Africa/Nouakchott",
+        "currencySymble": "UM"
     },
     {
         "code": "MS",
         "label": "Montserrat",
         "phone": "1-664",
-        "timezone": "America/Montserrat"
+        "timezone": "America/Montserrat",
+        "currencySymble": "$"
     },
     {
         "code": "MT",
         "label": "Malta",
         "phone": "356",
-        "timezone": "Europe/Malta"
+        "timezone": "Europe/Malta",
+        "currencySymble": "€"
     },
     {
         "code": "MU",
         "label": "Mauritius",
         "phone": "230",
-        "timezone": "Indian/Mauritius"
+        "timezone": "Indian/Mauritius",
+        "currencySymble": "₨"
     },
     {
         "code": "MV",
         "label": "Maldives",
         "phone": "960",
-        "timezone": "Indian/Maldives"
+        "timezone": "Indian/Maldives",
+        "currencySymble": ".ރ"
     },
     {
         "code": "MW",
         "label": "Malawi",
         "phone": "265",
-        "timezone": "Africa/Lilongwe"
+        "timezone": "Africa/Lilongwe",
+        "currencySymble": "MK"
     },
     {
         "code": "MX",
@@ -1342,7 +1497,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Mexico_City"
+        "timezone": "America/Mexico_City",
+        "currencySymble": "$"
     },
     {
         "code": "MY",
@@ -1353,7 +1509,8 @@
             10,
             11
         ],
-        "timezone": "Asia/Kuala_Lumpur"
+        "timezone": "Asia/Kuala_Lumpur",
+        "currencySymble": "RM"
     },
     {
         "code": "MZ",
@@ -1362,7 +1519,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Maputo"
+        "timezone": "Africa/Maputo",
+        "currencySymble": "MT"
     },
     {
         "code": "NA",
@@ -1371,7 +1529,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Africa/Windhoek"
+        "timezone": "Africa/Windhoek",
+        "currencySymble": "$"
     },
     {
         "code": "NC",
@@ -1380,7 +1539,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "Pacific/Noumea"
+        "timezone": "Pacific/Noumea",
+        "currencySymble": "₣"
     },
     {
         "code": "NE",
@@ -1389,7 +1549,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Niamey"
+        "timezone": "Africa/Niamey",
+        "currencySymble": "Fr"
     },
     {
         "code": "NF",
@@ -1398,7 +1559,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "Pacific/Norfolk"
+        "timezone": "Pacific/Norfolk",
+        "currencySymble": "$"
     },
     {
         "code": "NG",
@@ -1409,7 +1571,8 @@
             10,
             11
         ],
-        "timezone": "Africa/Lagos"
+        "timezone": "Africa/Lagos",
+        "currencySymble": "₦"
     },
     {
         "code": "NI",
@@ -1418,7 +1581,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Managua"
+        "timezone": "America/Managua",
+        "currencySymble": "C$"
     },
     {
         "code": "NL",
@@ -1427,7 +1591,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Amsterdam"
+        "timezone": "Europe/Amsterdam",
+        "currencySymble": "€"
     },
     {
         "code": "NO",
@@ -1436,7 +1601,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Oslo"
+        "timezone": "Europe/Oslo",
+        "currencySymble": "kr"
     },
     {
         "code": "NP",
@@ -1445,7 +1611,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Kathmandu"
+        "timezone": "Asia/Kathmandu",
+        "currencySymble": "₨"
     },
     {
         "code": "NR",
@@ -1454,7 +1621,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Pacific/Nauru"
+        "timezone": "Pacific/Nauru",
+        "currencySymble": "$"
     },
     {
         "code": "NU",
@@ -1463,7 +1631,8 @@
         "phoneLength": [
             4
         ],
-        "timezone": "Pacific/Niue"
+        "timezone": "Pacific/Niue",
+        "currencySymble": "$"
     },
     {
         "code": "NZ",
@@ -1474,7 +1643,8 @@
             9,
             10
         ],
-        "timezone": "Pacific/Auckland"
+        "timezone": "Pacific/Auckland",
+        "currencySymble": "$"
     },
     {
         "code": "OM",
@@ -1483,7 +1653,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Muscat"
+        "timezone": "Asia/Muscat",
+        "currencySymble": "ر.ع."
     },
     {
         "code": "PA",
@@ -1492,7 +1663,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "America/Panama"
+        "timezone": "America/Panama",
+        "currencySymble": "B/."
     },
     {
         "code": "PE",
@@ -1501,7 +1673,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/Lima"
+        "timezone": "America/Lima",
+        "currencySymble": "S/ "
     },
     {
         "code": "PF",
@@ -1510,7 +1683,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Pacific/Tahiti"
+        "timezone": "Pacific/Tahiti",
+        "currencySymble": "₣"
     },
     {
         "code": "PG",
@@ -1519,7 +1693,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Pacific/Port_Moresby"
+        "timezone": "Pacific/Port_Moresby",
+        "currencySymble": "K"
     },
     {
         "code": "PH",
@@ -1528,7 +1703,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Manila"
+        "timezone": "Asia/Manila",
+        "currencySymble": "₱"
     },
     {
         "code": "PK",
@@ -1537,7 +1713,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Asia/Karachi"
+        "timezone": "Asia/Karachi",
+        "currencySymble": "₨"
     },
     {
         "code": "PL",
@@ -1546,7 +1723,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Warsaw"
+        "timezone": "Europe/Warsaw",
+        "currencySymble": "zł"
     },
     {
         "code": "PM",
@@ -1555,7 +1733,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "America/Miquelon"
+        "timezone": "America/Miquelon",
+        "currencySymble": "€"
     },
     {
         "code": "PN",
@@ -1564,7 +1743,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Pacific/Pitcairn"
+        "timezone": "Pacific/Pitcairn",
+        "currencySymble": "$"
     },
     {
         "code": "PR",
@@ -1573,7 +1753,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Puerto_Rico"
+        "timezone": "America/Puerto_Rico",
+        "currencySymble": "$"
     },
     {
         "code": "PS",
@@ -1582,7 +1763,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Gaza"
+        "timezone": "Asia/Gaza",
+        "currencySymble": "E£"
     },
     {
         "code": "PT",
@@ -1591,7 +1773,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Europe/Lisbon"
+        "timezone": "Europe/Lisbon",
+        "currencySymble": "€"
     },
     {
         "code": "PW",
@@ -1600,7 +1783,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Pacific/Palau"
+        "timezone": "Pacific/Palau",
+        "currencySymble": "$"
     },
     {
         "code": "PY",
@@ -1609,7 +1793,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "America/Asuncion"
+        "timezone": "America/Asuncion",
+        "currencySymble": "₲"
     },
     {
         "code": "QA",
@@ -1618,25 +1803,29 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Qatar"
+        "timezone": "Asia/Qatar",
+        "currencySymble": "ر.ق"
     },
     {
         "code": "RE",
         "label": "Reunion",
         "phone": "262",
-        "timezone": "Indian/Reunion"
+        "timezone": "Indian/Reunion",
+        "currencySymble": "€"
     },
     {
         "code": "RO",
         "label": "Romania",
         "phone": "40",
-        "timezone": "Europe/Bucharest"
+        "timezone": "Europe/Bucharest",
+        "currencySymble": "lei"
     },
     {
         "code": "RS",
         "label": "Serbia",
         "phone": "381",
-        "timezone": "Europe/Belgrade"
+        "timezone": "Europe/Belgrade",
+        "currencySymble": "дин."
     },
     {
         "code": "RU",
@@ -1646,7 +1835,8 @@
             10,
             11
         ],
-        "timezone": "Europe/Moscow"
+        "timezone": "Europe/Moscow",
+        "currencySymble": "₽"
     },
     {
         "code": "RW",
@@ -1655,7 +1845,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Kigali"
+        "timezone": "Africa/Kigali",
+        "currencySymble": "Fr"
     },
     {
         "code": "SA",
@@ -1664,7 +1855,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Riyadh"
+        "timezone": "Asia/Riyadh",
+        "currencySymble": "ر.س"
     },
     {
         "code": "SB",
@@ -1674,7 +1866,8 @@
             5,
             7
         ],
-        "timezone": "Pacific/Guadalcanal"
+        "timezone": "Pacific/Guadalcanal",
+        "currencySymble": "$"
     },
     {
         "code": "SC",
@@ -1683,7 +1876,8 @@
         "phoneLength": [
             7
         ],
-        "timezone": "Indian/Seychelles"
+        "timezone": "Indian/Seychelles",
+        "currencySymble": "₨"
     },
     {
         "code": "SD",
@@ -1692,7 +1886,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Khartoum"
+        "timezone": "Africa/Khartoum",
+        "currencySymble": "ج.س"
     },
     {
         "code": "SE",
@@ -1703,7 +1898,8 @@
             8,
             9
         ],
-        "timezone": "Europe/Stockholm"
+        "timezone": "Europe/Stockholm",
+        "currencySymble": "kr"
     },
     {
         "code": "SG",
@@ -1712,7 +1908,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Singapore"
+        "timezone": "Asia/Singapore",
+        "currencySymble": "$"
     },
     {
         "code": "SH",
@@ -1721,7 +1918,8 @@
         "phoneLength": [
             4
         ],
-        "timezone": "Atlantic/St_Helena"
+        "timezone": "Atlantic/St_Helena",
+        "currencySymble": "£"
     },
     {
         "code": "SI",
@@ -1730,109 +1928,127 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Ljubljana"
+        "timezone": "Europe/Ljubljana",
+        "currencySymble": "€"
     },
     {
         "code": "SJ",
         "label": "Svalbard and Jan Mayen",
         "phone": "47",
-        "timezone": "Arctic/Longyearbyen"
+        "timezone": "Arctic/Longyearbyen",
+        "currencySymble": "kr"
     },
     {
         "code": "SK",
         "label": "Slovakia",
         "phone": "421",
-        "timezone": "Europe/Bratislava"
+        "timezone": "Europe/Bratislava",
+        "currencySymble": "€"
     },
     {
         "code": "SL",
         "label": "Sierra Leone",
         "phone": "232",
-        "timezone": "Africa/Freetown"
+        "timezone": "Africa/Freetown",
+        "currencySymble": "Le"
     },
     {
         "code": "SM",
         "label": "San Marino",
         "phone": "378",
-        "timezone": "Europe/San_Marino"
+        "timezone": "Europe/San_Marino",
+        "currencySymble": "€"
     },
     {
         "code": "SN",
         "label": "Senegal",
         "phone": "221",
-        "timezone": "Africa/Dakar"
+        "timezone": "Africa/Dakar",
+        "currencySymble": "Fr"
     },
     {
         "code": "SO",
         "label": "Somalia",
         "phone": "252",
-        "timezone": "Africa/Mogadishu"
+        "timezone": "Africa/Mogadishu",
+        "currencySymble": "Sh"
     },
     {
         "code": "SR",
         "label": "Suriname",
         "phone": "597",
-        "timezone": "America/Paramaribo"
+        "timezone": "America/Paramaribo",
+        "currencySymble": "$"
     },
     {
         "code": "SS",
         "label": "South Sudan",
         "phone": "211",
-        "timezone": "Africa/Juba"
+        "timezone": "Africa/Juba",
+        "currencySymble": "£"
     },
     {
         "code": "ST",
         "label": "Sao Tome and Principe",
         "phone": "239",
-        "timezone": "Africa/Sao_Tome"
+        "timezone": "Africa/Sao_Tome",
+        "currencySymble": "Db"
     },
     {
         "code": "SV",
         "label": "El Salvador",
         "phone": "503",
-        "timezone": "America/El_Salvador"
+        "timezone": "America/El_Salvador",
+        "currencySymble": "$"
     },
     {
         "code": "SX",
         "label": "Sint Maarten (Dutch part)",
         "phone": "1-721",
-        "timezone": "America/Curacao"
+        "timezone": "America/Curacao",
+        "currencySymble": "ƒ"
     },
     {
         "code": "SY",
         "label": "Syrian Arab Republic",
         "phone": "963",
-        "timezone": "Asia/Damascus"
+        "timezone": "Asia/Damascus",
+        "currencySymble": "£"
     },
     {
         "code": "SZ",
         "label": "Swaziland",
         "phone": "268",
-        "timezone": "Africa/Mbabane"
+        "timezone": "Africa/Mbabane",
+        "currencySymble": "L"
     },
     {
         "code": "TC",
         "label": "Turks and Caicos Islands",
         "phone": "1-649",
-        "timezone": "America/Grand_Turk"
+        "timezone": "America/Grand_Turk",
+        "currencySymble": "$"
     },
     {
         "code": "TD",
         "label": "Chad",
         "phone": "235",
-        "timezone": "Africa/Ndjamena"
+        "timezone": "Africa/Ndjamena",
+        "currencySymble": "Fr"
     },
     {
         "code": "TF",
         "label": "French Southern Territories",
         "phone": "262",
-        "timezone": "Indian/Kerguelen"
+        "timezone": "Indian/Kerguelen",
+        "currencySymble": "€"
     },
     {
         "code": "TG",
         "label": "Togo",
         "phone": "228",
-        "timezone": "Africa/Lome"
+        "timezone": "Africa/Lome",
+        "currencySymble": "Fr"
     },
     {
         "code": "TH",
@@ -1842,7 +2058,8 @@
             9,
             10
         ],
-        "timezone": "Asia/Bangkok"
+        "timezone": "Asia/Bangkok",
+        "currencySymble": "฿"
     },
     {
         "code": "TJ",
@@ -1851,7 +2068,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Dushanbe"
+        "timezone": "Asia/Dushanbe",
+        "currencySymble": "ЅМ"
     },
     {
         "code": "TK",
@@ -1860,7 +2078,8 @@
         "phoneLength": [
             4
         ],
-        "timezone": "Pacific/Tokelau"
+        "timezone": "Pacific/Tokelau",
+        "currencySymble": "$"
     },
     {
         "code": "TL",
@@ -1870,7 +2089,8 @@
             7,
             8
         ],
-        "timezone": "Asia/Dili"
+        "timezone": "Asia/Dili",
+        "currencySymble": "$"
     },
     {
         "code": "TM",
@@ -1879,7 +2099,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Asia/Ashkhabad"
+        "timezone": "Asia/Ashkhabad",
+        "currencySymble": "m"
     },
     {
         "code": "TN",
@@ -1888,7 +2109,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Africa/Tunis"
+        "timezone": "Africa/Tunis",
+        "currencySymble": "د.ت"
     },
     {
         "code": "TO",
@@ -1897,7 +2119,8 @@
         "phoneLength": [
             5
         ],
-        "timezone": "Pacific/Tongatapu"
+        "timezone": "Pacific/Tongatapu",
+        "currencySymble": "T$"
     },
     {
         "code": "TR",
@@ -1906,7 +2129,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "Europe/Istanbul"
+        "timezone": "Europe/Istanbul",
+        "currencySymble": "₺"
     },
     {
         "code": "TT",
@@ -1915,7 +2139,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Trinidad"
+        "timezone": "America/Trinidad",
+        "currencySymble": "$"
     },
     {
         "code": "TV",
@@ -1924,7 +2149,8 @@
         "phoneLength": [
             5
         ],
-        "timezone": "Pacific/Funafuti"
+        "timezone": "Pacific/Funafuti",
+        "currencySymble": "$"
     },
     {
         "code": "TW",
@@ -1934,7 +2160,8 @@
             9,
             10
         ],
-        "timezone": "Asia/Taipei"
+        "timezone": "Asia/Taipei",
+        "currencySymble": "$"
     },
     {
         "code": "TZ",
@@ -1943,19 +2170,22 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Dar_es_Salaam"
+        "timezone": "Africa/Dar_es_Salaam",
+        "currencySymble": "Sh"
     },
     {
         "code": "UA",
         "label": "Ukraine",
         "phone": "380",
-        "timezone": "Europe/Kiev"
+        "timezone": "Europe/Kiev",
+        "currencySymble": "₴"
     },
     {
         "code": "UG",
         "label": "Uganda",
         "phone": "256",
-        "timezone": "Africa/Kampala"
+        "timezone": "Africa/Kampala",
+        "currencySymble": "Sh"
     },
     {
         "code": "US",
@@ -1965,7 +2195,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/New_York"
+        "timezone": "America/New_York",
+        "currencySymble": "$"
     },
     {
         "code": "UY",
@@ -1975,7 +2206,8 @@
             8,
             9
         ],
-        "timezone": "America/Montevideo"
+        "timezone": "America/Montevideo",
+        "currencySymble": "$"
     },
     {
         "code": "UZ",
@@ -1984,7 +2216,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Tashkent"
+        "timezone": "Asia/Tashkent",
+        "currencySymble": "so'm"
     },
     {
         "code": "VA",
@@ -1993,7 +2226,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Vatican"
+        "timezone": "Europe/Vatican",
+        "currencySymble": "€"
     },
     {
         "code": "VC",
@@ -2002,7 +2236,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/St_Vincent"
+        "timezone": "America/St_Vincent",
+        "currencySymble": "$"
     },
     {
         "code": "VE",
@@ -2012,7 +2247,8 @@
             10,
             11
         ],
-        "timezone": "America/Caracas"
+        "timezone": "America/Caracas",
+        "currencySymble": "Bs.S."
     },
     {
         "code": "VG",
@@ -2021,7 +2257,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Virgin"
+        "timezone": "America/Virgin",
+        "currencySymble": "$"
     },
     {
         "code": "VI",
@@ -2030,7 +2267,8 @@
         "phoneLength": [
             10
         ],
-        "timezone": "America/Virgin"
+        "timezone": "America/Virgin",
+        "currencySymble": "$"
     },
     {
         "code": "VN",
@@ -2041,7 +2279,8 @@
             10,
             11
         ],
-        "timezone": "Asia/Ho_Chi_Minh"
+        "timezone": "Asia/Ho_Chi_Minh",
+        "currencySymble": "₫"
     },
     {
         "code": "VU",
@@ -2051,7 +2290,8 @@
             5,
             7
         ],
-        "timezone": "Pacific/Efate"
+        "timezone": "Pacific/Efate",
+        "currencySymble": "Vt"
     },
     {
         "code": "WF",
@@ -2060,7 +2300,8 @@
         "phoneLength": [
             6
         ],
-        "timezone": "Pacific/Wallis"
+        "timezone": "Pacific/Wallis",
+        "currencySymble": "₣"
     },
     {
         "code": "WS",
@@ -2070,7 +2311,8 @@
             5,
             7
         ],
-        "timezone": "Pacific/Apia"
+        "timezone": "Pacific/Apia",
+        "currencySymble": "T"
     },
     {
         "code": "XK",
@@ -2079,7 +2321,8 @@
         "phoneLength": [
             8
         ],
-        "timezone": "Europe/Pristina"
+        "timezone": "Europe/Pristina",
+        "currencySymble": "€"
     },
     {
         "code": "YE",
@@ -2088,7 +2331,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Asia/Aden"
+        "timezone": "Asia/Aden",
+        "currencySymble": "﷼"
     },
     {
         "code": "YT",
@@ -2097,7 +2341,8 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Indian/Mayotte"
+        "timezone": "Indian/Mayotte",
+        "currencySymble": "€"
     },
     {
         "code": "ZA",
@@ -2106,18 +2351,21 @@
         "phoneLength": [
             9
         ],
-        "timezone": "Africa/Johannesburg"
+        "timezone": "Africa/Johannesburg",
+        "currencySymble": "R"
     },
     {
         "code": "ZM",
         "label": "Zambia",
         "phone": "260",
-        "timezone": "Africa/Lusaka"
+        "timezone": "Africa/Lusaka",
+        "currencySymble": "ZK"
     },
     {
         "code": "ZW",
         "label": "Zimbabwe",
         "phone": "263",
-        "timezone": "Africa/Harare"
+        "timezone": "Africa/Harare",
+        "currencySymble": "$"
     }
 ]

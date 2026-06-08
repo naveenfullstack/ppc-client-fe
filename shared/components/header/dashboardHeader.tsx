@@ -2,13 +2,10 @@
 
 import {
   IoSettingsOutline,
-  IoNotificationsOutline,
   IoCodeSharp,
   IoLogOutOutline,
 } from "react-icons/io5";
-import { LuUser, LuDollarSign } from "react-icons/lu";
-import { FiUsers } from "react-icons/fi";
-import { FaRegQuestionCircle } from "react-icons/fa";
+import { LuUser } from "react-icons/lu";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
@@ -19,9 +16,13 @@ import { useWorkspaces } from "@/shared/hooks/useWorkspaces";
 import { IoMenu } from "react-icons/io5";
 import DefaultSideMenu from "../sideMenu/defaultSideMenu";
 import { useQueryClient } from "@tanstack/react-query";
+import { CgMenuGridO } from "react-icons/cg";
 
-export default function DefaultHeader() {
-  const router = useRouter();
+interface DefaultHeaderProps {
+  menu?: string;
+}
+
+export default function DefaultHeader({ menu }: DefaultHeaderProps) {
   const queryClient = useQueryClient();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
@@ -171,7 +172,17 @@ export default function DefaultHeader() {
   }, [isMenuOpen, isSideMenuOpen]);
 
   return (
-    <div className="p-4 py-3 border-b border-black/15 flex items-center max-[900px]:justify-between justify-end bg-white relative z-50">
+    <div className="p-4 py-3 border-b border-black/15 flex items-center justify-between bg-white relative z-50">
+      <div className="flex space-x-4">
+        <div
+          className="flex items-center gap-4 min-[900px]:hidden"
+          onClick={() => setIsSideMenuOpen(!isSideMenuOpen)}
+        >
+          <IoMenu className="text-2xl cursor-pointer" />
+        </div>
+        <CgMenuGridO className="text-[24px]" />
+      </div>
+
       {isMobile && isSideMenuOpen && (
         <>
           {/* Backdrop */}
@@ -184,17 +195,10 @@ export default function DefaultHeader() {
             ref={sideMenuRef}
             className={`fixed top-0 left-0 w-[250px] h-full z-50 ${isClosing ? "animate-slideOutLeft" : "animate-slideInLeft"}`}
           >
-            <DefaultSideMenu />
+            <DefaultSideMenu menu={menu} />
           </div>
         </>
       )}
-
-      <div
-        className="flex items-center gap-4 min-[900px]:hidden"
-        onClick={() => setIsSideMenuOpen(!isSideMenuOpen)}
-      >
-        <IoMenu className="text-2xl cursor-pointer" />
-      </div>
 
       <div className="flex items-center gap-6 text-gray-700 relative">
         {/* {hasWorkspaces && (

@@ -97,14 +97,6 @@ export const API_ENDPOINTS = {
   DNS_ADD: (zoneId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/domains/dns/${workspaceId}/${zoneId}`,
   DNS_DELETE: (zoneId: string, workspaceId: string, recordId: string) => `${API_BASE_URLS.MAIN}/v1/domains/dns/${workspaceId}/${zoneId}/${recordId}`,
 
-  // Website SEO & Domains
-  APP_DOMAIN: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains`,
-  APP_DOMAIN_BY_ID: (websiteId: string, workspaceId: string, domainId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/${websiteId}/domains/${domainId}`,
-  SEO: `${API_BASE_URLS.MAIN}/main/workplaces/seo`,
-  ADD_SEO: (websiteId: string, workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}`,
-  REMOVE_SEO: (websiteId: string, workspaceId: string, seoId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/seo/${workspaceId}/${websiteId}/${seoId}`,
-  ADD_WEBSITE: (workspaceId: string) => `${API_BASE_URLS.MAIN}/main/workplaces/${workspaceId}/websites`,
-
   // Billing
   SET_DEFAULT_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-default`,
   SET_SECONDARY_PAYMENT_METHOD: `${API_BASE_URLS.MAIN}/billing/payments/set-secondary`,
@@ -112,14 +104,6 @@ export const API_ENDPOINTS = {
   PAYMENT_HISTORY: (workspaceId: string) => `${API_BASE_URLS.MAIN}/billing/payments/history?workspaceId=${workspaceId}`,
   SUBSCRIPTION_PLANS: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/billing/plans/${subscriptionId}`,
   SUBSCRIPTION: (subscriptionId: string) => `${API_BASE_URLS.MAIN}/v1/workspaces/billing/${subscriptionId}`,
-
-  // Marketplace
-  MARKETPLACE: `${API_BASE_URLS.ADMIN}/apps/app-list`,
-  MARKETPLACE_DETAILED: (appId: string) => `${API_BASE_URLS.ADMIN}/apps/detailed/${appId}`,
-  INSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/install`,
-  CHNAGE_PLAN: `${API_BASE_URLS.MAIN}/billing/apps/change-plan`,
-  UNINSTALL_APP: `${API_BASE_URLS.MAIN}/billing/apps/unsubscribe`,
-  REACTIVATE_APP: `${API_BASE_URLS.MAIN}/billing/apps/reactivate`,
 
   // Password Manager
   PASSWORDS: `${API_BASE_URLS.MAIN}/v1/passwords/`,
@@ -133,16 +117,10 @@ export const API_ENDPOINTS = {
   UPDATE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/${folderId}`,
   DELETE_FOLDER: (folderId: string) => `${API_BASE_URLS.MAIN}/v1/media/folders/${folderId}`,
   CREATE_FOLDER: `${API_BASE_URLS.MAIN}/v1/media/folders`,
-  ADD_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
-  DELETE_GENERATED_URL: `${API_BASE_URLS.MAIN}/media/assets/generated-urls`,
   UPLOAD: `${API_BASE_URLS.MAIN}/v1/media/assets/upload`,
   DELETE_ASSET: (assetId: string) => `${API_BASE_URLS.MAIN}/v1/media/assets/delete`,
 
   GET_MEDIA: (workspaceId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
-  GET_MEDIA_NESTED: (workspaceId: string, folderId: string | null, limit: number, page: number) =>
-    folderId
-      ? `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`
-      : `${API_BASE_URLS.MAIN}/media/assets/nested?workspaceId=${workspaceId}&limit=${limit || 50}&page=${page || 1}`,
   FOLDER_MEDIA: (workspaceId: string, folderId: string, limit: number, page: number) => `${API_BASE_URLS.MAIN}/v1/media/assets/folder/?workspaceId=${workspaceId}&folderId=${folderId}&limit=${limit || 50}&page=${page || 1}`,
   GET_SIGN_URL: `${API_BASE_URLS.MAIN}/v1/media/assets/signed-url`,
   UPLOAD_INTERNAL : `${API_BASE_URLS.MAIN}/v1/media/assets/upload/internal`,
@@ -170,6 +148,15 @@ export const API_ENDPOINTS = {
   WORLD_CLOCK: `${API_BASE_URLS.MAIN}/v1/worldclock`,
   GET_WORLD_CLOCK: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/worldclock/${workspaceId}`,
   DELETE_WORLD_CLOCK: (widgetId: string) => `${API_BASE_URLS.MAIN}/v1/worldclock/${widgetId}`,
+
+  // Finance
+  START : `${API_BASE_URLS.MAIN}/v1/finance/start`,
+
+  // Cellular
+  BUY_NUMBER: `${API_BASE_URLS.MAIN}/v1/cellular/buy`,
+  AVAILABLE_NUMBERS: `${API_BASE_URLS.MAIN}/v1/cellular/available`,
+  NUMBER_PRICES: (countryCode: string) => `${API_BASE_URLS.MAIN}/v1/cellular/prices?country=${countryCode}`,
+  ACTIVE_NUMBERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cellular/active?workspaceId=${workspaceId}`,
 
 
   // WebHooks
@@ -298,6 +285,7 @@ export interface Workspace {
   superAdmins: SuperAdmin[];
   createdAt: string;
   updatedAt: string;
+  businessCurrency?: string;
 }
 
 export interface WorkspaceGetRequest {
