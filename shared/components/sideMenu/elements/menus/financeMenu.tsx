@@ -47,7 +47,7 @@ export default function BookKeepingMenu({
         <MenuItem
           icon={<MdLockOutline className={iconSize} />}
           label="Loans"
-          href="/dashboard/password-manager"
+          href="/dashboard/finance/loans"
         />
 
         <MenuItem
@@ -78,7 +78,7 @@ export default function BookKeepingMenu({
         <MenuItem
           icon={<MdLockOutline className={iconSize} />}
           label="Income"
-          href="/dashboard/password-manager"
+          href="/dashboard/finance/income"
         />
 
         <MenuItem

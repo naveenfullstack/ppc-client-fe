@@ -40,7 +40,7 @@ const RECENT_SERVICES = [
     abbr: "D",
     bg: "bg-rose-600",
     text: "text-white",
-    href: "/dashboard/domains",
+    href: "/dashboard/domain",
   },
   { name: "Password Manager", abbr: "P", bg: "bg-emerald-600", text: "text-white", href: "/dashboard/password-manager" },
   {
@@ -51,8 +51,7 @@ const RECENT_SERVICES = [
     href: "/dashboard/apps/cms",
   },
   { name: "World Clock", abbr: "WC", bg: "bg-red-700", text: "text-white", href: "/dashboard/apps/world-clock" },
-  { name: "Pepcut Finance", abbr: "B", bg: "bg-orange-600", text: "text-white", href: "/dashboard/finance" },
-  { name: "Cellular Numbers", abbr: "C", bg: "bg-blue-600", text: "text-white", href: "/dashboard/cellular" }
+  { name: "Fitwin Finance", abbr: "B", bg: "bg-orange-600", text: "text-white", href: "/dashboard/finance" }
 ];
 
 // ─── Bar chart data ──────────────────────────────────────────────────────────
@@ -98,22 +97,22 @@ function WelcomeWidget() {
   const items = [
     {
       icon: <HiOutlineOfficeBuilding className="text-blue-500" size={32} />,
-      title: "Getting started with Pepcut",
-      desc: "Learn the fundamentals and find valuable information to get the most out of Pepcut.",
+      title: "Getting started with Fitwin",
+      desc: "Learn the fundamentals and find valuable information to get the most out of Fitwin.",
     },
     {
       icon: <HiOutlineAcademicCap className="text-blue-500" size={32} />,
       title: "Training and certification",
-      desc: "Learn from Pepcut experts and advance your skills and knowledge.",
+      desc: "Learn from Fitwin experts and advance your skills and knowledge.",
     },
     {
       icon: <HiOutlineTemplate className="text-blue-500" size={32} />,
-      title: "Pepcut Builder Center",
+      title: "Fitwin Builder Center",
       desc: "Learn and build with resources specifically designed for builders.",
     },
   ];
   return (
-    <WidgetShell title="Welcome to Pepcut" infoTag={false}>
+    <WidgetShell title="Welcome to Fitwin" infoTag={false}>
       <div className="divide-y divide-gray-100">
         {items.map((item, i) => (
           <div key={i} className="flex items-start gap-3 px-4 py-3">
@@ -271,7 +270,7 @@ function WorkspaceWidget({
                       onClick={() => {
                         try {
                           Cookies.set(
-                            "pepcut_selected_workspace",
+                            "Fitwin_selected_workspace",
                             JSON.stringify({
                               workspaceId: workspaceItem.workspaceId,
                               companyName: workspaceItem.companyName,
@@ -426,7 +425,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (!workspacesData?.workspaces) return;
 
-    const saved = Cookies.get("pepcut_selected_workspace");
+    const saved = Cookies.get("Fitwin_selected_workspace");
     let workspaceId: string | null = null;
 
     if (saved) {

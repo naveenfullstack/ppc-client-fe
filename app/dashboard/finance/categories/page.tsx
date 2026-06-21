@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import Cookies from "js-cookie";
 import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { FiPlus, FiX } from "react-icons/fi";
 import { BiSearch } from "react-icons/bi";
 import { useToast } from "@/shared/components/alerts";
+import { apiClient, API_ENDPOINTS } from "@/shared/config/api";
 
 interface Category {
   id: string;
@@ -14,47 +16,31 @@ interface Category {
 }
 
 // Dummy categories data
-const DUMMY_CATEGORIES: Category[] = [
-  {
-    id: "1",
-    name: "Sales Revenue",
-    type: "income",
-    updatedDate: "2024-05-28",
-  },
-  {
-    id: "2",
-    name: "Service Income",
-    type: "income",
-    updatedDate: "2024-05-27",
-  },
-  {
-    id: "3",
-    name: "Office Rent",
-    type: "expense",
-    updatedDate: "2024-05-26",
-  },
-  {
-    id: "4",
-    name: "Utilities",
-    type: "expense",
-    updatedDate: "2024-05-25",
-  },
-  {
-    id: "5",
-    name: "Employee Salaries",
-    type: "expense",
-    updatedDate: "2024-05-24",
-  },
-];
+const DUMMY_CATEGORIES: Category[] = []; // Categories will be fetched from the API
 
 interface CategoryFormData {
   name: string;
   type: "income" | "expense";
 }
 
+const COOKIE_KEY = "pepcut_selected_workspace";
+
+const getWorkspaceIdFromCookie = () => {
+  const saved = Cookies.get(COOKIE_KEY);
+  if (!saved) return null;
+
+  try {
+    const savedWorkspace = JSON.parse(saved);
+    return savedWorkspace?.workspaceId ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export default function CategoriesPage() {
   const toast = useToast();
   const [categories, setCategories] = useState<Category[]>(DUMMY_CATEGORIES);
+  const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
@@ -71,7 +57,53 @@ export default function CategoriesPage() {
     cat.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const handleAddOrUpdateCategory = () => {
+  const fetchCategories = async () => {
+    const workspaceId = getWorkspaceIdFromCookie();
+    if (!workspaceId) {
+      setCategories([]);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const resp = await apiClient.get(
+        `${API_ENDPOINTS.CATEGORY}?workspaceId=${workspaceId}`,
+      );
+      const data = resp.data?.data ?? resp.data?.categories ?? resp.data;
+      if (Array.isArray(data)) {
+        const mapped: Category[] = data.map(
+          (c: any): Category => ({
+            id:
+              (c.category_id as string) ??
+              (c.id as string) ??
+              String(Math.random().toString(36).substr(2, 9)),
+            name: (c.name as string) ?? "",
+            type: c.is_income ? "income" : "expense",
+            updatedDate:
+              (c.updated_at as string) ??
+              (c.created_at as string) ??
+              new Date().toISOString(),
+          }),
+        );
+        setCategories(mapped);
+      } else {
+        setCategories([]);
+      }
+    } catch (err) {
+      console.error("Failed to fetch categories", err);
+      toast.error("Failed to load categories");
+      setCategories([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleAddOrUpdateCategory = async () => {
     setFieldErrors({});
 
     if (!formData.name.trim()) {
@@ -80,36 +112,55 @@ export default function CategoriesPage() {
     }
 
     if (isEditMode && editingCategoryId) {
-      // Update existing category
-      setCategories((prev) =>
-        prev.map((cat) =>
-          cat.id === editingCategoryId
-            ? {
-                ...cat,
-                name: formData.name,
-                type: formData.type,
-                updatedDate: new Date().toISOString().split("T")[0],
-              }
-            : cat,
-        ),
-      );
-      toast.success(`Category "${formData.name}" updated successfully`);
-    } else {
-      // Add new category
-      const newCategory: Category = {
-        id: Math.random().toString(36).substr(2, 9),
-        name: formData.name,
-        type: formData.type,
-        updatedDate: new Date().toISOString().split("T")[0],
-      };
-      setCategories((prev) => [newCategory, ...prev]);
-      toast.success(`Category "${formData.name}" added successfully`);
+      // Update existing category via API (only name allowed)
+      const workspaceId = getWorkspaceIdFromCookie();
+      if (!workspaceId) {
+        toast.error("Unable to update category: workspace not selected.");
+        return;
+      }
+
+      try {
+        await apiClient.put(`${API_ENDPOINTS.CATEGORY}/${editingCategoryId}`, {
+          workspaceId,
+          name: formData.name.trim(),
+        });
+
+        await fetchCategories();
+        toast.success(`Category "${formData.name}" updated successfully`);
+        setShowModal(false);
+        setIsEditMode(false);
+        setEditingCategoryId(null);
+        setFormData({ name: "", type: "income" });
+      } catch (err) {
+        console.error("Failed to update category", err);
+        toast.error("Failed to update category. Please try again.");
+      }
+
+      return;
     }
 
-    setShowModal(false);
-    setIsEditMode(false);
-    setEditingCategoryId(null);
-    setFormData({ name: "", type: "income" });
+    const workspaceId = getWorkspaceIdFromCookie();
+    if (!workspaceId) {
+      toast.error("Unable to add category: workspace not selected.");
+      return;
+    }
+
+    try {
+      const payload = {
+        workspaceId,
+        name: formData.name.trim(),
+        isIncome: formData.type === "income",
+      };
+
+      const response = await apiClient.post(API_ENDPOINTS.CATEGORY, payload);
+      await fetchCategories();
+      toast.success(`Category "${formData.name}" added successfully`);
+      setShowModal(false);
+      setFormData({ name: "", type: "income" });
+    } catch (error) {
+      console.error("Failed to add category", error);
+      toast.error("Failed to add category. Please try again.");
+    }
   };
 
   const handleEditCategory = (category: Category) => {
@@ -194,9 +245,6 @@ export default function CategoriesPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[100px]">
-                      Category ID
-                    </th>
                     <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[150px]">
                       Name
                     </th>
@@ -239,9 +287,6 @@ export default function CategoriesPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[100px]">
-                      Category ID
-                    </th>
                     <th className="px-3 py-2 text-left text-xs font-normal text-gray-500 min-w-[150px]">
                       Name
                     </th>
@@ -264,11 +309,6 @@ export default function CategoriesPage() {
                         index % 2 === 0 ? "bg-white" : "bg-gray-50/30"
                       }`}
                     >
-                      <td className="px-3 py-2.5 text-xs text-gray-600 font-mono">
-                        <div className="truncate" title={category.id}>
-                          {category.id}
-                        </div>
-                      </td>
                       <td className="px-3 py-2.5 text-xs text-gray-900">
                         <div className="truncate" title={category.name}>
                           {category.name}
@@ -366,25 +406,28 @@ export default function CategoriesPage() {
                 )}
               </div>
 
-              {/* Type */}
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Type <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={formData.type}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      type: e.target.value as "income" | "expense",
-                    })
-                  }
-                  className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="income">Income</option>
-                  <option value="expense">Expense</option>
-                </select>
-              </div>
+              {/* Type — not editable when updating an existing category */}
+              {!isEditMode && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                    Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        type: e.target.value as "income" | "expense",
+                      })
+                    }
+                    className="w-full text-xs px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                    disabled={isEditMode}
+                  >
+                    <option value="income">Income</option>
+                    <option value="expense">Expense</option>
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Modal Footer */}

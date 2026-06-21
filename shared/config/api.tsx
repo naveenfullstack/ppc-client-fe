@@ -151,12 +151,7 @@ export const API_ENDPOINTS = {
 
   // Finance
   START : `${API_BASE_URLS.MAIN}/v1/finance/start`,
-
-  // Cellular
-  BUY_NUMBER: `${API_BASE_URLS.MAIN}/v1/cellular/buy`,
-  AVAILABLE_NUMBERS: `${API_BASE_URLS.MAIN}/v1/cellular/available`,
-  NUMBER_PRICES: (countryCode: string) => `${API_BASE_URLS.MAIN}/v1/cellular/prices?country=${countryCode}`,
-  ACTIVE_NUMBERS: (workspaceId: string) => `${API_BASE_URLS.MAIN}/v1/cellular/active?workspaceId=${workspaceId}`,
+  CATEGORY: `${API_BASE_URLS.MAIN}/v1/finance/categories`,
 
 
   // WebHooks

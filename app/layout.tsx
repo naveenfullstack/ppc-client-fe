@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Script from "next/script";
 import QueryProvider from "@/shared/providers/QueryProvider";
 import { ToastProvider } from "@/shared/components/alerts";
 import "./globals.css";

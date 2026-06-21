@@ -46,121 +46,127 @@ ChartJS.register(
   Filler,
 );
 
-// ─── Always show last 12 months ─────────────────────────────────────────────
-const getLast12Months = (): string[] => {
-  const months: string[] = [];
-  const today = new Date();
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    months.push(
-      d.toLocaleString("default", { month: "short", year: "2-digit" }),
-    );
-  }
-  return months;
-};
-
-const LABELS = getLast12Months();
-
-const chartData = {
-  labels: LABELS,
-  datasets: [
-    {
-      label: "Income",
-      data: [
-        2200000, 2500000, 2800000, 2200000, 2900000, 2500000, 3100000, 3800000,
-        3300000, 3700000, 3200000, 4500000,
-      ],
-      borderColor: "#3b82f6",
-      backgroundColor: "rgba(59,130,246,0.08)",
-      tension: 0.4,
-      fill: true,
-      pointRadius: 5,
-      pointBackgroundColor: "#3b82f6",
-      pointBorderColor: "#fff",
-      pointBorderWidth: 2,
-    },
-    {
-      label: "Expenses",
-      data: [
-        1200000, 1400000, 1600000, 1800000, 1500000, 1900000, 1100000, 1950000,
-        1200000, 1400000, 1100000, 1300000,
-      ],
-      borderColor: "#ef4444",
-      backgroundColor: "rgba(239,68,68,0.08)",
-      tension: 0.4,
-      fill: true,
-      pointRadius: 5,
-      pointBackgroundColor: "#ef4444",
-      pointBorderColor: "#fff",
-      pointBorderWidth: 2,
-    },
-    {
-      label: "Refunds",
-      data: [
-        120000, 150000, 175000, 160000, 200000, 185000, 210000, 195000, 220000,
-        240000, 215000, 230000,
-      ],
-      borderColor: "#f59e0b",
-      backgroundColor: "rgba(245,158,11,0.07)",
-      tension: 0.4,
-      fill: true,
-      pointRadius: 5,
-      pointBackgroundColor: "#f59e0b",
-      pointBorderColor: "#fff",
-      pointBorderWidth: 2,
-    },
-  ],
-};
-
-// x-axis always shows all 12 labels — rotation & font size adapt to width
-const buildChartOptions = (containerWidth: number): ChartOptions<"line"> => {
-  const rotation = containerWidth < 500 ? 60 : containerWidth < 700 ? 45 : 0;
-  const fontSize = containerWidth < 500 ? 9 : containerWidth < 700 ? 10 : 11;
-
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: "top" as const,
-        labels: {
-          usePointStyle: true,
-          padding: 20,
-          font: { size: 12, weight: 500 },
-        },
-      },
-      tooltip: {
-        backgroundColor: "rgba(0,0,0,0.8)",
-        padding: 12,
-        titleFont: { size: 13, weight: "bold" as const },
-        bodyFont: { size: 12 },
-        callbacks: {
-          label: (ctx: any) =>
-            " " + ctx.dataset.label + ": $" + ctx.parsed.y.toLocaleString(),
-        },
-      },
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        ticks: {
-          callback: (value: any) => "$" + (value / 1000000).toFixed(1) + "M",
-          font: { size: 11 },
-        },
-        grid: { color: "rgba(0,0,0,0.05)" },
-      },
-      x: {
-        grid: { display: false },
-        ticks: {
-          autoSkip: false, // always render every label
-          maxRotation: rotation,
-          minRotation: rotation,
-          font: { size: fontSize },
-        },
-      },
-    },
+// ─── Chart Configuration Setup ─────────────────────────────────────────────
+const setupChartConfig = () => {
+  // Get last 12 months labels
+  const getLast12Months = (): string[] => {
+    const months: string[] = [];
+    const today = new Date();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      months.push(
+        d.toLocaleString("default", { month: "short", year: "2-digit" }),
+      );
+    }
+    return months;
   };
+
+  const labels = getLast12Months();
+
+  const chartData = {
+    labels,
+    datasets: [
+      {
+        label: "Income",
+        data: [
+          2200000, 2500000, 2800000, 2200000, 2900000, 2500000, 3100000,
+          3800000, 3300000, 3700000, 3200000, 4500000,
+        ],
+        borderColor: "#3b82f6",
+        backgroundColor: "rgba(59,130,246,0.08)",
+        tension: 0.4,
+        fill: true,
+        pointRadius: 5,
+        pointBackgroundColor: "#3b82f6",
+        pointBorderColor: "#fff",
+        pointBorderWidth: 2,
+      },
+      {
+        label: "Expenses",
+        data: [
+          1200000, 1400000, 1600000, 1800000, 1500000, 1900000, 1100000,
+          1950000, 1200000, 1400000, 1100000, 1300000,
+        ],
+        borderColor: "#ef4444",
+        backgroundColor: "rgba(239,68,68,0.08)",
+        tension: 0.4,
+        fill: true,
+        pointRadius: 5,
+        pointBackgroundColor: "#ef4444",
+        pointBorderColor: "#fff",
+        pointBorderWidth: 2,
+      },
+      {
+        label: "Refunds",
+        data: [
+          120000, 150000, 175000, 160000, 200000, 185000, 210000, 195000,
+          220000, 240000, 215000, 230000,
+        ],
+        borderColor: "#f59e0b",
+        backgroundColor: "rgba(245,158,11,0.07)",
+        tension: 0.4,
+        fill: true,
+        pointRadius: 5,
+        pointBackgroundColor: "#f59e0b",
+        pointBorderColor: "#fff",
+        pointBorderWidth: 2,
+      },
+    ],
+  };
+
+  const buildChartOptions = (containerWidth: number): ChartOptions<"line"> => {
+    const rotation = containerWidth < 500 ? 60 : containerWidth < 700 ? 45 : 0;
+    const fontSize = containerWidth < 500 ? 9 : containerWidth < 700 ? 10 : 11;
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "top" as const,
+          labels: {
+            usePointStyle: true,
+            padding: 20,
+            font: { size: 12, weight: 500 },
+          },
+        },
+        tooltip: {
+          backgroundColor: "rgba(0,0,0,0.8)",
+          padding: 12,
+          titleFont: { size: 13, weight: "bold" as const },
+          bodyFont: { size: 12 },
+          callbacks: {
+            label: (ctx: any) =>
+              " " + ctx.dataset.label + ": $" + ctx.parsed.y.toLocaleString(),
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value: any) => "$" + (value / 1000000).toFixed(1) + "M",
+            font: { size: 11 },
+          },
+          grid: { color: "rgba(0,0,0,0.05)" },
+        },
+        x: {
+          grid: { display: false },
+          ticks: {
+            autoSkip: false,
+            maxRotation: rotation,
+            minRotation: rotation,
+            font: { size: fontSize },
+          },
+        },
+      },
+    };
+  };
+
+  return { chartData, buildChartOptions };
 };
+
+const { chartData, buildChartOptions } = setupChartConfig();
 
 export default function BookKeepingPage() {
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -265,6 +271,13 @@ export default function BookKeepingPage() {
     );
   }
 
+  function currencyFormatter(value: number) {
+    if (businessCurrencySymbol === "₩") {
+      return businessCurrencySymbol + " " + value.toLocaleString("ko-KR");
+    }
+    return businessCurrencySymbol + " " + value.toLocaleString("en-US");
+  }
+
   return (
     <DashboardLayout menu="book-keeping">
       {currentWorkspace?.businessBalance == null ? (
@@ -277,8 +290,7 @@ export default function BookKeepingPage() {
           {/* ── Balance ── */}
           <div className="space-y-4">
             <p className="font-bold text-7xl">
-              {businessCurrencySymbol}{" "}
-              {currentWorkspace?.businessBalance?.toLocaleString() ?? "0"}
+              {currencyFormatter(currentWorkspace?.businessBalance ?? 0)}
             </p>
             <p className="text-lg text-gray-600">Business balance</p>
           </div>
@@ -357,7 +369,9 @@ export default function BookKeepingPage() {
               <div className="border rounded-lg border-gray-300 p-4 space-y-1 bg-white">
                 <h1 className="font-medium">Total Income</h1>
                 <div className="flex justify-between items-center">
-                  <p className="font-bold text-2xl">{businessCurrencySymbol} 4,699,788</p>
+                  <p className="font-bold text-2xl">
+                    {currencyFormatter(4699788)}
+                  </p>
                   <p className="text-green-600">+ 35%</p>
                 </div>
               </div>
@@ -365,7 +379,9 @@ export default function BookKeepingPage() {
               <div className="border rounded-lg border-gray-300 p-4 space-y-1 bg-white">
                 <h1 className="font-medium">Expenses</h1>
                 <div className="flex justify-between items-center">
-                  <p className="font-bold text-2xl">{businessCurrencySymbol} 2,985,545</p>
+                  <p className="font-bold text-2xl">
+                    {currencyFormatter(2985545)}
+                  </p>
                   <p className="text-red-600">+ 8%</p>
                 </div>
               </div>
@@ -373,7 +389,9 @@ export default function BookKeepingPage() {
               <div className="border rounded-lg border-gray-300 p-4 space-y-1 bg-white">
                 <h1 className="font-medium">Pending Invoices Value</h1>
                 <div className="flex justify-between items-center">
-                  <p className="font-bold text-2xl">{businessCurrencySymbol} 86,500</p>
+                  <p className="font-bold text-2xl">
+                    {currencyFormatter(86500)}
+                  </p>
                   <p className="text-green-600">+ 12%</p>
                 </div>
               </div>
@@ -381,7 +399,9 @@ export default function BookKeepingPage() {
               <div className="border rounded-lg border-gray-300 p-4 space-y-1 bg-white">
                 <h1 className="font-medium">Refunds &amp; Chargebacks</h1>
                 <div className="flex justify-between items-center">
-                  <p className="font-bold text-2xl">{businessCurrencySymbol} 224,658.55</p>
+                  <p className="font-bold text-2xl">
+                    {currencyFormatter(224658.55)}
+                  </p>
                   <p className="text-green-600">- 2.8%</p>
                 </div>
               </div>
