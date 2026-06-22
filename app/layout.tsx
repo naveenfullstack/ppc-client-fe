@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pepcut",
+  title: "Fitwin Console",
   description: "Business Management Platform",
   robots: {
     index: false,

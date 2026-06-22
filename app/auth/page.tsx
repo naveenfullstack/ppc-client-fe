@@ -6,7 +6,6 @@ import {
   apiClient,
   API_ENDPOINTS,
   LoginRequest,
-  AuthResponse,
 } from "@/shared/config/api";
 import {
   setAuthToken,
@@ -201,7 +200,7 @@ function AuthContent() {
           <div className="space-y-2">
             <div className="flex justify-center mb-4">
               <img
-                src="../favicon.ico"
+                src="/images/logo/fitwin-fav.svg"
                 alt="Fitwin Logo"
                 className="h-12 w-auto"
               />
@@ -209,7 +208,7 @@ function AuthContent() {
             <p className="text-center font-bold text-2xl text-gray-900">
               Login Fitwin
             </p>
-            <p className="text-center text-sm text-gray-600">
+            <p className="text-center text-gray-600">
               Fitwin gives you all the business tools that your <br /> brand
               needs to shine
             </p>
